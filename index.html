@@ -223,6 +223,7 @@
         <h2><span class="step">3</span> بيانات التعيين</h2>
         <div class="grid">
           <p class="small full" style="margin:0">فترة التعيين: من 1 ديسمبر 2026 إلى 31 مارس 2027</p>
+          <p class="full banner" id="stopOnlyNote" style="margin:0" hidden>🔒 يمكنك تعديل تاريخ الإيقاف فقط</p>
           <label>تاريخ المباشرة<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>باشر مع (اسم الشخص)<input type="text" name="started_with" required></label>
           <label>تاريخ الإيقاف (اختياري)<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
@@ -353,6 +354,13 @@ const EN = {
   "حساب باسم شخص آخر": "Account in another name", "لم يُرسل": "Not sent", "تقدم موسم التعيين": "Hiring season progress",
   "يوم {d} من {n}": "Day {d} of {n}", "التعيينات اليومية — آخر 21 يوم": "Daily hires — last 21 days",
   "حسب المشرف": "By supervisor", "حسب الجنسية": "By nationality", "حسب البنك": "By bank", "حسب من باشر معه": "By started with",
+  "هذا الشخص معيّن مسبقاً في فترة متداخلة": "This person is already hired for an overlapping period",
+  "تاريخ الإيقاف قبل تاريخ المباشرة": "The stop date is before the start date",
+  "⛔ لا يمكن التعيين: {name} ({id}) معيّن مسبقاً لدى المشرف {sup} من {start}": "⛔ Cannot hire: {name} ({id}) is already hired under supervisor {sup} from {start}",
+  " حتى {stop}.": " to {stop}.", " ولم يُسجَّل إيقافه.": " and has no stop date.",
+  "يُسمح بإعادة تعيين نفس الشخص فقط بعد تاريخ إيقافه، وبفترة لا تتداخل مع تعيينه السابق.": "The same person can be re-hired only after their stop date, for a period that doesn't overlap the earlier one.",
+  "🔒 يمكنك تعديل تاريخ الإيقاف فقط": "🔒 You can change the stop date only", "✔ حفظ تاريخ الإيقاف": "✔ Save stop date", "تاريخ الإيقاف": "Stop date",
+  "✏ تعديل الاسم": "✏ Rename", "اسم المشرف الجديد:": "New supervisor name:", "✓ تم تعديل الاسم": "✓ Name updated",
   "آخر التعيينات": "Latest hires", "الاسم": "Name", "الحالة": "Status", "غير محدد": "Not set", "لا توجد بيانات بعد": "No data yet",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
@@ -505,10 +513,19 @@ function renderDevices(devs) {
         </div>
       </div>
       <div class="actions">
+        <button class="btn sm" data-rename="${d.id}" data-name="${escapeHtml(d.name)}">${t("✏ تعديل الاسم")}</button>
         ${d.status !== "approved" ? `<button class="btn sm primary" data-dec="approved" data-id="${d.id}">${t("✓ موافقة")}</button>` : ""}
         ${d.status !== "rejected" ? `<button class="btn sm danger" data-dec="rejected" data-id="${d.id}">${t(d.status === "approved" ? "إلغاء الموافقة" : "رفض")}</button>` : ""}
       </div>
     </div>`).join("");
+  box.querySelectorAll("[data-rename]").forEach(b => b.onclick = async () => {
+    const name = (prompt(t("اسم المشرف الجديد:"), b.dataset.name) || "").trim();
+    if (!name || name === b.dataset.name) return;
+    if (name.length < 2) return toast(t("اكتب اسمك"));
+    try { await callFunction("device", { action: "rename", id: b.dataset.rename, name }); toast(t("✓ تم تعديل الاسم")); dashCache.at = 0; }
+    catch (e) { toast(e.message); }
+    loadDevices();
+  });
   box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
     if (b.dataset.dec === "rejected" && !confirm(t("منع هذا الجهاز من الدخول؟"))) return;
     b.disabled = true;
@@ -639,6 +656,8 @@ const FIELDS = {
 const SERVER_ERRORS = {
   unauthorized: "هذا الجهاز غير مصرح له — يحتاج موافقة المدير",
   under_age: "لا يمكن التعيين: العمر أقل من 18 سنة",
+  duplicate: "هذا الشخص معيّن مسبقاً في فترة متداخلة",
+  bad_dates: "تاريخ الإيقاف قبل تاريخ المباشرة",
   refusal: "تعذّرت قراءة الصورة — جرّب صورة أوضح",
   busy: "ضغط على الخدمة، حاول بعد قليل",
   server_key: "خطأ في إعداد الخادم — أبلغ المدير",
@@ -648,7 +667,11 @@ async function callFunction(name, body) {
   const { data, error } = await supabase.functions.invoke(name, { body: { ...authBody(), ...body } });
   if (error) throw new Error(t("لا يوجد اتصال بالخادم — تأكد من الإنترنت"));
   if (data?.error === "unauthorized" && !isAdmin()) checkAccess();   // approval was withdrawn
-  if (!data?.ok) throw new Error(t(SERVER_ERRORS[data?.error] || "حدث خطأ في الخادم، حاول مرة أخرى"));
+  if (!data?.ok) {
+    const err = new Error(t(SERVER_ERRORS[data?.error] || "حدث خطأ في الخادم، حاول مرة أخرى"));
+    err.code = data?.error; err.data = data;
+    throw err;
+  }
   return data;
 }
 async function extract(kind, dataUrl) {
@@ -717,7 +740,15 @@ form.elements.bank_holder.addEventListener("change", checkNameMatch);
 /* ---------------- save / edit ---------------- */
 function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
 
+// Supervisors: once a hire is saved, only its stop date can change.
+function lockForStopOnly(on) {
+  form.querySelectorAll("input:not([type=hidden]), textarea").forEach(el => { if (el.name !== "stop_date") el.readOnly = on; });
+  if (on) document.querySelectorAll("[data-unlock]").forEach(b => b.hidden = true);
+  document.querySelectorAll(".drop input[type=file]").forEach(i => i.disabled = on);
+  $("#stopOnlyNote").hidden = !on;
+}
 function resetForm() {
+  lockForStopOnly(false);
   form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = "";
   images.id = images.bank = null;
   for (const k of ["Id", "Bank"]) { $("#img" + k).hidden = true; $("#img" + k).removeAttribute("src"); }
@@ -741,8 +772,10 @@ form.addEventListener("submit", async (ev) => {
   else if (age < MIN_AGE) return toast(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
   d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
   if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
-  const existing = (await allRecords()).find(r => r.id_number === d.id_number && r.id !== d.id);
-  if (existing && !confirm(t("رقم الهوية {id} مسجّل مسبقاً باسم {name}. حفظ سجل جديد؟", { id: d.id_number, name: existing.name_ar || existing.name_en }))) return;
+  if (d.stop_date && d.start_date && d.stop_date < d.start_date) return toast(t("تاريخ الإيقاف قبل تاريخ المباشرة"));
+  // Same person can't be hired twice for overlapping periods (checked here offline, and on the server for all of KSA).
+  const clash = findOverlap({ ...d, id: d.id || "new" }, await allRecords());
+  if (clash) return alert(duplicateMessage(clash));
   const prev = d.id ? (await allRecords()).find(r => r.id === d.id) : null;
   const rec = {
     ...d,
@@ -756,15 +789,42 @@ form.addEventListener("submit", async (ev) => {
     supervisor: prev?.supervisor || getSetting("supervisor"),
     sent: false,
   };
-  await putRecord(rec);
   const name = rec.name_ar || rec.name_en;
-  resetForm(); updateCount();
+  $("#btnSave").disabled = true;
   toast(t("⏳ جاري إرسال {name}…", { name }));
-  dashCache.at = 0;
-  toast(t(await sendRecord(rec) ?"✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
+  const res = await sendRecord(rec);
+  $("#btnSave").disabled = false;
+  if (!res.ok && HARD_ERRORS.includes(res.code)) {
+    // Refused by a hiring rule: nothing is saved, the form stays as it is.
+    return res.code === "duplicate" ? alert(duplicateMessage(res.existing || {})) : toast(res.message);
+  }
+  if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
+  resetForm(); updateCount(); dashCache.at = 0;
+  toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
 });
 
+/* ---------------- hiring rule: no double hiring ---------------- */
+// Same person = same ID number, or the same full name (Arabic or English, spelling variants evened out).
+const normName = (s) => String(s ?? "").toLowerCase().normalize("NFKC")
+  .replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// A re-hire is allowed only for a period that doesn't overlap an earlier one.
+function findOverlap(d, recs) {
+  const FAR = "9999-12-31", id = normName(d.id_number), ar = normName(d.name_ar), en = normName(d.name_en);
+  const start = d.start_date || todayISO(), stop = d.stop_date || FAR;
+  return recs.find(m => m.id !== d.id
+    && ((id && normName(m.id_number) === id) || (ar && normName(m.name_ar) === ar) || (en && normName(m.name_en) === en))
+    && start <= (m.stop_date || FAR) && (m.start_date || "0000-01-01") <= stop);
+}
+function duplicateMessage(m) {
+  const who = m.name || m.name_ar || m.name_en || "";
+  return t("⛔ لا يمكن التعيين: {name} ({id}) معيّن مسبقاً لدى المشرف {sup} من {start}", { name: who, id: m.id_number || "", sup: m.supervisor || "—", start: m.start_date || "—" })
+    + (m.stop_date ? t(" حتى {stop}.", { stop: m.stop_date }) : t(" ولم يُسجَّل إيقافه."))
+    + "\n\n" + t("يُسمح بإعادة تعيين نفس الشخص فقط بعد تاريخ إيقافه، وبفترة لا تتداخل مع تعيينه السابق.");
+}
+
 /* ---------------- send to Supabase ---------------- */
+const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized"];
 async function sendRecord(rec) {
   const { id_image, bank_image, ...fields } = rec;
   try {
@@ -774,14 +834,19 @@ async function sendRecord(rec) {
       bank_image: rec.bank_uploaded ? null : bank_image,
     });
     await putRecord({ ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image, bank_uploaded: !!bank_image });
-    return true;
-  } catch (e) { console.warn("Send failed:", e); return false; }
+    return { ok: true };
+  } catch (e) { console.warn("Send failed:", e); return { ok: false, code: e.code, message: e.message, existing: e.data?.existing }; }
 }
 $("#btnResend").onclick = async () => {
   const pending = (await allRecords()).filter(r => !r.sent);
   if (!pending.length) return toast(t("كل السجلات مُرسلة ✓"));
   toast(t("⏳ جاري إرسال {name}…", { name: pending.length }));
-  let ok = 0; for (const r of pending) if (await sendRecord(r)) ok++;
+  let ok = 0;
+  for (const r of pending) {
+    const res = await sendRecord(r);
+    if (res.ok) ok++;
+    else if (res.code === "duplicate") alert(duplicateMessage(res.existing || {}));
+  }
   toast(t("✓ أُرسل {ok} من {n}", { ok, n: pending.length })); renderList();
 };
 
@@ -794,6 +859,7 @@ async function editRecord(id) {
   if (r.bank_image) { $("#imgBank").src = r.bank_image; $("#imgBank").hidden = false; }
   showReview("id", true); showReview("bank", true);
   updateIbanHint(); $("#btnSave").textContent = t("✔ تحديث الموظف");
+  if (!isAdmin()) { lockForStopOnly(true); $("#btnSave").textContent = t("✔ حفظ تاريخ الإيقاف"); }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -821,8 +887,8 @@ async function renderList() {
         </div>
       </div>
       <div class="actions">
-        <button class="btn sm" data-edit="${r.id}">${t("تعديل")}</button>
-        <button class="btn sm danger" data-del="${r.id}">${t("حذف")}</button>
+        <button class="btn sm" data-edit="${r.id}">${t(isAdmin() ? "تعديل" : "تاريخ الإيقاف")}</button>
+        ${isAdmin() ? `<button class="btn sm danger" data-del="${r.id}">${t("حذف")}</button>` : ""}
       </div>
     </div>`).join("");
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editRecord(b.dataset.edit));

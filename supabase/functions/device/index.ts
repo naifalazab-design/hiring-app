@@ -57,6 +57,16 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true, employees: data });
     }
+    if (action === "rename") {
+      // Rename a supervisor; their saved hires follow the new name.
+      const name = String(body.name ?? "").trim().slice(0, 60);
+      if (!UUID.test(body.id) || name.length < 2) return json({ ok: false, error: "bad_request" });
+      const { error } = await db.from("devices").update({ name }).eq("id", body.id);
+      if (error) throw error;
+      const { error: e2 } = await db.from("employees").update({ supervisor: name }).eq("device_id", body.id);
+      if (e2) throw e2;
+      return json({ ok: true });
+    }
     if (action === "decide") {
       if (!UUID.test(body.id) || !["approved", "rejected"].includes(body.status)) return json({ ok: false, error: "bad_request" });
       const { error } = await db.from("devices").update({ status: body.status, decided_at: new Date().toISOString() }).eq("id", body.id);
