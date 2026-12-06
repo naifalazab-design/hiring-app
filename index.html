@@ -4,84 +4,101 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2545">
+<meta name="color-scheme" content="light">
 <title>بيانات التعيين</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* Light, premium theme: navy brand band, gold accents, airy white surfaces. */
   :root {
-    --bg: #f2f4f8; --card: #ffffff; --ink: #0f1b2d; --muted: #5b6b82; --line: #dfe4ec;
-    --brand: #0b2545; --brand-ink: #ffffff; --brand-soft: #e6ecf5;
-    --navy: #0b2545; --navy-2: #13315c; --gold: #c9a227;
-    --warn: #b45309; --warn-soft: #fef3c7; --danger: #b91c1c; --danger-soft: #fee2e2; --ok: #15803d;
-    --radius: 16px; --shadow: 0 1px 2px rgba(11,37,69,.06), 0 8px 24px rgba(11,37,69,.06);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #070f1c; --card: #0e1a2c; --ink: #e6ecf5; --muted: #93a3bb; --line: #1d2b42;
-      --brand: #7fa7e0; --brand-ink: #061224; --brand-soft: #14243c;
-      --warn: #fbbf24; --warn-soft: #3a2c0b; --danger: #f87171; --danger-soft: #3b1414; --ok: #4ade80;
-      --shadow: none;
-    }
+    color-scheme: light;
+    --bg: #f4f7fb; --card: #ffffff; --ink: #0f1d33; --muted: #66758c; --line: #e6ebf2; --field: #f8fafd;
+    --brand: #123a6b; --brand-ink: #ffffff; --brand-soft: #eaf1fb;
+    --navy: #0b2545; --navy-2: #1a4a85; --gold: #c9a227; --gold-soft: #fbf4dc;
+    --warn: #b45309; --warn-soft: #fff4dc; --danger: #c0262d; --danger-soft: #fdecec; --ok: #12805c; --ok-soft: #e3f6ee;
+    --radius: 20px; --shadow: 0 1px 2px rgba(15,35,70,.04), 0 10px 30px rgba(15,35,70,.06);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
-  body { background: var(--bg); color: var(--ink); font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 15px; line-height: 1.55; }
-  header { position: sticky; top: 0; z-index: 10; background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%); color: #fff; box-shadow: 0 4px 20px rgba(11,37,69,.25); }
-  .bar { max-width: 960px; margin: 0 auto; padding: 16px 16px 10px; display: flex; align-items: center; gap: 10px; }
-  .bar h1 { font-size: 20px; margin: 0; flex: 1; color: #fff; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 10px; }
-  .bar h1::before { content: ""; width: 6px; height: 24px; border-radius: 3px; background: var(--gold); }
-  header .btn { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.22); }
-  header .btn:hover { background: rgba(255,255,255,.18); }
-  .tabs { max-width: 960px; margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; }
-  .tab { border: 0; background: none; color: rgba(255,255,255,.65); font: inherit; font-weight: 600; padding: 10px 14px; border-bottom: 3px solid transparent; cursor: pointer; }
-  .tab[aria-selected="true"] { color: #fff; border-bottom-color: var(--gold); }
-  main { max-width: 960px; margin: 0 auto; padding: 16px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
-  .card h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
-  .step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--gold); }
-  .card h2 { color: var(--ink); font-weight: 700; }
-  .btn.primary { box-shadow: 0 4px 14px rgba(11,37,69,.25); }
-  .drop:hover { border-color: var(--brand); }
-  .upload { display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: start; }
+  body {
+    background: radial-gradient(1200px 500px at 85% -10%, #e4edfa 0%, transparent 60%), radial-gradient(900px 400px at 0% 0%, #f7f1df 0%, transparent 55%), var(--bg);
+    background-attachment: fixed; color: var(--ink);
+    font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  /* Header */
+  header { position: sticky; top: 0; z-index: 10; color: #fff;
+    background: radial-gradient(400px 160px at 15% 0%, rgba(201,162,39,.28), transparent 70%), linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+    box-shadow: 0 8px 30px rgba(11,37,69,.22); border-radius: 0 0 24px 24px; }
+  .bar { max-width: 980px; margin: 0 auto; padding: 14px 18px 8px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none;
+    background: linear-gradient(135deg, #f5d773, var(--gold)); box-shadow: 0 6px 16px rgba(201,162,39,.35), inset 0 1px 0 rgba(255,255,255,.5); }
+  .brand { flex: 1; min-width: 0; }
+  .bar h1 { font-size: 19px; margin: 0; color: #fff; font-weight: 700; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .role-chip { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 600; padding: 1px 10px; border-radius: 99px; background: rgba(255,255,255,.14); color: #f3e3a8; border: 1px solid rgba(255,255,255,.18); }
+  header .btn { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.2); backdrop-filter: blur(6px); }
+  header .btn:hover { background: rgba(255,255,255,.22); }
+  .tabs { max-width: 980px; margin: 0 auto; padding: 6px 18px 14px; display: flex; gap: 6px; overflow-x: auto; }
+  .tab { border: 0; background: rgba(255,255,255,.08); color: rgba(255,255,255,.78); font: inherit; font-weight: 600; font-size: 14px; padding: 8px 16px; border-radius: 99px; cursor: pointer; white-space: nowrap; transition: .15s; }
+  .tab:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .tab[aria-selected="true"] { background: #fff; color: var(--navy); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+  /* Cards & form */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 16px; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; }
+  .step { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(135deg, #f5d773, var(--gold)); color: var(--navy); font-size: 14px; font-weight: 700; box-shadow: 0 4px 10px rgba(201,162,39,.3); }
+  .upload { display: grid; grid-template-columns: 160px 1fr; gap: 18px; align-items: start; }
   @media (max-width: 640px) { .upload { grid-template-columns: 1fr; } }
-  .drop { position: relative; border: 2px dashed var(--line); border-radius: 12px; aspect-ratio: 1.58; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; overflow: hidden; background: var(--bg); }
+  .drop { position: relative; border: 2px dashed #c9d6ea; border-radius: 16px; aspect-ratio: 1.58; display: grid; place-items: center; text-align: center; color: var(--brand); font-size: 13px; font-weight: 600; cursor: pointer; overflow: hidden;
+    background: linear-gradient(180deg, #f7faff, #eef4fd); transition: .15s; }
+  .drop:hover { border-color: var(--brand); background: #eaf2fd; }
+  .drop span { line-height: 1.8; }
   .drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .status { font-size: 13px; margin-top: 6px; min-height: 20px; }
+  .status { font-size: 13px; margin-top: 8px; min-height: 20px; }
   .status.busy { color: var(--brand); } .status.err { color: var(--danger); } .status.ok { color: var(--ok); }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
   @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
-  label { display: block; font-size: 12.5px; color: var(--muted); font-weight: 500; }
+  label { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
   input[type=text], input[type=date], input[type=password], textarea, select {
-    width: 100%; margin-top: 3px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+    width: 100%; margin-top: 4px; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; transition: .15s;
   }
-  input:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: transparent; }
+  input:focus, textarea:focus { outline: none; border-color: #8fb1e3; box-shadow: 0 0 0 4px rgba(18,58,107,.1); background: #fff; }
   input.ltr { direction: ltr; text-align: left; }
-  .flag { border-color: var(--warn) !important; background: var(--warn-soft) !important; }
+  .flag { border-color: #f0c77a !important; background: var(--warn-soft) !important; }
   .hint { font-size: 12px; color: var(--warn); margin-top: 2px; }
   .full { grid-column: 1 / -1; }
-  .btn { font: inherit; font-weight: 600; border-radius: 10px; padding: 10px 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-  .btn.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
-  .btn.danger { color: var(--danger); }
-  .btn.sm { padding: 6px 10px; font-size: 13px; }
+  /* Buttons */
+  .btn { font: inherit; font-weight: 600; border-radius: 12px; padding: 10px 18px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: .15s; }
+  .btn:hover { border-color: #c9d6ea; box-shadow: 0 4px 12px rgba(15,35,70,.06); }
+  .btn.primary { background: linear-gradient(135deg, var(--navy-2), var(--navy)); color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(11,37,69,.25); }
+  .btn.gold { background: linear-gradient(135deg, #f5d773, var(--gold)); color: var(--navy); border-color: transparent; box-shadow: 0 6px 16px rgba(201,162,39,.3); }
+  .btn.danger { color: var(--danger); background: var(--danger-soft); border-color: #f6d0d0; }
+  .btn.sm { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
+  #btnSave { padding: 12px 26px; font-size: 16px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
-  .banner { padding: 12px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); margin-bottom: 16px; font-size: 14px; }
+  .banner { padding: 12px 16px; border-radius: 14px; background: var(--warn-soft); color: var(--warn); margin-bottom: 16px; font-size: 14px; border: 1px solid #f6e2b4; }
   .banner button { margin-inline-start: 8px; }
+  /* Lists */
   .records { display: grid; gap: 10px; }
-  .rec { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-  .rec .name { font-weight: 700; }
-  .rec .meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
-  .pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .rec { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; box-shadow: 0 1px 2px rgba(15,35,70,.04); transition: .15s; }
+  .rec:hover { box-shadow: var(--shadow); }
+  .rec .name { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .rec .meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+  .pill { font-size: 12px; padding: 2px 10px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-weight: 600; white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.gold { background: var(--gold-soft); color: #8a6d0b; }
   .pill.off { background: var(--danger-soft); color: var(--danger); }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
-  .toolbar input { flex: 1; min-width: 180px; margin: 0; }
-  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
-  dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); width: min(480px, calc(100vw - 32px)); padding: 20px; }
-  dialog::backdrop { background: rgba(0,0,0,.4); }
-  dialog h3 { margin: 0 0 8px; }
+  .toolbar input { flex: 1; min-width: 180px; margin: 0; background: #fff; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; background: var(--card); border: 1px dashed var(--line); border-radius: 16px; }
+  body[data-role="supervisor"] .mgr-only { display: none !important; }
+  dialog { border: 0; border-radius: 24px; background: var(--card); color: var(--ink); width: min(480px, calc(100vw - 32px)); padding: 24px; box-shadow: 0 30px 80px rgba(11,37,69,.3); }
+  dialog::backdrop { background: rgba(11,37,69,.35); backdrop-filter: blur(3px); }
+  dialog h3 { margin: 0 0 10px; font-size: 18px; }
   .small { font-size: 13px; color: var(--muted); }
-  .toast { position: fixed; bottom: 20px; inset-inline: 16px; margin: auto; max-width: 420px; background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 12px; text-align: center; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; z-index: 50; }
+  .toast { position: fixed; bottom: 24px; inset-inline: 16px; margin: auto; max-width: 440px; background: linear-gradient(135deg, var(--navy-2), var(--navy)); color: #fff; padding: 13px 18px; border-radius: 16px; text-align: center; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; z-index: 50; box-shadow: 0 12px 30px rgba(11,37,69,.3); }
   .toast.show { opacity: 1; transform: none; }
   .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: s .8s linear infinite; vertical-align: -2px; }
   @keyframes s { to { transform: rotate(360deg); } }
@@ -92,12 +109,14 @@
   .dash-head h2 { margin: 0; font-size: 18px; flex: 1; }
   .dash-head .small { margin: 0; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; margin-bottom: 12px; }
-  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; border-top: 4px solid var(--navy); }
-  .kpi-v { font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .kpi-l { font-size: 13px; color: var(--muted); margin-top: 4px; }
-  .kpi.ok { border-top-color: var(--ok); } .kpi.ok .kpi-v { color: var(--ok); }
-  .kpi.danger { border-top-color: var(--danger); } .kpi.danger .kpi-v { color: var(--danger); }
-  .kpi.gold { border-top-color: var(--gold); } .kpi.warn { border-top-color: var(--warn); } .kpi.warn .kpi-v { color: var(--warn); }
+  .kpi { position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 16px 18px; }
+  .kpi::after { content: ""; position: absolute; inset-inline-end: -18px; top: -18px; width: 70px; height: 70px; border-radius: 50%; background: var(--brand-soft); }
+  .kpi-v { position: relative; z-index: 1; font-size: 32px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--navy); }
+  .kpi-l { position: relative; z-index: 1; font-size: 13px; color: var(--muted); margin-top: 6px; font-weight: 500; }
+  .kpi.ok .kpi-v { color: var(--ok); } .kpi.ok::after { background: var(--ok-soft); }
+  .kpi.danger .kpi-v { color: var(--danger); } .kpi.danger::after { background: var(--danger-soft); }
+  .kpi.gold .kpi-v { color: #a5820f; } .kpi.gold::after { background: var(--gold-soft); }
+  .kpi.warn .kpi-v { color: var(--warn); } .kpi.warn::after { background: var(--warn-soft); }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 12px; }
   .panel h3 { margin: 0 0 12px; font-size: 14px; }
   .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -108,13 +127,12 @@
   .bar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bar-track { height: 10px; background: var(--brand-soft); border-radius: 99px; overflow: hidden; display: block; }
   .bar-track.lg { height: 14px; }
-  .bar-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--navy-2), var(--navy)); }
-  @media (prefers-color-scheme: dark) { .bar-fill { background: linear-gradient(90deg, #4f7cc0, var(--brand)); } }
+  .bar-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #4f80c4, var(--navy-2)); }
+  .bar-track.lg .bar-fill { background: linear-gradient(90deg, #f5d773, var(--gold)); }
   .season { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
   .cols { display: flex; align-items: flex-end; gap: 4px; height: 150px; }
   .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
-  .col-b { width: 72%; min-height: 2px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--navy-2), var(--navy)); }
-  @media (prefers-color-scheme: dark) { .col-b { background: var(--brand); } }
+  .col-b { width: 72%; min-height: 3px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #4f80c4, var(--navy-2)); }
   .col.today .col-b { background: var(--gold); }
   .col-v { font-size: 11px; font-weight: 700; min-height: 15px; }
   .col-d { font-size: 10px; color: var(--muted); margin-top: 3px; }
@@ -127,7 +145,10 @@
   .gate { max-width: 440px; margin: 32px auto; text-align: center; padding: 28px 22px; }
   .gate h2 { justify-content: center; font-size: 18px; }
   .gate label { text-align: start; }
-  .gate-icon { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: linear-gradient(135deg, var(--navy), var(--navy-2)); box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--gold); }
+  .gate-icon { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 22px; display: grid; place-items: center; font-size: 32px; background: linear-gradient(135deg, var(--brand-soft), #dbe7f8); box-shadow: inset 0 0 0 1px #d3e0f3; }
+  .recent tbody tr:hover { background: #f8fafd; }
+  .panel { border-radius: 18px; }
+  .dash-head h2 { color: var(--navy); }
   /* Upload-only until data is pulled; then a read-only summary */
   .upload:has(.review[hidden]) { grid-template-columns: 1fr; }
   .upload:has(.review[hidden]) .drop { max-width: 360px; margin-inline: auto; width: 100%; }
@@ -141,7 +162,8 @@
 <body>
 <header>
   <div class="bar">
-    <h1>بيانات تعيين الموظفين</h1>
+    <div class="logo" aria-hidden="true">🌙</div>
+    <div class="brand"><h1>بيانات تعيين الموظفين</h1><span class="role-chip" id="roleChip" hidden></span></div>
     <button class="btn sm" id="btnLang" type="button" lang="en">English</button>
     <button class="btn sm" id="btnSettings" type="button">⚙ الإعدادات</button>
   </div>
@@ -246,9 +268,9 @@
     <div class="toolbar">
       <input type="text" id="search" placeholder="بحث بالاسم أو رقم الهوية…">
       <button class="btn sm primary" type="button" id="btnResend">⬆ إرسال غير المُرسَل</button>
-      <button class="btn sm" type="button" id="btnXlsx">⬇ Excel</button>
-      <button class="btn sm" type="button" id="btnCsv">⬇ CSV</button>
-      <button class="btn sm" type="button" id="btnJson">⬇ JSON</button>
+      <button class="btn sm mgr-only" type="button" id="btnXlsx">⬇ Excel</button>
+      <button class="btn sm mgr-only" type="button" id="btnCsv">⬇ CSV</button>
+      <button class="btn sm mgr-only" type="button" id="btnJson">⬇ JSON</button>
     </div>
     <div class="records" id="records"></div>
   </section>
@@ -361,6 +383,11 @@ const EN = {
   "🔔 {n} طلب دخول بانتظار موافقتك": "🔔 {n} access request(s) waiting for you", "🔔 طلب دخول جديد من {name}": "🔔 New access request from {name}",
   "لا توجد طلبات بعد": "No requests yet", "⏳ بانتظار الموافقة": "⏳ Waiting", "✓ موافق عليه": "✓ Approved", "⛔ مرفوض": "⛔ Blocked",
   "الطلب:": "Requested:", "آخر استخدام:": "Last used:", "✓ موافقة": "✓ Approve", "رفض": "Reject", "إلغاء الموافقة": "Revoke",
+  "👑 المالك": "👑 Owner", "★ مدير": "★ Manager", "مشرف": "Supervisor",
+  "✓ موافقة كمشرف": "✓ Approve as supervisor", "★ موافقة كمدير": "★ Approve as manager",
+  "★ ترقية إلى مدير": "★ Make manager", "تحويل إلى مشرف": "Make supervisor",
+  "المدير يشوف بيانات كل الموظفين ويقدر ينزّلها. متأكد؟": "A manager sees and can download all employees' data. Are you sure?",
+  "التنزيل متاح للمدراء فقط": "Downloads are for managers only",
   "منع هذا الجهاز من الدخول؟": "Block this device?", "✓ تمت الموافقة": "✓ Approved", "تم منع الجهاز": "Device blocked",
   "هذا الجهاز غير مصرح له — يحتاج موافقة المدير": "This device isn't allowed — it needs the manager's approval",
   "سجلات هذا الجهاز": "Records on this device", "لوحة المتابعة": "Dashboard", "كل المشرفين": "All supervisors", "هذا الجهاز": "This device",
@@ -446,11 +473,19 @@ const GATE = {
   rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
   offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
 };
+// Roles: owner (holds the code) · manager (sees and exports all hires) · supervisor (only their own).
+const getRole = () => isAdmin() ? "owner" : getSetting("role") === "manager" ? "manager" : "supervisor";
+const canSeeAll = () => getRole() !== "supervisor";
+const ROLE_LABEL = { owner: "👑 المالك", manager: "★ مدير", supervisor: "مشرف" };
 function renderGate() {
   const open = isAdmin() || access === "approved";
   document.body.classList.toggle("locked", !open);
+  document.body.dataset.role = getRole();
   $("#gate").hidden = open;
   $("#tabDevices").hidden = !isAdmin();
+  const who = isAdmin() ? "" : getSetting("supervisor");
+  $("#roleChip").hidden = !open;
+  $("#roleChip").textContent = t(ROLE_LABEL[getRole()]) + (who ? " · " + who : "");
   const g = GATE[access]; if (open || !g) return;
   $("#gateIcon").textContent = g[0]; $("#gateTitle").textContent = t(g[1]); $("#gateText").textContent = t(g[2]);
   $("#gateForm").hidden = access !== "none";
@@ -465,6 +500,7 @@ async function checkAccess() {
     if (error || !data?.ok) throw new Error("offline");
     access = data.status; setSetting("access", access);
     if (data.name) setSetting("supervisor", data.name);
+    if (getSetting("role") !== (data.role || "")) { setSetting("role", data.role || ""); dashCache.at = 0; }
   } catch { if (access !== "approved") access = "offline"; }   // approved phones keep working offline
   renderGate();
   if (access === "pending" || access === "offline") pollTimer = setTimeout(checkAccess, 15000);
@@ -515,12 +551,14 @@ function renderDevices(devs) {
   const box = $("#devices");
   if (!devs.length) { box.innerHTML = `<div class="empty">${t("لا توجد طلبات بعد")}</div>`; return; }
   const order = { pending: 0, approved: 1, rejected: 2 };
-  const label = { pending: ["⏳ بانتظار الموافقة", "off"], approved: ["✓ موافق عليه", ""], rejected: ["⛔ مرفوض", "off"] };
+  const label = { pending: ["⏳ بانتظار الموافقة", "warn"], approved: ["✓ موافق عليه", "ok"], rejected: ["⛔ مرفوض", "off"] };
+  const roleOf = (d) => d.role === "manager" ? "manager" : "supervisor";
   const when = (s) => s ? new Date(s).toLocaleString(lang === "en" ? "en-GB" : "ar-SA-u-nu-latn-ca-gregory", { dateStyle: "medium", timeStyle: "short" }) : "";
   box.innerHTML = devs.sort((a, b) => order[a.status] - order[b.status]).map(d => `
     <div class="rec">
       <div>
-        <div class="name">${escapeHtml(d.name)} <span class="pill ${label[d.status][1]}">${t(label[d.status][0])}</span></div>
+        <div class="name">${escapeHtml(d.name)} <span class="pill ${label[d.status][1]}">${t(label[d.status][0])}</span>
+          ${d.status === "approved" ? `<span class="pill ${roleOf(d) === "manager" ? "gold" : ""}">${t(ROLE_LABEL[roleOf(d)])}</span>` : ""}</div>
         <div class="meta">
           <span>📱 ${escapeHtml(d.info || "")}</span>
           <span>🕒 ${t("الطلب:")} ${when(d.created_at)}</span>
@@ -529,7 +567,10 @@ function renderDevices(devs) {
       </div>
       <div class="actions">
         <button class="btn sm" data-rename="${d.id}" data-name="${escapeHtml(d.name)}">${t("✏ تعديل الاسم")}</button>
-        ${d.status !== "approved" ? `<button class="btn sm primary" data-dec="approved" data-id="${d.id}">${t("✓ موافقة")}</button>` : ""}
+        ${d.status !== "approved" ? `
+          <button class="btn sm primary" data-dec="approved" data-role="supervisor" data-id="${d.id}">${t("✓ موافقة كمشرف")}</button>
+          <button class="btn sm gold" data-dec="approved" data-role="manager" data-id="${d.id}">${t("★ موافقة كمدير")}</button>`
+        : `<button class="btn sm" data-dec="approved" data-role="${roleOf(d) === "manager" ? "supervisor" : "manager"}" data-id="${d.id}">${t(roleOf(d) === "manager" ? "تحويل إلى مشرف" : "★ ترقية إلى مدير")}</button>`}
         ${d.status !== "rejected" ? `<button class="btn sm danger" data-dec="rejected" data-id="${d.id}">${t(d.status === "approved" ? "إلغاء الموافقة" : "رفض")}</button>` : ""}
       </div>
     </div>`).join("");
@@ -544,7 +585,8 @@ function renderDevices(devs) {
   box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
     if (b.dataset.dec === "rejected" && !confirm(t("منع هذا الجهاز من الدخول؟"))) return;
     b.disabled = true;
-    try { await callFunction("device", { action: "decide", id: b.dataset.id, status: b.dataset.dec }); toast(t(b.dataset.dec === "approved" ? "✓ تمت الموافقة" : "تم منع الجهاز")); }
+    if (b.dataset.role === "manager" && !confirm(t("المدير يشوف بيانات كل الموظفين ويقدر ينزّلها. متأكد؟"))) { b.disabled = false; return; }
+    try { await callFunction("device", { action: "decide", id: b.dataset.id, status: b.dataset.dec, role: b.dataset.role }); toast(t(b.dataset.dec === "approved" ? "✓ تمت الموافقة" : "تم منع الجهاز")); }
     catch (e) { toast(e.message); }
     loadDevices();
   });
@@ -942,7 +984,7 @@ function askStopDate(r) {
 /* ---------------- dashboard ---------------- */
 let dashCache = { at: 0, recs: null };
 async function dashRecords() {
-  if (!isAdmin()) return { scope: "local", recs: await allRecords() };
+  if (!canSeeAll()) return { scope: "local", recs: await allRecords() };
   if (!dashCache.recs || Date.now() - dashCache.at > 60000) {
     dashCache = { at: Date.now(), recs: (await callFunction("device", { action: "employees" })).employees };
   }
@@ -1038,7 +1080,8 @@ const todayISO = () => new Date().toLocaleDateString("en-CA");
 const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
 // The manager exports everyone on the server; a supervisor exports this phone's records.
 async function exportRecords() {
-  if (isAdmin()) return (await callFunction("device", { action: "employees" })).employees;
+  if (!canSeeAll()) throw new Error(t("التنزيل متاح للمدراء فقط"));
+  return (await callFunction("device", { action: "employees" })).employees;
   return (await allRecords()).map(({ id_image, bank_image, ...r }) => r);
 }
 function xlValue(r, [k, , , type]) {
