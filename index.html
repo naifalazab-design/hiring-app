@@ -87,6 +87,11 @@
   .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: s .8s linear infinite; vertical-align: -2px; }
   @keyframes s { to { transform: rotate(360deg); } }
   [hidden] { display: none !important; }
+  body.locked .tabs, body.locked #tab-new, body.locked #tab-list, body.locked #tab-devices { display: none !important; }
+  .gate { max-width: 440px; margin: 32px auto; text-align: center; padding: 28px 22px; }
+  .gate h2 { justify-content: center; font-size: 18px; }
+  .gate label { text-align: start; }
+  .gate-icon { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: linear-gradient(135deg, var(--navy), var(--navy-2)); box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--gold); }
   /* Upload-only until data is pulled; then a read-only summary */
   .upload:has(.review[hidden]) { grid-template-columns: 1fr; }
   .upload:has(.review[hidden]) .drop { max-width: 360px; margin-inline: auto; width: 100%; }
@@ -107,14 +112,22 @@
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" aria-selected="true" data-tab="new">تعيين جديد</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="list">السجلات (<span id="count">0</span>)</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="devices" id="tabDevices" hidden>الأجهزة (<span id="pendingCount">0</span>)</button>
   </div>
 </header>
 
 <main>
-  <div class="banner" id="keyBanner" hidden>
-    هذا الجهاز غير مُفعّل بعد — اطلب رابط التفعيل من المدير أو أدخل رمز التطبيق.
-    <button class="btn sm" type="button" onclick="openSettings()">إدخال الرمز</button>
-  </div>
+  <!-- Shown until the manager approves this phone -->
+  <section id="gate" class="card gate" hidden>
+    <div class="gate-icon" id="gateIcon">🔒</div>
+    <h2 id="gateTitle"></h2>
+    <p class="small" id="gateText"></p>
+    <div id="gateForm" hidden>
+      <label>اسمك (المشرف)<input type="text" id="gateName" maxlength="60"></label>
+      <button class="btn primary" type="button" id="btnRequest" style="margin-top:12px;width:100%;justify-content:center">إرسال طلب الدخول</button>
+    </div>
+    <button class="btn" type="button" id="btnGateRefresh" hidden>↻ تحديث</button>
+  </section>
 
   <!-- ===== New hire ===== -->
   <section id="tab-new">
@@ -200,17 +213,18 @@
     </div>
     <div class="records" id="records"></div>
   </section>
+
+  <!-- Manager only: phones asking for access -->
+  <section id="tab-devices" hidden>
+    <div class="records" id="devices"></div>
+  </section>
 </main>
 
 <dialog id="dlgSettings">
   <form method="dialog">
     <h3>الإعدادات</h3>
-    <label>اسم المشرف (هذا الجهاز)<input type="text" id="supName"></label>
-    <label style="margin-top:10px">رمز التطبيق<input type="password" id="passcode" class="ltr"></label>
-    <div class="actions" style="margin-top:10px">
-      <button class="btn sm" type="button" id="btnSetupLink">🔗 نسخ رابط تفعيل للمشرفين</button>
-    </div>
-    <div class="status" id="settingsStatus"></div>
+    <label>رمز المدير (للمدير فقط)<input type="password" id="adminCode" class="ltr" autocomplete="off"></label>
+    <p class="small">المشرفون لا يحتاجون أي رمز: يرسلون طلب دخول من جوالهم، والمدير يوافق عليه من تبويب الأجهزة.</p>
     <div class="actions" style="margin-top:14px">
       <button class="btn primary" value="save" id="btnKeySave">حفظ</button>
       <button class="btn" value="cancel">إغلاق</button>
@@ -281,6 +295,21 @@ const EN = {
   "الاسم عربي": "Name (Arabic)", "الاسم إنجليزي": "Name (English)", "رقم الهوية/الإقامة": "ID / Iqama number", "صاحب العمل": "Employer",
   "اسم صاحب الحساب": "Account holder", "البنك": "Bank", "الآيبان": "IBAN", "باشر مع": "Started with", "الموقع": "Location",
   "الحساب باسم شخص آخر": "Account in another name", "تاريخ الإدخال": "Entered at", "المشرف": "Supervisor", "التعيينات": "Hires",
+  "الأجهزة (": "Devices (", "رمز المدير (للمدير فقط)": "Manager code (manager only)",
+  "المشرفون لا يحتاجون أي رمز: يرسلون طلب دخول من جوالهم، والمدير يوافق عليه من تبويب الأجهزة.": "Supervisors need no code: they send an access request from their phone and the manager approves it in the Devices tab.",
+  "هذا الجهاز يحتاج موافقة المدير": "This device needs the manager's approval",
+  "اكتب اسمك وأرسل طلب الدخول. بعد موافقة المدير يفتح التطبيق على هذا الجهاز فقط.": "Enter your name and send an access request. Once the manager approves, the app opens on this device only.",
+  "طلبك بانتظار موافقة المدير": "Your request is waiting for the manager's approval", "سيفتح التطبيق تلقائياً بعد الموافقة.": "The app opens by itself once approved.",
+  "هذا الجهاز غير مصرح له": "This device is not allowed", "تواصل مع المدير.": "Contact your manager.",
+  "لا يوجد اتصال": "No connection", "تأكد من الإنترنت ثم اضغط تحديث.": "Check your internet, then tap Refresh.",
+  "اسمك (المشرف)": "Your name (supervisor)", "إرسال طلب الدخول": "Send access request", "↻ تحديث": "↻ Refresh",
+  "اكتب اسمك": "Enter your name", "✓ تم إرسال الطلب للمدير": "✓ Request sent to the manager",
+  "تم إلغاء وضع المدير": "Manager mode off", "✓ تم تفعيل وضع المدير": "✓ Manager mode on", "رمز المدير غير صحيح": "Wrong manager code",
+  "🔔 {n} طلب دخول بانتظار موافقتك": "🔔 {n} access request(s) waiting for you", "🔔 طلب دخول جديد من {name}": "🔔 New access request from {name}",
+  "لا توجد طلبات بعد": "No requests yet", "⏳ بانتظار الموافقة": "⏳ Waiting", "✓ موافق عليه": "✓ Approved", "⛔ مرفوض": "⛔ Blocked",
+  "الطلب:": "Requested:", "آخر استخدام:": "Last used:", "✓ موافقة": "✓ Approve", "رفض": "Reject", "إلغاء الموافقة": "Revoke",
+  "منع هذا الجهاز من الدخول؟": "Block this device?", "✓ تمت الموافقة": "✓ Approved", "تم منع الجهاز": "Device blocked",
+  "هذا الجهاز غير مصرح له — يحتاج موافقة المدير": "This device isn't allowed — it needs the manager's approval",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -304,7 +333,7 @@ function applyLang() {
 $("#btnLang").onclick = () => {
   lang = lang === "en" ? "ar" : "en";
   try { localStorage.setItem("lang", lang); } catch {}
-  applyLang(); refreshHijri(); renderList();
+  applyLang(); refreshHijri(); renderList(); renderGate(); loadDevices();
 };
 applyLang();
 
@@ -324,32 +353,125 @@ const delRecord = (id) => req(tx("readwrite").delete(id));
 /* ---------------- settings ---------------- */
 const getSetting = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
 const setSetting = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-const getPasscode = () => getSetting("passcode");
-const refreshBanner = () => { $("#keyBanner").hidden = !!getPasscode(); };
-const SETTINGS = { supName: "supervisor", passcode: "passcode" };
-window.openSettings = () => {
-  for (const [id, k] of Object.entries(SETTINGS)) $("#" + id).value = getSetting(k);
-  $("#settingsStatus").textContent = "";
-  $("#dlgSettings").showModal();
-};
-const saveSettingsForm = () => { for (const [id, k] of Object.entries(SETTINGS)) setSetting(k, $("#" + id).value.trim()); refreshBanner(); };
-$("#btnSettings").onclick = openSettings;
-$("#dlgSettings").addEventListener("close", () => {
-  if ($("#dlgSettings").returnValue === "save") { saveSettingsForm(); toast(t("تم حفظ الإعدادات")); }
-});
-// One link that activates a supervisor's phone (holds only the app passcode, no API key).
-$("#btnSetupLink").onclick = async () => {
-  saveSettingsForm();
-  const link = location.origin + location.pathname + "#code=" + encodeURIComponent(getPasscode());
-  try { await navigator.clipboard.writeText(link); toast(t("تم نسخ رابط التفعيل — أرسله للمشرف")); }
-  catch { prompt(t("انسخ رابط التفعيل:"), link); }
-};
-if (location.hash.startsWith("#code=")) {
-  setSetting("passcode", decodeURIComponent(location.hash.slice(6)));
-  history.replaceState(null, "", location.pathname);
-  setTimeout(() => { toast(t("✓ تم تفعيل الجهاز")); if (!getSetting("supervisor")) openSettings(); }, 300);
+/* ---------------- access: manager code, or a phone the manager approved ---------------- */
+// The old shared code (activation links) is no longer kept on supervisor phones.
+try { localStorage.removeItem("passcode"); } catch {}
+if (location.hash) history.replaceState(null, "", location.pathname);
+const getAdmin = () => getSetting("admin_code");
+const isAdmin = () => !!getAdmin();
+// A random secret made once on this phone; the approval is tied to it.
+function deviceToken() {
+  let tk = getSetting("device_token");
+  if (!/^[0-9a-f]{64}$/.test(tk)) {
+    tk = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
+    setSetting("device_token", tk);
+  }
+  return tk;
 }
-refreshBanner();
+const authBody = () => isAdmin() ? { passcode: getAdmin() } : { device_token: deviceToken() };
+function deviceInfo() { const m = navigator.userAgent.match(/\(([^)]+)\)/); return (m ? m[1] : navigator.userAgent).slice(0, 150); }
+
+let access = getSetting("access") || "none";   // last known: none | pending | approved | rejected
+const GATE = {
+  none: ["🔒", "هذا الجهاز يحتاج موافقة المدير", "اكتب اسمك وأرسل طلب الدخول. بعد موافقة المدير يفتح التطبيق على هذا الجهاز فقط."],
+  pending: ["⏳", "طلبك بانتظار موافقة المدير", "سيفتح التطبيق تلقائياً بعد الموافقة."],
+  rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
+  offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
+};
+function renderGate() {
+  const open = isAdmin() || access === "approved";
+  document.body.classList.toggle("locked", !open);
+  $("#gate").hidden = open;
+  $("#tabDevices").hidden = !isAdmin();
+  const g = GATE[access]; if (open || !g) return;
+  $("#gateIcon").textContent = g[0]; $("#gateTitle").textContent = t(g[1]); $("#gateText").textContent = t(g[2]);
+  $("#gateForm").hidden = access !== "none";
+  $("#btnGateRefresh").hidden = access === "none";
+}
+let pollTimer;
+async function checkAccess() {
+  clearTimeout(pollTimer);
+  if (isAdmin()) { renderGate(); loadDevices(); return; }
+  try {
+    const { data, error } = await supabase.functions.invoke("device", { body: { action: "status", device_token: deviceToken() } });
+    if (error || !data?.ok) throw new Error("offline");
+    access = data.status; setSetting("access", access);
+    if (data.name) setSetting("supervisor", data.name);
+  } catch { if (access !== "approved") access = "offline"; }   // approved phones keep working offline
+  renderGate();
+  if (access === "pending" || access === "offline") pollTimer = setTimeout(checkAccess, 15000);
+}
+$("#btnGateRefresh").onclick = checkAccess;
+$("#btnRequest").onclick = async () => {
+  const name = $("#gateName").value.trim();
+  if (name.length < 2) return toast(t("اكتب اسمك"));
+  $("#btnRequest").disabled = true;
+  try {
+    const { data, error } = await supabase.functions.invoke("device", { body: { action: "register", device_token: deviceToken(), name, info: deviceInfo() } });
+    if (error || !data?.ok) throw new Error();
+    toast(t("✓ تم إرسال الطلب للمدير"));
+  } catch { toast(t("لا يوجد اتصال بالخادم — تأكد من الإنترنت")); }
+  $("#btnRequest").disabled = false;
+  checkAccess();
+};
+
+window.openSettings = () => { $("#adminCode").value = getAdmin(); $("#dlgSettings").showModal(); };
+$("#btnSettings").onclick = openSettings;
+$("#dlgSettings").addEventListener("close", async () => {
+  if ($("#dlgSettings").returnValue !== "save") return;
+  const code = $("#adminCode").value.trim();
+  if (code === getAdmin()) return;
+  if (!code) { setSetting("admin_code", ""); toast(t("تم إلغاء وضع المدير")); showTab("new"); return checkAccess(); }
+  // Check the code with the server before keeping it.
+  const { data } = await supabase.functions.invoke("device", { body: { action: "list", passcode: code } }).catch(() => ({}));
+  if (data?.ok) { setSetting("admin_code", code); toast(t("✓ تم تفعيل وضع المدير")); }
+  else toast(t("رمز المدير غير صحيح"));
+  checkAccess();
+});
+
+/* ---------------- manager: approve / reject phones ---------------- */
+let seenPending = null;
+async function loadDevices() {
+  if (!isAdmin()) return;
+  let devs;
+  try { devs = (await callFunction("device", { action: "list" })).devices; } catch (e) { console.warn(e); return; }
+  const pending = devs.filter(d => d.status === "pending");
+  $("#pendingCount").textContent = pending.length;
+  if (seenPending === null) { if (pending.length) toast(t("🔔 {n} طلب دخول بانتظار موافقتك", { n: pending.length })); }
+  else pending.filter(d => !seenPending.has(d.id)).forEach(d => toast(t("🔔 طلب دخول جديد من {name}", { name: d.name })));
+  seenPending = new Set(pending.map(d => d.id));
+  renderDevices(devs);
+}
+setInterval(loadDevices, 30000);
+function renderDevices(devs) {
+  const box = $("#devices");
+  if (!devs.length) { box.innerHTML = `<div class="empty">${t("لا توجد طلبات بعد")}</div>`; return; }
+  const order = { pending: 0, approved: 1, rejected: 2 };
+  const label = { pending: ["⏳ بانتظار الموافقة", "off"], approved: ["✓ موافق عليه", ""], rejected: ["⛔ مرفوض", "off"] };
+  const when = (s) => s ? new Date(s).toLocaleString(lang === "en" ? "en-GB" : "ar-SA-u-nu-latn-ca-gregory", { dateStyle: "medium", timeStyle: "short" }) : "";
+  box.innerHTML = devs.sort((a, b) => order[a.status] - order[b.status]).map(d => `
+    <div class="rec">
+      <div>
+        <div class="name">${escapeHtml(d.name)} <span class="pill ${label[d.status][1]}">${t(label[d.status][0])}</span></div>
+        <div class="meta">
+          <span>📱 ${escapeHtml(d.info || "")}</span>
+          <span>🕒 ${t("الطلب:")} ${when(d.created_at)}</span>
+          ${d.last_seen ? `<span>${t("آخر استخدام:")} ${when(d.last_seen)}</span>` : ""}
+        </div>
+      </div>
+      <div class="actions">
+        ${d.status !== "approved" ? `<button class="btn sm primary" data-dec="approved" data-id="${d.id}">${t("✓ موافقة")}</button>` : ""}
+        ${d.status !== "rejected" ? `<button class="btn sm danger" data-dec="rejected" data-id="${d.id}">${t(d.status === "approved" ? "إلغاء الموافقة" : "رفض")}</button>` : ""}
+      </div>
+    </div>`).join("");
+  box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
+    if (b.dataset.dec === "rejected" && !confirm(t("منع هذا الجهاز من الدخول؟"))) return;
+    b.disabled = true;
+    try { await callFunction("device", { action: "decide", id: b.dataset.id, status: b.dataset.dec }); toast(t(b.dataset.dec === "approved" ? "✓ تمت الموافقة" : "تم منع الجهاز")); }
+    catch (e) { toast(e.message); }
+    loadDevices();
+  });
+}
 
 /* ---------------- tabs ---------------- */
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => showTab(t.dataset.tab));
@@ -357,7 +479,9 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name));
   $("#tab-new").hidden = name !== "new";
   $("#tab-list").hidden = name !== "list";
+  $("#tab-devices").hidden = name !== "devices";
   if (name === "list") renderList();
+  if (name === "devices") loadDevices();
 }
 
 /* ---------------- helpers ---------------- */
@@ -468,7 +592,7 @@ const FIELDS = {
   bank: ["bank_holder","bank_name","account_number","iban"],
 };
 const SERVER_ERRORS = {
-  unauthorized: "رمز التطبيق غير صحيح — اطلب رابط التفعيل من المدير",
+  unauthorized: "هذا الجهاز غير مصرح له — يحتاج موافقة المدير",
   under_age: "لا يمكن التعيين: العمر أقل من 18 سنة",
   refusal: "تعذّرت قراءة الصورة — جرّب صورة أوضح",
   busy: "ضغط على الخدمة، حاول بعد قليل",
@@ -476,9 +600,9 @@ const SERVER_ERRORS = {
 };
 async function callFunction(name, body) {
   if (!supabase) throw new Error(t("الخادم غير مُعدّ بعد"));
-  if (!getPasscode()) { openSettings(); throw new Error(t("أدخل رمز التطبيق أولاً")); }
-  const { data, error } = await supabase.functions.invoke(name, { body: { passcode: getPasscode(), ...body } });
+  const { data, error } = await supabase.functions.invoke(name, { body: { ...authBody(), ...body } });
   if (error) throw new Error(t("لا يوجد اتصال بالخادم — تأكد من الإنترنت"));
+  if (data?.error === "unauthorized" && !isAdmin()) checkAccess();   // approval was withdrawn
   if (!data?.ok) throw new Error(t(SERVER_ERRORS[data?.error] || "حدث خطأ في الخادم، حاول مرة أخرى"));
   return data;
 }
@@ -610,7 +734,6 @@ async function sendRecord(rec) {
 $("#btnResend").onclick = async () => {
   const pending = (await allRecords()).filter(r => !r.sent);
   if (!pending.length) return toast(t("كل السجلات مُرسلة ✓"));
-  if (!getPasscode()) { openSettings(); return toast(t("أدخل رمز التطبيق أولاً")); }
   toast(t("⏳ جاري إرسال {name}…", { name: pending.length }));
   let ok = 0; for (const r of pending) if (await sendRecord(r)) ok++;
   toast(t("✓ أُرسل {ok} من {n}", { ok, n: pending.length })); renderList();
@@ -696,6 +819,8 @@ $("#btnJson").onclick = async () => {
 };
 
 updateCount();
+renderGate();
+checkAccess();
 </script>
 </body>
 </html>

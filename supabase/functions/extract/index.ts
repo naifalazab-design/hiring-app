@@ -1,6 +1,18 @@
 // Reads an ID / Iqama or bank card photo with Claude and returns the fields as JSON.
 // Secrets (set once in Supabase): ANTHROPIC_API_KEY, APP_PASSCODE.
 import Anthropic from "npm:@anthropic-ai/sdk@1.10.0";
+import { createClient } from "npm:@supabase/supabase-js@2.119.1";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+// Allowed callers: the manager (APP_PASSCODE) or a phone the manager approved.
+async function authorized(body: { passcode?: string; device_token?: string }) {
+  if (body.passcode && body.passcode === Deno.env.get("APP_PASSCODE")) return true;
+  if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return false;
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
+  const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const { data } = await db.from("devices").select("status").eq("token_hash", hash).maybeSingle();
+  return data?.status === "approved";
+}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -43,8 +55,9 @@ const client = new Anthropic(); // reads ANTHROPIC_API_KEY
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const { passcode, kind, image } = await req.json();
-    if (!passcode || passcode !== Deno.env.get("APP_PASSCODE")) return json({ ok: false, error: "unauthorized" });
+    const body = await req.json();
+    const { kind, image } = body;
+    if (!(await authorized(body))) return json({ ok: false, error: "unauthorized" });
     const spec = SPECS[kind];
     if (!spec || typeof image !== "string" || !image.startsWith("data:image/jpeg;base64,")) return json({ ok: false, error: "bad_request" });
 
