@@ -112,6 +112,7 @@
   <section id="tab-new">
     <form id="form" autocomplete="off">
       <input type="hidden" name="id">
+      <input type="hidden" name="bank_holder_differs">
 
       <div class="card">
         <h2><span class="step">1</span> الهوية / الإقامة</h2>
@@ -133,11 +134,9 @@
             <label>الجنسية<input type="text" name="nationality"></label>
             <label>المهنة<input type="text" name="occupation"></label>
             <label>تاريخ الميلاد<input type="date" name="birth_date" max="2012-12-31"></label>
-            <label>تاريخ انتهاء الوثيقة<input type="date" name="id_expiry"></label>
             <label>صاحب العمل (في الإقامة)<input type="text" name="employer"></label>
             <label>الديانة<input type="text" name="religion"></label>
             <label>مكان الإصدار<input type="text" name="issue_place"></label>
-            <label>تاريخ الإصدار<input type="date" name="issue_date"></label>
           </div>
         </div>
       </div>
@@ -313,7 +312,7 @@ function updateIbanHint() {
 form.elements.iban.addEventListener("input", updateIbanHint);
 
 /* ---------------- dates: Hijri <-> Gregorian ---------------- */
-const DATE_FIELDS = ["birth_date", "id_expiry", "issue_date", "start_date", "stop_date"];
+const DATE_FIELDS = ["birth_date", "start_date", "stop_date"];
 const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
 const hijriText = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 function hijriParts(t) {
@@ -347,10 +346,18 @@ function showHijri(el) {
 DATE_FIELDS.forEach(n => form.elements[n].addEventListener("input", () => showHijri(form.elements[n])));
 form.elements.start_date.addEventListener("input", () => { form.elements.stop_date.min = form.elements.start_date.value || "2026-12-01"; });
 const refreshHijri = () => DATE_FIELDS.forEach(n => showHijri(form.elements[n]));
+// Tapping anywhere on a date field opens the calendar.
+DATE_FIELDS.forEach(n => form.elements[n].addEventListener("click", (e) => { if (!e.target.readOnly) try { e.target.showPicker(); } catch {} }));
+// Start date defaults to today (local date) when today is inside the hiring period.
+function defaultStartDate() {
+  const el = form.elements.start_date, today = new Date().toLocaleDateString("en-CA");
+  if (!el.value && today >= el.min && today <= el.max) { el.value = today; showHijri(el); }
+}
+defaultStartDate();
 
 /* ---------------- reading photos (server function) ---------------- */
 const FIELDS = {
-  id: ["name_ar","name_en","id_number","doc_type","nationality","occupation","birth_date","id_expiry","employer","religion","issue_place","issue_date"],
+  id: ["name_ar","name_en","id_number","doc_type","nationality","occupation","birth_date","employer","religion","issue_place"],
   bank: ["bank_holder","bank_name","account_number","iban"],
 };
 const SERVER_ERRORS = {
@@ -420,16 +427,21 @@ function friendlyError(e) { return e.message || String(e); }
 function checkNameMatch() {
   const a = (form.elements.name_en.value + " " + form.elements.name_ar.value).toLowerCase();
   const b = form.elements.bank_holder.value.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-  if (!b.length || !a.trim()) return;
-  const hits = b.filter(w => a.includes(w)).length;
-  if (hits === 0) setStatus("bank", "err", "⚠ اسم صاحب الحساب لا يطابق اسم الهوية — تأكد أن الحساب باسم الموظف نفسه");
+  const flag = form.elements.bank_holder_differs;
+  if (!b.length || !a.trim()) { flag.value = ""; return; }
+  const differs = b.filter(w => a.includes(w)).length === 0;
+  flag.value = differs ? "yes" : "";
+  // Allowed, just a heads-up: the account may belong to someone else (e.g. a relative).
+  const st = $("#statusBank"); st.querySelector(".holder-note")?.remove();
+  if (differs) st.insertAdjacentHTML("beforeend", '<div class="holder-note" style="color:var(--warn)">ℹ الحساب باسم شخص آخر غير الموظف — مسموح، فقط للعلم</div>');
 }
+form.elements.bank_holder.addEventListener("change", checkNameMatch);
 
 /* ---------------- save / edit ---------------- */
 function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
 
 function resetForm() {
-  form.reset(); form.elements.id.value = "";
+  form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = "";
   images.id = images.bank = null;
   for (const k of ["Id", "Bank"]) { $("#img" + k).hidden = true; $("#img" + k).removeAttribute("src"); }
   setStatus("id", "", ""); setStatus("bank", "", "");
@@ -437,6 +449,7 @@ function resetForm() {
   document.querySelectorAll(".hijri").forEach(e => e.textContent = "");
   $("#gridId").hidden = $("#gridBank").hidden = true;
   form.elements.stop_date.min = "2026-12-01";
+  defaultStartDate();
   $("#ibanHint").textContent = ""; $("#btnSave").textContent = "✔ تأكيد وحفظ";
 }
 $("#btnReset").onclick = () => { if (confirm("مسح كل البيانات في النموذج؟")) resetForm(); };
@@ -517,7 +530,7 @@ async function renderList() {
   box.innerHTML = recs.map(r => `
     <div class="rec">
       <div>
-        <div class="name">${escapeHtml(r.name_ar || r.name_en)} ${r.stop_date ? '<span class="pill off">موقوف</span>' : '<span class="pill">على رأس العمل</span>'} ${r.sent ? '<span class="pill">✓ أُرسل</span>' : '<span class="pill off">⏳ لم يُرسل</span>'}</div>
+        <div class="name">${escapeHtml(r.name_ar || r.name_en)} ${r.stop_date ? '<span class="pill off">موقوف</span>' : '<span class="pill">على رأس العمل</span>'} ${r.sent ? '<span class="pill">✓ أُرسل</span>' : '<span class="pill off">⏳ لم يُرسل</span>'} ${r.bank_holder_differs ? '<span class="pill" style="background:var(--warn-soft);color:var(--warn)">ℹ الحساب باسم شخص آخر</span>' : ""}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number)}</span>
           <span>${escapeHtml(r.nationality)}</span>
@@ -542,11 +555,11 @@ async function renderList() {
 /* ---------------- export ---------------- */
 const COLUMNS = [
   ["name_ar","الاسم عربي"],["name_en","الاسم إنجليزي"],["id_number","رقم الهوية/الإقامة"],["doc_type","نوع الوثيقة"],
-  ["nationality","الجنسية"],["occupation","المهنة"],["birth_date","تاريخ الميلاد"],["id_expiry","انتهاء الوثيقة"],
-  ["employer","صاحب العمل"],["religion","الديانة"],["issue_place","مكان الإصدار"],["issue_date","تاريخ الإصدار"],
+  ["nationality","الجنسية"],["occupation","المهنة"],["birth_date","تاريخ الميلاد"],
+  ["employer","صاحب العمل"],["religion","الديانة"],["issue_place","مكان الإصدار"],
   ["bank_holder","اسم صاحب الحساب"],["bank_name","البنك"],["account_number","رقم الحساب"],["iban","الآيبان"],
   ["start_date","تاريخ المباشرة"],["started_with","باشر مع"],["stop_date","تاريخ الإيقاف"],["location","الموقع"],["notes","ملاحظات"],
-  ["created_at","تاريخ الإدخال"],["supervisor","المشرف"],
+  ["bank_holder_differs","الحساب باسم شخص آخر"],["created_at","تاريخ الإدخال"],["supervisor","المشرف"],
 ];
 async function rows() { return (await allRecords()).map(r => Object.fromEntries(COLUMNS.map(([k, h]) => [h, r[k] ?? ""]))); }
 const stamp = () => new Date().toISOString().slice(0, 10);

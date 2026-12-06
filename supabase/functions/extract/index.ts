@@ -11,14 +11,14 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 
 const SPECS: Record<string, { fields: string[]; prompt: string }> = {
   id: {
-    fields: ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "birth_date", "id_expiry", "employer", "religion", "issue_place", "issue_date"],
+    fields: ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "birth_date", "employer", "religion", "issue_place"],
     prompt: `هذه صورة هوية وطنية سعودية أو إقامة (هوية مقيم) أو وثيقة هوية مشابهة.
 استخرج البيانات كما هي مكتوبة في الوثيقة بدقة. القواعد:
 - name_ar: الاسم بالعربي كاملاً. name_en: الاسم بالإنجليزي كاملاً كما هو مطبوع.
 - id_number: رقم الهوية/الإقامة (10 أرقام عادةً) بالأرقام الإنجليزية فقط.
 - doc_type: واحد من "هوية وطنية" أو "إقامة" أو "أخرى".
 - nationality و occupation و employer و religion و issue_place: بالعربي كما في الوثيقة إن وجد.
-- التواريخ: بصيغة YYYY-MM-DD. إذا وُجد ميلادي وهجري فاستخدم الميلادي. إذا كان التاريخ هجرياً فقط فاكتبه هجرياً بنفس الصيغة (مثال 1445-03-12) وسيتم تحويله تلقائياً.
+- تاريخ الميلاد: بصيغة YYYY-MM-DD. إذا وُجد ميلادي وهجري فاستخدم الميلادي. إذا كان التاريخ هجرياً فقط فاكتبه هجرياً بنفس الصيغة (مثال 1445-03-12) وسيتم تحويله تلقائياً.
 - حوّل الأرقام العربية (٠١٢٣) إلى إنجليزية (0123).
 - إذا لم يظهر حقل أو لم يكن مقروءاً اترك قيمته "" ولا تخمّن.
 - notes: اذكر باختصار أي شيء غير واضح أو مشكوك فيه، أو "" إذا كل شيء واضح.`,

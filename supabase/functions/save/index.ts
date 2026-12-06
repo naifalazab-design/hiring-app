@@ -11,7 +11,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 
 const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
   "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor"];
-const DATES = ["birth_date", "id_expiry", "issue_date", "start_date", "stop_date"];
+const DATES = ["birth_date", "start_date", "stop_date"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
     const row: Record<string, string | null> = { id: record.id, updated_at: new Date().toISOString() };
     for (const k of TEXT) row[k] = String(record[k] ?? "").trim() || null;
     for (const k of DATES) row[k] = /^\d{4}-\d{2}-\d{2}$/.test(record[k] ?? "") ? record[k] : null;
+    (row as Record<string, unknown>).bank_holder_differs = record.bank_holder_differs === "yes";
     if (id_image) row.id_image_path = await upload(`${record.id}/id.jpg`, id_image);
     if (bank_image) row.bank_image_path = await upload(`${record.id}/bank.jpg`, bank_image);
 
