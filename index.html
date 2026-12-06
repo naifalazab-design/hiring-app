@@ -217,8 +217,8 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/+esm";
 
 // Public project config (the anon key is meant to be public; data is only reachable through the functions).
-const SUPABASE_URL = "__SUPABASE_URL__";
-const SUPABASE_ANON_KEY = "__SUPABASE_ANON_KEY__";
+const SUPABASE_URL = "https://eblpdyfkdhvabzcvyvdv.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_taRuweyyfZBa00K0thEvgQ_xLBQtetI";
 const supabase = SUPABASE_URL.startsWith("https://") ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const $ = (s, el = document) => el.querySelector(s);
 const form = $("#form");
