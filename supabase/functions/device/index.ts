@@ -16,6 +16,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ROLES = ["supervisor", "manager"];
+const REGIONS = ["riyadh", "makkah", "madinah", "qassim", "eastern", "asir", "tabuk", "hail", "northern", "jazan", "najran", "baha", "jouf"];
 const MAX_PENDING = 100; // stops a flood of fake requests
 
 async function sha256(s: string) {
@@ -26,7 +27,7 @@ const validToken = (t: unknown): t is string => typeof t === "string" && /^[0-9a
 
 async function deviceByToken(token: unknown) {
   if (!validToken(token)) return null;
-  const { data, error } = await db.from("devices").select("id,name,status,role").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data, error } = await db.from("devices").select("id,name,status,role,region").eq("token_hash", await sha256(token)).maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
     if (action === "status" || action === "register") {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
-      if (dev || action === "status") return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "" });
+      if (dev || action === "status") return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "" });
 
       const name = String(body.name ?? "").trim().slice(0, 60);
       if (name.length < 2) return json({ ok: false, error: "bad_request" });
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
     // ----- owner or manager: all hires -----
     if (action === "employees") {
       const { data, error } = await db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,bank_holder_differs,created_at")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,region,bank_holder_differs,created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });
@@ -83,7 +84,7 @@ Deno.serve(async (req) => {
     // ----- owner only: phones and roles -----
     if (!owner) return json({ ok: false, error: "unauthorized" });
     if (action === "list") {
-      const { data, error } = await db.from("devices").select("id,name,info,status,role,created_at,decided_at,last_seen").order("created_at", { ascending: false });
+      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,created_at,decided_at,last_seen").order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, devices: data });
     }
@@ -91,9 +92,22 @@ Deno.serve(async (req) => {
       // Approve with a role, or reject / revoke.
       if (!UUID.test(body.id) || !["approved", "rejected"].includes(body.status)) return json({ ok: false, error: "bad_request" });
       const patch: Record<string, string> = { status: body.status, decided_at: new Date().toISOString() };
-      if (body.status === "approved") patch.role = ROLES.includes(body.role) ? body.role : "supervisor";
+      if (body.status === "approved") {
+        patch.role = ROLES.includes(body.role) ? body.role : "supervisor";
+        if (REGIONS.includes(body.region)) patch.region = body.region;
+      }
       const { error } = await db.from("devices").update(patch).eq("id", body.id);
       if (error) throw error;
+      return json({ ok: true });
+    }
+    if (action === "region") {
+      // Move a phone to another region. Hires already saved keep the region they were entered in;
+      // its hires that had no region yet take the new one.
+      if (!UUID.test(body.id) || !REGIONS.includes(body.region)) return json({ ok: false, error: "bad_request" });
+      const { error } = await db.from("devices").update({ region: body.region }).eq("id", body.id);
+      if (error) throw error;
+      const { error: e2 } = await db.from("employees").update({ region: body.region }).eq("device_id", body.id).is("region", null);
+      if (e2) throw e2;
       return json({ ok: true });
     }
     if (action === "rename") {

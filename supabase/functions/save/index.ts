@@ -12,6 +12,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
   "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor"];
 const DATES = ["birth_date", "start_date", "stop_date"];
+const REGIONS = ["riyadh", "makkah", "madinah", "qassim", "eastern", "asir", "tabuk", "hail", "northern", "jazan", "najran", "baha", "jouf"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -22,7 +23,7 @@ async function authorize(body: { passcode?: string; device_token?: string }) {
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
   const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const { data } = await db.from("devices").select("id,name,status").eq("token_hash", hash).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region").eq("token_hash", hash).maybeSingle();
   if (data?.status !== "approved") return null;
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return { admin: false, device: data };
@@ -83,8 +84,12 @@ Deno.serve(async (req) => {
     for (const k of DATES) row[k] = /^\d{4}-\d{2}-\d{2}$/.test(record[k] ?? "") ? record[k] : null;
     (row as Record<string, unknown>).bank_holder_differs = record.bank_holder_differs === "yes";
     // The supervisor is the approved phone's name, not whatever the page sends.
-    if (who.device) { row.supervisor = who.device.name; row.device_id = who.device.id; }
-    else row.supervisor = row.supervisor || "المدير";
+    // Likewise the region is the phone's region, set by the owner at approval.
+    if (who.device) { row.supervisor = who.device.name; row.device_id = who.device.id; row.region = who.device.region ?? null; }
+    else {
+      row.supervisor = row.supervisor || "المدير";
+      if (REGIONS.includes(record.region)) row.region = record.region; // otherwise an edit keeps the saved region
+    }
 
     if (row.stop_date && row.start_date && row.stop_date < row.start_date) return json({ ok: false, error: "bad_dates" });
     // Hiring rule: 18 or older on the start date (checked when both dates are known).
