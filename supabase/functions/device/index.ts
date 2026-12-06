@@ -57,6 +57,17 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true, employees: data });
     }
+    if (action === "stop") {
+      // Manager stops any hire on a given date (on or after its start date).
+      if (!UUID.test(body.id) || !/^\d{4}-\d{2}-\d{2}$/.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
+      const { data: cur, error } = await db.from("employees").select("start_date").eq("id", body.id).maybeSingle();
+      if (error) throw error;
+      if (!cur) return json({ ok: false, error: "bad_request" });
+      if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
+      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, updated_at: new Date().toISOString() }).eq("id", body.id);
+      if (e2) throw e2;
+      return json({ ok: true });
+    }
     if (action === "rename") {
       // Rename a supervisor; their saved hires follow the new name.
       const name = String(body.name ?? "").trim().slice(0, 60);

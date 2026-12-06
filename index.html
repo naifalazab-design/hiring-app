@@ -271,6 +271,20 @@
   </form>
 </dialog>
 
+<dialog id="dlgStop">
+  <form method="dialog">
+    <h3>⛔ إيقاف الموظف</h3>
+    <p id="stopWho" style="margin:0 0 4px;font-weight:700"></p>
+    <p class="small" id="stopSince" style="margin:0 0 12px"></p>
+    <label>تاريخ الإيقاف<input type="date" id="stopDate" max="2027-03-31" required></label>
+    <div class="small" id="stopHijri"></div>
+    <div class="actions" style="margin-top:16px">
+      <button class="btn primary" value="stop" id="btnStopConfirm" style="background:var(--danger);border-color:var(--danger)">⛔ تأكيد الإيقاف</button>
+      <button class="btn" value="cancel" formnovalidate>إغلاق</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -360,6 +374,7 @@ const EN = {
   " حتى {stop}.": " to {stop}.", " ولم يُسجَّل إيقافه.": " and has no stop date.",
   "يُسمح بإعادة تعيين نفس الشخص فقط بعد تاريخ إيقافه، وبفترة لا تتداخل مع تعيينه السابق.": "The same person can be re-hired only after their stop date, for a period that doesn't overlap the earlier one.",
   "🔒 يمكنك تعديل تاريخ الإيقاف فقط": "🔒 You can change the stop date only", "✔ حفظ تاريخ الإيقاف": "✔ Save stop date", "تاريخ الإيقاف": "Stop date",
+  "⛔ إيقاف الموظف": "⛔ Stop employee", "⛔ تأكيد الإيقاف": "⛔ Confirm stop", "✓ تم إيقاف {name}": "✓ {name} stopped", "كل التعيينات": "All hires",
   "✏ تعديل الاسم": "✏ Rename", "اسم المشرف الجديد:": "New supervisor name:", "✓ تم تعديل الاسم": "✓ Name updated",
   "آخر التعيينات": "Latest hires", "الاسم": "Name", "الحالة": "Status", "غير محدد": "Not set", "لا توجد بيانات بعد": "No data yet",
 };
@@ -887,14 +902,40 @@ async function renderList() {
         </div>
       </div>
       <div class="actions">
-        <button class="btn sm" data-edit="${r.id}">${t(isAdmin() ? "تعديل" : "تاريخ الإيقاف")}</button>
-        ${isAdmin() ? `<button class="btn sm danger" data-del="${r.id}">${t("حذف")}</button>` : ""}
+        ${r.stop_date ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
+        ${isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
       </div>
     </div>`).join("");
-  box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editRecord(b.dataset.edit));
+  box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
+    const r = (await allRecords()).find(x => x.id === b.dataset.stop); if (!r) return;
+    const date = await askStopDate(r); if (!date) return;
+    const res = await sendRecord({ ...r, stop_date: date });
+    if (!res.ok && HARD_ERRORS.includes(res.code)) return toast(res.message);
+    if (!res.ok) await putRecord({ ...r, stop_date: date, sent: false });   // offline: send later
+    dashCache.at = 0; renderList(); renderDash();
+    toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: r.name_ar || r.name_en }));
+  });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
     await delRecord(b.dataset.del); renderList(); updateCount();
+  });
+}
+
+/* ---------------- stop an employee ---------------- */
+// Opens the stop dialog; resolves with the chosen date, or null if closed.
+function askStopDate(r) {
+  return new Promise(res => {
+    const dlg = $("#dlgStop"), inp = $("#stopDate");
+    $("#stopWho").textContent = (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
+    $("#stopSince").textContent = t("مباشرة:") + " " + (r.start_date || "—");
+    inp.min = r.start_date || "2026-12-01";
+    const today = todayISO();
+    inp.value = today < inp.min ? inp.min : today > inp.max ? inp.max : today;
+    const hij = () => { $("#stopHijri").textContent = inp.value ? t("الموافق:") + " " + (lang === "en" ? hijriTextEn : hijriText).format(new Date(inp.value + "T00:00:00Z")) : ""; };
+    hij(); inp.oninput = hij;
+    inp.onclick = () => { try { inp.showPicker(); } catch {} };
+    dlg.onclose = () => res(dlg.returnValue === "stop" && inp.value ? inp.value : null);
+    dlg.returnValue = ""; dlg.showModal();
   });
 }
 
@@ -945,7 +986,8 @@ async function renderDash() {
   for (let i = 20; i >= 0; i--) { const dt = new Date(now - i * DAY).toISOString().slice(0, 10); days.push([dt, recs.filter(r => r.start_date === dt).length]); }
   const maxD = Math.max(1, ...days.map(x => x[1]));
   const name = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
-  const recent = [...recs].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, 8);
+  const all = d.scope === "all";   // the manager sees (and can stop) every hire
+  const recent = [...recs].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, all ? 500 : 8);
 
   box.innerHTML = `
     <div class="dash-head"><h2>${t("لوحة المتابعة")}</h2><span class="pill">${t(d.scope === "all" ? "كل المشرفين" : "هذا الجهاز")}</span></div>
@@ -963,11 +1005,22 @@ async function renderDash() {
       ${barsPanel("حسب البنك", countBy(recs, "bank_name"))}
       ${barsPanel("حسب من باشر معه", countBy(recs, "started_with"))}
     </div>
-    <div class="panel" style="margin-top:12px"><h3>${t("آخر التعيينات")}</h3>
-      ${recent.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("المشرف")}</th><th>${t("الحالة")}</th></tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.supervisor)}</td><td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td></tr>`).join("")}
+    <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
+      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th><th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td><td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td>${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
+  box.querySelectorAll("[data-dstop]").forEach(b => b.onclick = async () => {
+    const r = recs.find(x => x.id === b.dataset.dstop); if (!r) return;
+    const date = await askStopDate(r); if (!date) return;
+    try {
+      await callFunction("device", { action: "stop", id: r.id, stop_date: date });
+      const loc = (await allRecords()).find(x => x.id === r.id);
+      if (loc) await putRecord({ ...loc, stop_date: date });
+      toast(t("✓ تم إيقاف {name}", { name: name(r) }));
+      dashCache.at = 0; renderDash(); renderList();
+    } catch (e) { toast(e.message); }
+  });
 }
 
 /* ---------------- export ---------------- */
