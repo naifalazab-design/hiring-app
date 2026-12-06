@@ -345,7 +345,27 @@ function showHijri(el) {
 }
 DATE_FIELDS.forEach(n => form.elements[n].addEventListener("input", () => showHijri(form.elements[n])));
 form.elements.start_date.addEventListener("input", () => { form.elements.stop_date.min = form.elements.start_date.value || "2026-12-01"; });
-const refreshHijri = () => DATE_FIELDS.forEach(n => showHijri(form.elements[n]));
+/* ---------------- hiring rule: age 18+ on the start date ---------------- */
+const MIN_AGE = 18;
+function ageOn(birth, onDate) {
+  if (!birth) return null;
+  const b = new Date(birth + "T00:00:00Z"), d = new Date((onDate || new Date().toLocaleDateString("en-CA")) + "T00:00:00Z");
+  let a = d.getUTCFullYear() - b.getUTCFullYear();
+  if (d.getUTCMonth() < b.getUTCMonth() || (d.getUTCMonth() === b.getUTCMonth() && d.getUTCDate() < b.getUTCDate())) a--;
+  return a;
+}
+function updateAge() {
+  const el = form.elements.birth_date;
+  let h = el.parentElement.querySelector(".age");
+  if (!h) { h = document.createElement("div"); h.className = "age small"; el.parentElement.appendChild(h); }
+  const a = ageOn(el.value, form.elements.start_date.value);
+  const under = a != null && a < MIN_AGE;
+  h.textContent = a == null ? "" : under ? `⛔ العمر ${a} سنة — أقل من 18، لا يمكن التعيين` : `العمر: ${a} سنة ✓`;
+  h.style.color = under ? "var(--danger)" : "var(--ok)";
+  h.style.fontWeight = under ? "700" : "";
+}
+["birth_date", "start_date"].forEach(n => form.elements[n].addEventListener("input", updateAge));
+const refreshHijri = () => { DATE_FIELDS.forEach(n => showHijri(form.elements[n])); updateAge(); };
 // Tapping anywhere on a date field opens the calendar.
 DATE_FIELDS.forEach(n => form.elements[n].addEventListener("click", (e) => { if (!e.target.readOnly) try { e.target.showPicker(); } catch {} }));
 // Start date defaults to today (local date) when today is inside the hiring period.
@@ -362,6 +382,7 @@ const FIELDS = {
 };
 const SERVER_ERRORS = {
   unauthorized: "رمز التطبيق غير صحيح — اطلب رابط التفعيل من المدير",
+  under_age: "لا يمكن التعيين: العمر أقل من 18 سنة",
   refusal: "تعذّرت قراءة الصورة — جرّب صورة أوضح",
   busy: "ضغط على الخدمة، حاول بعد قليل",
   server_key: "خطأ في إعداد الخادم — أبلغ المدير",
@@ -446,7 +467,7 @@ function resetForm() {
   for (const k of ["Id", "Bank"]) { $("#img" + k).hidden = true; $("#img" + k).removeAttribute("src"); }
   setStatus("id", "", ""); setStatus("bank", "", "");
   document.querySelectorAll(".flag").forEach(e => e.classList.remove("flag"));
-  document.querySelectorAll(".hijri").forEach(e => e.textContent = "");
+  document.querySelectorAll(".hijri, .age").forEach(e => e.textContent = "");
   $("#gridId").hidden = $("#gridBank").hidden = true;
   form.elements.stop_date.min = "2026-12-01";
   defaultStartDate();
@@ -459,6 +480,9 @@ form.addEventListener("submit", async (ev) => {
   const d = Object.fromEntries(new FormData(form).entries());
   if (!d.name_ar && !d.name_en) return toast("أدخل اسم الموظف");
   if (!d.id_number) return toast("أدخل رقم الهوية / الإقامة");
+  const age = ageOn(d.birth_date, d.start_date);
+  if (age == null) { if (!confirm("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟")) return; }
+  else if (age < MIN_AGE) return toast(`⛔ لا يمكن التعيين: العمر ${age} سنة (أقل من 18)`);
   d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
   if (ibanCheck(d.iban) && !confirm("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟")) return;
   const existing = (await allRecords()).find(r => r.id_number === d.id_number && r.id !== d.id);

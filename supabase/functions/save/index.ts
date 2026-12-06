@@ -34,6 +34,13 @@ Deno.serve(async (req) => {
     for (const k of TEXT) row[k] = String(record[k] ?? "").trim() || null;
     for (const k of DATES) row[k] = /^\d{4}-\d{2}-\d{2}$/.test(record[k] ?? "") ? record[k] : null;
     (row as Record<string, unknown>).bank_holder_differs = record.bank_holder_differs === "yes";
+
+    // Hiring rule: 18 or older on the start date (checked when both dates are known).
+    if (row.birth_date && row.start_date) {
+      const b = new Date(row.birth_date), s = new Date(row.start_date);
+      const eighteenth = new Date(Date.UTC(b.getUTCFullYear() + 18, b.getUTCMonth(), b.getUTCDate()));
+      if (s < eighteenth) return json({ ok: false, error: "under_age" });
+    }
     if (id_image) row.id_image_path = await upload(`${record.id}/id.jpg`, id_image);
     if (bank_image) row.bank_image_path = await upload(`${record.id}/bank.jpg`, bank_image);
 
