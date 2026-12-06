@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#0b2545">
 <meta name="color-scheme" content="light">
 <title>بيانات التعيين</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ramadan Season">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -94,6 +101,12 @@
   .toolbar input { flex: 1; min-width: 180px; margin: 0; background: #fff; }
   .empty { text-align: center; color: var(--muted); padding: 40px 0; background: var(--card); border: 1px dashed var(--line); border-radius: 16px; }
   body[data-role="supervisor"] .mgr-only { display: none !important; }
+  .install-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .install-head img { border-radius: 14px; box-shadow: 0 6px 16px rgba(11,37,69,.25); }
+  .install-head h3 { margin: 0; }
+  .install-steps { margin: 8px 0 18px; padding-inline-start: 22px; line-height: 2.1; }
+  #btnInstall { background: linear-gradient(135deg, #f5d773, var(--gold)); color: var(--navy); border-color: transparent; }
+  header { padding-top: env(safe-area-inset-top); }
   select.region-sel { width: auto; margin: 0; padding: 6px 30px 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--brand); background-color: #fff; cursor: pointer; }
   [dir="rtl"] select.region-sel { padding: 6px 12px 6px 30px; }
   dialog { border: 0; border-radius: 24px; background: var(--card); color: var(--ink); width: min(480px, calc(100vw - 32px)); padding: 24px; box-shadow: 0 30px 80px rgba(11,37,69,.3); }
@@ -166,6 +179,7 @@
   <div class="bar">
     <div class="logo" aria-hidden="true">🌙</div>
     <div class="brand"><h1>بيانات تعيين الموظفين</h1><span class="role-chip" id="roleChip" hidden></span></div>
+    <button class="btn sm" id="btnInstall" type="button" hidden>📲 تثبيت</button>
     <button class="btn sm" id="btnLang" type="button" lang="en">English</button>
     <button class="btn sm" id="btnSettings" type="button">⚙ الإعدادات</button>
   </div>
@@ -309,6 +323,19 @@
   </form>
 </dialog>
 
+<dialog id="dlgInstall">
+  <form method="dialog">
+    <div class="install-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><h3>تثبيت التطبيق على الآيفون</h3></div>
+    <ol class="install-steps">
+      <li>افتح الرابط في متصفح <b>Safari</b></li>
+      <li>اضغط زر المشاركة <b>⬆︎</b> أسفل الشاشة</li>
+      <li>اختر <b>إضافة إلى الشاشة الرئيسية</b></li>
+      <li>اضغط <b>إضافة</b>، وبيظهر التطبيق بأيقونته مع تطبيقاتك</li>
+    </ol>
+    <div class="actions"><button class="btn primary" value="ok">تمام</button></div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -396,6 +423,10 @@ const EN = {
   "إجمالي التعيينات": "Total hires", "موقوفون": "Stopped", "مباشرة اليوم": "Started today", "آخر 7 أيام": "Last 7 days",
   "حساب باسم شخص آخر": "Account in another name", "لم يُرسل": "Not sent", "تقدم موسم التعيين": "Hiring season progress",
   "يوم {d} من {n}": "Day {d} of {n}", "التعيينات اليومية — آخر 21 يوم": "Daily hires — last 21 days",
+  "📲 تثبيت": "📲 Install", "✓ تم تثبيت التطبيق": "✓ App installed", "تثبيت التطبيق على الآيفون": "Install on iPhone",
+  "افتح الرابط في متصفح": "Open the link in", "اضغط زر المشاركة": "Tap the Share button", "أسفل الشاشة": "at the bottom",
+  "اختر": "Choose", "إضافة إلى الشاشة الرئيسية": "Add to Home Screen", "اضغط": "Tap", "إضافة": "Add",
+  "، وبيظهر التطبيق بأيقونته مع تطبيقاتك": " — the app appears with its icon among your apps", "تمام": "OK",
   "حسب المنطقة": "By region", "المنطقة": "Region", "🇸🇦 كل المناطق": "🇸🇦 All regions", "📍 اختر المنطقة": "📍 Choose region",
   "بدون منطقة": "No region", "اختر منطقة المشرف أولاً": "Choose the supervisor's region first", "✓ تم تحديد المنطقة: {r}": "✓ Region set: {r}",
   "حسب المشرف": "By supervisor", "حسب الجنسية": "By nationality", "حسب البنك": "By bank", "حسب من باشر معه": "By started with",
@@ -1188,6 +1219,21 @@ $("#btnCsv").onclick = async () => {
 $("#btnJson").onclick = async () => {
   const data = await exportRecords().catch(e => { toast(e.message); return null; }); if (!data) return;
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `employees-${stamp()}.json`);
+};
+
+/* ---------------- install as an app ---------------- */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let installEvt = null;
+// Android / Chrome / Edge: the browser offers a real install prompt.
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("#btnInstall").hidden = false; });
+addEventListener("appinstalled", () => { installEvt = null; $("#btnInstall").hidden = true; toast(t("✓ تم تثبيت التطبيق")); });
+// iPhone: no prompt exists, so the button shows the Add to Home Screen steps.
+if (isIOS && !standalone()) $("#btnInstall").hidden = false;
+$("#btnInstall").onclick = async () => {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#btnInstall").hidden = true; }
+  else $("#dlgInstall").showModal();
 };
 
 updateCount();
