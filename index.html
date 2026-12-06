@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#0b2545">
 <title>بيانات التعيين</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root {
-    --bg: #f4f6f5; --card: #ffffff; --ink: #14201d; --muted: #5f6f6b; --line: #dde4e2;
-    --brand: #0f766e; --brand-ink: #ffffff; --brand-soft: #e3f2ef;
+    --bg: #f2f4f8; --card: #ffffff; --ink: #0f1b2d; --muted: #5b6b82; --line: #dfe4ec;
+    --brand: #0b2545; --brand-ink: #ffffff; --brand-soft: #e6ecf5;
+    --navy: #0b2545; --navy-2: #13315c; --gold: #c9a227;
     --warn: #b45309; --warn-soft: #fef3c7; --danger: #b91c1c; --danger-soft: #fee2e2; --ok: #15803d;
-    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+    --radius: 16px; --shadow: 0 1px 2px rgba(11,37,69,.06), 0 8px 24px rgba(11,37,69,.06);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0e1513; --card: #16201d; --ink: #e7efec; --muted: #9aaba6; --line: #26332f;
-      --brand: #2dd4bf; --brand-ink: #062a25; --brand-soft: #123631;
+      --bg: #070f1c; --card: #0e1a2c; --ink: #e6ecf5; --muted: #93a3bb; --line: #1d2b42;
+      --brand: #7fa7e0; --brand-ink: #061224; --brand-soft: #14243c;
       --warn: #fbbf24; --warn-soft: #3a2c0b; --danger: #f87171; --danger-soft: #3b1414; --ok: #4ade80;
       --shadow: none;
     }
@@ -26,16 +27,22 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body { background: var(--bg); color: var(--ink); font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 15px; line-height: 1.55; }
-  header { position: sticky; top: 0; z-index: 10; background: var(--card); border-bottom: 1px solid var(--line); }
-  .bar { max-width: 960px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
-  .bar h1 { font-size: 18px; margin: 0; flex: 1; }
+  header { position: sticky; top: 0; z-index: 10; background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%); color: #fff; box-shadow: 0 4px 20px rgba(11,37,69,.25); }
+  .bar { max-width: 960px; margin: 0 auto; padding: 16px 16px 10px; display: flex; align-items: center; gap: 10px; }
+  .bar h1 { font-size: 20px; margin: 0; flex: 1; color: #fff; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 10px; }
+  .bar h1::before { content: ""; width: 6px; height: 24px; border-radius: 3px; background: var(--gold); }
+  header .btn { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.22); }
+  header .btn:hover { background: rgba(255,255,255,.18); }
   .tabs { max-width: 960px; margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; }
-  .tab { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 14px; border-bottom: 3px solid transparent; cursor: pointer; }
-  .tab[aria-selected="true"] { color: var(--brand); border-bottom-color: var(--brand); }
+  .tab { border: 0; background: none; color: rgba(255,255,255,.65); font: inherit; font-weight: 600; padding: 10px 14px; border-bottom: 3px solid transparent; cursor: pointer; }
+  .tab[aria-selected="true"] { color: #fff; border-bottom-color: var(--gold); }
   main { max-width: 960px; margin: 0 auto; padding: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
   .card h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
-  .step { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 700; }
+  .step { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--gold); }
+  .card h2 { color: var(--ink); font-weight: 700; }
+  .btn.primary { box-shadow: 0 4px 14px rgba(11,37,69,.25); }
+  .drop:hover { border-color: var(--brand); }
   .upload { display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: start; }
   @media (max-width: 640px) { .upload { grid-template-columns: 1fr; } }
   .drop { position: relative; border: 2px dashed var(--line); border-radius: 12px; aspect-ratio: 1.58; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; overflow: hidden; background: var(--bg); }
@@ -94,6 +101,7 @@
 <header>
   <div class="bar">
     <h1>بيانات تعيين الموظفين</h1>
+    <button class="btn sm" id="btnLang" type="button" lang="en">English</button>
     <button class="btn sm" id="btnSettings" type="button">⚙ الإعدادات</button>
   </div>
   <div class="tabs" role="tablist">
@@ -127,7 +135,7 @@
           </div>
           <div class="grid review" id="gridId" hidden>
             <div class="full review-head"><span>البيانات المستخرجة من الهوية</span><button type="button" class="btn sm" data-unlock="gridId">✏ تعديل</button></div>
-            <label>الاسم (عربي)<input type="text" name="name_ar"></label>
+            <label>الاسم (عربي)<input type="text" name="name_ar" dir="rtl"></label>
             <label>الاسم (إنجليزي)<input type="text" name="name_en" class="ltr"></label>
             <label>رقم الهوية / الإقامة<input type="text" name="id_number" class="ltr" inputmode="numeric"></label>
             <label>نوع الوثيقة<input type="text" name="doc_type"></label>
@@ -222,6 +230,84 @@ const supabase = SUPABASE_URL.startsWith("https://") ? createClient(SUPABASE_URL
 const $ = (s, el = document) => el.querySelector(s);
 const form = $("#form");
 
+/* ---------------- language (Arabic / English) ---------------- */
+// Arabic is the source text; EN maps it to English. {x} are placeholders.
+const EN = {
+  "بيانات التعيين": "Hiring details", "بيانات تعيين الموظفين": "Ramadan Season", "⚙ الإعدادات": "⚙ Settings",
+  "تعيين جديد": "New hire", "السجلات (": "Records (",
+  "هذا الجهاز غير مُفعّل بعد — اطلب رابط التفعيل من المدير أو أدخل رمز التطبيق.": "This device isn't activated yet — ask your manager for the activation link or enter the app passcode.",
+  "إدخال الرمز": "Enter passcode", "الهوية / الإقامة": "ID / Iqama",
+  "اضغط لتصوير أو رفع الهوية": "Tap to photograph or upload the ID",
+  "البيانات المستخرجة من الهوية": "Data read from the ID", "✏ تعديل": "✏ Edit",
+  "الاسم (عربي)": "Name (Arabic)", "الاسم (إنجليزي)": "Name (English)", "رقم الهوية / الإقامة": "ID / Iqama number",
+  "نوع الوثيقة": "Document type", "الجنسية": "Nationality", "المهنة": "Occupation", "تاريخ الميلاد": "Date of birth",
+  "صاحب العمل (في الإقامة)": "Employer (on Iqama)", "الديانة": "Religion", "مكان الإصدار": "Place of issue",
+  "الحساب البنكي": "Bank account", "اضغط لتصوير أو رفع بطاقة / شهادة الآيبان": "Tap to photograph or upload the bank card / IBAN certificate",
+  "البيانات المستخرجة من البنك": "Data read from the bank document", "اسم صاحب الحساب (كما في البنك)": "Account holder (as at the bank)",
+  "اسم البنك": "Bank name", "رقم الحساب": "Account number", "رقم الآيبان (IBAN)": "IBAN",
+  "فترة التعيين: من 1 ديسمبر 2026 إلى 31 مارس 2027": "Hiring period: 1 Dec 2026 to 31 Mar 2027",
+  "تاريخ المباشرة": "Start date", "باشر مع (اسم الشخص)": "Started with (person's name)",
+  "تاريخ الإيقاف (اختياري)": "Stop date (optional)", "الموقع / الفرع (اختياري)": "Location / branch (optional)",
+  "ملاحظات": "Notes", "✔ تأكيد وحفظ": "✔ Confirm & save", "✔ تحديث الموظف": "✔ Update employee", "مسح النموذج": "Clear form",
+  "بحث بالاسم أو رقم الهوية…": "Search by name or ID number…", "⬆ إرسال غير المُرسَل": "⬆ Send unsent",
+  "الإعدادات": "Settings", "اسم المشرف (هذا الجهاز)": "Supervisor name (this device)", "رمز التطبيق": "App passcode",
+  "🔗 نسخ رابط تفعيل للمشرفين": "🔗 Copy activation link for supervisors", "حفظ": "Save", "إغلاق": "Close",
+  "تم حفظ الإعدادات": "Settings saved", "تم نسخ رابط التفعيل — أرسله للمشرف": "Activation link copied — send it to the supervisor",
+  "انسخ رابط التفعيل:": "Copy the activation link:", "✓ تم تفعيل الجهاز": "✓ Device activated", "تعذّر فتح الصورة": "Couldn't open the image",
+  "الآيبان السعودي يتكون من SA + 22 رقم — تأكد من الرقم": "A Saudi IBAN is SA + 22 digits — check the number",
+  "رقم الآيبان غير صحيح (فشل التحقق) — راجعه": "The IBAN failed its check digits — please review it",
+  "الموافق:": "Hijri:", "⛔ العمر {a} سنة — أقل من 18، لا يمكن التعيين": "⛔ Age {a} — under 18, cannot be hired", "العمر: {a} سنة ✓": "Age: {a} ✓",
+  "رمز التطبيق غير صحيح — اطلب رابط التفعيل من المدير": "Wrong app passcode — ask your manager for the activation link",
+  "لا يمكن التعيين: العمر أقل من 18 سنة": "Cannot hire: under 18", "تعذّرت قراءة الصورة — جرّب صورة أوضح": "Couldn't read the photo — try a clearer one",
+  "ضغط على الخدمة، حاول بعد قليل": "The service is busy, try again shortly", "خطأ في إعداد الخادم — أبلغ المدير": "Server setup error — tell your manager",
+  "الخادم غير مُعدّ بعد": "Server not set up yet", "أدخل رمز التطبيق أولاً": "Enter the app passcode first",
+  "لا يوجد اتصال بالخادم — تأكد من الإنترنت": "Can't reach the server — check your internet connection",
+  "حدث خطأ في الخادم، حاول مرة أخرى": "Server error, please try again", "جاري قراءة البيانات…": "Reading the data…",
+  "✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ": "✓ Read {n} fields — review before saving",
+  "يمكنك إدخال البيانات يدوياً أدناه أو رفع صورة أوضح.": "You can enter the data below by hand or upload a clearer photo.",
+  "ℹ الحساب باسم شخص آخر غير الموظف — مسموح، فقط للعلم": "ℹ The account is in someone else's name — allowed, just for your information",
+  "مسح كل البيانات في النموذج؟": "Clear all data in the form?", "أدخل اسم الموظف": "Enter the employee's name",
+  "أدخل رقم الهوية / الإقامة": "Enter the ID / Iqama number",
+  "تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟": "No date of birth — the age (18+) can't be checked. Save anyway?",
+  "⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)": "⛔ Cannot hire: age {a} (under 18)",
+  "رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟": "The IBAN looks wrong. Save anyway?",
+  "رقم الهوية {id} مسجّل مسبقاً باسم {name}. حفظ سجل جديد؟": "ID {id} is already saved as {name}. Save a new record?",
+  "⏳ جاري إرسال {name}…": "⏳ Sending {name}…", "✓ تم حفظ وإرسال {name}": "✓ Saved and sent {name}",
+  "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات": "⚠ {name} was saved on this device but not sent — resend it from Records",
+  "كل السجلات مُرسلة ✓": "All records are sent ✓", "✓ أُرسل {ok} من {n}": "✓ Sent {ok} of {n}", "لا توجد سجلات بعد": "No records yet",
+  "موقوف": "Stopped", "على رأس العمل": "Active", "✓ أُرسل": "✓ Sent", "⏳ لم يُرسل": "⏳ Not sent", "ℹ الحساب باسم شخص آخر": "ℹ Account in another name",
+  "مباشرة:": "Start:", "مع:": "With:", "إيقاف:": "Stop:", "تعديل": "Edit", "حذف": "Delete",
+  "حذف هذا الموظف نهائياً من الجهاز؟": "Delete this employee from this device permanently?",
+  "الاسم عربي": "Name (Arabic)", "الاسم إنجليزي": "Name (English)", "رقم الهوية/الإقامة": "ID / Iqama number", "صاحب العمل": "Employer",
+  "اسم صاحب الحساب": "Account holder", "البنك": "Bank", "الآيبان": "IBAN", "باشر مع": "Started with", "الموقع": "Location",
+  "الحساب باسم شخص آخر": "Account in another name", "تاريخ الإدخال": "Entered at", "المشرف": "Supervisor", "التعيينات": "Hires",
+};
+const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
+let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
+function t(s, v) {
+  let r = lang === "en" ? (EN[s] ?? s) : s;
+  if (v) r = r.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+  return r;
+}
+// Swap every fixed text on the page between the two languages.
+function applyLang() {
+  const dict = lang === "en" ? EN : AR;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => /SCRIPT|STYLE/.test(n.parentNode.nodeName) ? 2 : 1 });
+  for (let n; (n = walk.nextNode());) { const k = n.nodeValue.trim(); if (dict[k]) n.nodeValue = n.nodeValue.replace(k, dict[k]); }
+  document.querySelectorAll("[placeholder]").forEach(el => { const k = el.placeholder; if (dict[k]) el.placeholder = dict[k]; });
+  document.title = lang === "en" ? "Ramadan Season" : "بيانات التعيين";
+  $("#btnLang").textContent = lang === "en" ? "عربي" : "English";
+  $("#btnLang").lang = lang === "en" ? "ar" : "en";
+}
+$("#btnLang").onclick = () => {
+  lang = lang === "en" ? "ar" : "en";
+  try { localStorage.setItem("lang", lang); } catch {}
+  applyLang(); refreshHijri(); renderList();
+};
+applyLang();
+
 /* ---------------- storage (IndexedDB) ---------------- */
 const db = await new Promise((res, rej) => {
   const r = indexedDB.open("onboarding", 1);
@@ -249,19 +335,19 @@ window.openSettings = () => {
 const saveSettingsForm = () => { for (const [id, k] of Object.entries(SETTINGS)) setSetting(k, $("#" + id).value.trim()); refreshBanner(); };
 $("#btnSettings").onclick = openSettings;
 $("#dlgSettings").addEventListener("close", () => {
-  if ($("#dlgSettings").returnValue === "save") { saveSettingsForm(); toast("تم حفظ الإعدادات"); }
+  if ($("#dlgSettings").returnValue === "save") { saveSettingsForm(); toast(t("تم حفظ الإعدادات")); }
 });
 // One link that activates a supervisor's phone (holds only the app passcode, no API key).
 $("#btnSetupLink").onclick = async () => {
   saveSettingsForm();
   const link = location.origin + location.pathname + "#code=" + encodeURIComponent(getPasscode());
-  try { await navigator.clipboard.writeText(link); toast("تم نسخ رابط التفعيل — أرسله للمشرف"); }
-  catch { prompt("انسخ رابط التفعيل:", link); }
+  try { await navigator.clipboard.writeText(link); toast(t("تم نسخ رابط التفعيل — أرسله للمشرف")); }
+  catch { prompt(t("انسخ رابط التفعيل:"), link); }
 };
 if (location.hash.startsWith("#code=")) {
   setSetting("passcode", decodeURIComponent(location.hash.slice(6)));
   history.replaceState(null, "", location.pathname);
-  setTimeout(() => { toast("✓ تم تفعيل الجهاز"); if (!getSetting("supervisor")) openSettings(); }, 300);
+  setTimeout(() => { toast(t("✓ تم تفعيل الجهاز")); if (!getSetting("supervisor")) openSettings(); }, 300);
 }
 refreshBanner();
 
@@ -290,7 +376,7 @@ function resizeImage(file, max = 1600, q = 0.85) {
       URL.revokeObjectURL(img.src);
       res(c.toDataURL("image/jpeg", q));
     };
-    img.onerror = () => rej(new Error("تعذّر فتح الصورة"));
+    img.onerror = () => rej(new Error(t("تعذّر فتح الصورة")));
     img.src = URL.createObjectURL(file);
   });
 }
@@ -299,11 +385,11 @@ function resizeImage(file, max = 1600, q = 0.85) {
 function ibanCheck(v) {
   const s = (v || "").replace(/\s+/g, "").toUpperCase();
   if (!s) return "";
-  if (!/^SA\d{22}$/.test(s)) return "الآيبان السعودي يتكون من SA + 22 رقم — تأكد من الرقم";
+  if (!/^SA\d{22}$/.test(s)) return t("الآيبان السعودي يتكون من SA + 22 رقم — تأكد من الرقم");
   const r = s.slice(4) + s.slice(0, 4);
   const num = r.replace(/[A-Z]/g, ch => ch.charCodeAt(0) - 55);
   let mod = 0; for (const d of num) mod = (mod * 10 + +d) % 97;
-  return mod === 1 ? "" : "رقم الآيبان غير صحيح (فشل التحقق) — راجعه";
+  return mod === 1 ? "" : t("رقم الآيبان غير صحيح (فشل التحقق) — راجعه");
 }
 function updateIbanHint() {
   const inp = form.elements.iban; const msg = ibanCheck(inp.value);
@@ -315,6 +401,7 @@ form.elements.iban.addEventListener("input", updateIbanHint);
 const DATE_FIELDS = ["birth_date", "start_date", "stop_date"];
 const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
 const hijriText = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+const hijriTextEn = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 function hijriParts(t) {
   const p = Object.fromEntries(hijriFmt.formatToParts(new Date(t)).map(x => [x.type, x.value]));
   return [parseInt(p.year), +p.month, +p.day];
@@ -341,7 +428,7 @@ function normalizeDate(v) {
 function showHijri(el) {
   let h = el.parentElement.querySelector(".hijri");
   if (!h) { h = document.createElement("div"); h.className = "hijri small"; el.parentElement.appendChild(h); }
-  h.textContent = el.value ? "الموافق: " + hijriText.format(new Date(el.value + "T00:00:00Z")) : "";
+  h.textContent = el.value ? t("الموافق:") + " " + (lang === "en" ? hijriTextEn : hijriText).format(new Date(el.value + "T00:00:00Z")) : "";
 }
 DATE_FIELDS.forEach(n => form.elements[n].addEventListener("input", () => showHijri(form.elements[n])));
 form.elements.start_date.addEventListener("input", () => { form.elements.stop_date.min = form.elements.start_date.value || "2026-12-01"; });
@@ -360,7 +447,7 @@ function updateAge() {
   if (!h) { h = document.createElement("div"); h.className = "age small"; el.parentElement.appendChild(h); }
   const a = ageOn(el.value, form.elements.start_date.value);
   const under = a != null && a < MIN_AGE;
-  h.textContent = a == null ? "" : under ? `⛔ العمر ${a} سنة — أقل من 18، لا يمكن التعيين` : `العمر: ${a} سنة ✓`;
+  h.textContent = a == null ? "" : t(under ? "⛔ العمر {a} سنة — أقل من 18، لا يمكن التعيين" : "العمر: {a} سنة ✓", { a });
   h.style.color = under ? "var(--danger)" : "var(--ok)";
   h.style.fontWeight = under ? "700" : "";
 }
@@ -388,11 +475,11 @@ const SERVER_ERRORS = {
   server_key: "خطأ في إعداد الخادم — أبلغ المدير",
 };
 async function callFunction(name, body) {
-  if (!supabase) throw new Error("الخادم غير مُعدّ بعد");
-  if (!getPasscode()) { openSettings(); throw new Error("أدخل رمز التطبيق أولاً"); }
+  if (!supabase) throw new Error(t("الخادم غير مُعدّ بعد"));
+  if (!getPasscode()) { openSettings(); throw new Error(t("أدخل رمز التطبيق أولاً")); }
   const { data, error } = await supabase.functions.invoke(name, { body: { passcode: getPasscode(), ...body } });
-  if (error) throw new Error("لا يوجد اتصال بالخادم — تأكد من الإنترنت");
-  if (!data?.ok) throw new Error(SERVER_ERRORS[data?.error] || "حدث خطأ في الخادم، حاول مرة أخرى");
+  if (error) throw new Error(t("لا يوجد اتصال بالخادم — تأكد من الإنترنت"));
+  if (!data?.ok) throw new Error(t(SERVER_ERRORS[data?.error] || "حدث خطأ في الخادم، حاول مرة أخرى"));
   return data;
 }
 async function extract(kind, dataUrl) {
@@ -421,7 +508,7 @@ document.querySelectorAll('.drop input[type=file]').forEach(inp => {
     try {
       const dataUrl = await resizeImage(file);
       images[kind] = dataUrl; img.src = dataUrl; img.hidden = false;
-      setStatus(kind, "busy", '<span class="spin"></span> جاري قراءة البيانات…');
+      setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري قراءة البيانات…"));
       const data = await extract(kind, dataUrl);
       let filled = 0;
       for (const f of FIELDS[kind]) {
@@ -432,11 +519,11 @@ document.querySelectorAll('.drop input[type=file]').forEach(inp => {
       }
       if (kind === "bank") updateIbanHint(); else refreshHijri();
       showReview(kind, true);
-      setStatus(kind, "ok", `✓ تمت القراءة (${filled} حقل) — راجع البيانات قبل الحفظ` + (data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
+      setStatus(kind, "ok", t("✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ", { n: filled }) +(data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
       checkNameMatch();
     } catch (e) {
       console.error(e);
-      setStatus(kind, "err", "✗ " + escapeHtml(friendlyError(e)) + "<br>يمكنك إدخال البيانات يدوياً أدناه أو رفع صورة أوضح.");
+      setStatus(kind, "err", "✗ " + escapeHtml(friendlyError(e)) + "<br>" + t("يمكنك إدخال البيانات يدوياً أدناه أو رفع صورة أوضح."));
       showReview(kind, false);
     } finally { inp.value = ""; }
   });
@@ -454,7 +541,7 @@ function checkNameMatch() {
   flag.value = differs ? "yes" : "";
   // Allowed, just a heads-up: the account may belong to someone else (e.g. a relative).
   const st = $("#statusBank"); st.querySelector(".holder-note")?.remove();
-  if (differs) st.insertAdjacentHTML("beforeend", '<div class="holder-note" style="color:var(--warn)">ℹ الحساب باسم شخص آخر غير الموظف — مسموح، فقط للعلم</div>');
+  if (differs) st.insertAdjacentHTML("beforeend", '<div class="holder-note" style="color:var(--warn)">' + t("ℹ الحساب باسم شخص آخر غير الموظف — مسموح، فقط للعلم") + '</div>');
 }
 form.elements.bank_holder.addEventListener("change", checkNameMatch);
 
@@ -471,22 +558,22 @@ function resetForm() {
   $("#gridId").hidden = $("#gridBank").hidden = true;
   form.elements.stop_date.min = "2026-12-01";
   defaultStartDate();
-  $("#ibanHint").textContent = ""; $("#btnSave").textContent = "✔ تأكيد وحفظ";
+  $("#ibanHint").textContent = ""; $("#btnSave").textContent = t("✔ تأكيد وحفظ");
 }
-$("#btnReset").onclick = () => { if (confirm("مسح كل البيانات في النموذج؟")) resetForm(); };
+$("#btnReset").onclick = () => { if (confirm(t("مسح كل البيانات في النموذج؟"))) resetForm(); };
 
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const d = Object.fromEntries(new FormData(form).entries());
-  if (!d.name_ar && !d.name_en) return toast("أدخل اسم الموظف");
-  if (!d.id_number) return toast("أدخل رقم الهوية / الإقامة");
+  if (!d.name_ar && !d.name_en) return toast(t("أدخل اسم الموظف"));
+  if (!d.id_number) return toast(t("أدخل رقم الهوية / الإقامة"));
   const age = ageOn(d.birth_date, d.start_date);
-  if (age == null) { if (!confirm("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟")) return; }
-  else if (age < MIN_AGE) return toast(`⛔ لا يمكن التعيين: العمر ${age} سنة (أقل من 18)`);
+  if (age == null) { if (!confirm(t("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟"))) return; }
+  else if (age < MIN_AGE) return toast(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
   d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
-  if (ibanCheck(d.iban) && !confirm("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟")) return;
+  if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
   const existing = (await allRecords()).find(r => r.id_number === d.id_number && r.id !== d.id);
-  if (existing && !confirm(`رقم الهوية ${d.id_number} مسجّل مسبقاً باسم ${existing.name_ar || existing.name_en}. حفظ سجل جديد؟`)) return;
+  if (existing && !confirm(t("رقم الهوية {id} مسجّل مسبقاً باسم {name}. حفظ سجل جديد؟", { id: d.id_number, name: existing.name_ar || existing.name_en }))) return;
   const prev = d.id ? (await allRecords()).find(r => r.id === d.id) : null;
   const rec = {
     ...d,
@@ -503,8 +590,8 @@ form.addEventListener("submit", async (ev) => {
   await putRecord(rec);
   const name = rec.name_ar || rec.name_en;
   resetForm(); updateCount();
-  toast("⏳ جاري إرسال " + name + "…");
-  toast(await sendRecord(rec) ? "✓ تم حفظ وإرسال " + name : "⚠ حُفظ " + name + " على الجهاز ولم يُرسل — أعد الإرسال من السجلات");
+  toast(t("⏳ جاري إرسال {name}…", { name }));
+  toast(t(await sendRecord(rec) ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
 });
 
 /* ---------------- send to Supabase ---------------- */
@@ -522,11 +609,11 @@ async function sendRecord(rec) {
 }
 $("#btnResend").onclick = async () => {
   const pending = (await allRecords()).filter(r => !r.sent);
-  if (!pending.length) return toast("كل السجلات مُرسلة ✓");
-  if (!getPasscode()) { openSettings(); return toast("أدخل رمز التطبيق أولاً"); }
-  toast(`⏳ جاري إرسال ${pending.length}…`);
+  if (!pending.length) return toast(t("كل السجلات مُرسلة ✓"));
+  if (!getPasscode()) { openSettings(); return toast(t("أدخل رمز التطبيق أولاً")); }
+  toast(t("⏳ جاري إرسال {name}…", { name: pending.length }));
   let ok = 0; for (const r of pending) if (await sendRecord(r)) ok++;
-  toast(`✓ أُرسل ${ok} من ${pending.length}`); renderList();
+  toast(t("✓ أُرسل {ok} من {n}", { ok, n: pending.length })); renderList();
 };
 
 async function editRecord(id) {
@@ -537,7 +624,7 @@ async function editRecord(id) {
   if (r.id_image) { $("#imgId").src = r.id_image; $("#imgId").hidden = false; }
   if (r.bank_image) { $("#imgBank").src = r.bank_image; $("#imgBank").hidden = false; }
   showReview("id", true); showReview("bank", true);
-  updateIbanHint(); $("#btnSave").textContent = "✔ تحديث الموظف";
+  updateIbanHint(); $("#btnSave").textContent = t("✔ تحديث الموظف");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -550,28 +637,28 @@ async function renderList() {
   const recs = (await allRecords()).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
     .filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.started_with].join(" ").toLowerCase().includes(q));
   const box = $("#records");
-  if (!recs.length) { box.innerHTML = `<div class="empty">لا توجد سجلات بعد</div>`; return; }
+  if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
   box.innerHTML = recs.map(r => `
     <div class="rec">
       <div>
-        <div class="name">${escapeHtml(r.name_ar || r.name_en)} ${r.stop_date ? '<span class="pill off">موقوف</span>' : '<span class="pill">على رأس العمل</span>'} ${r.sent ? '<span class="pill">✓ أُرسل</span>' : '<span class="pill off">⏳ لم يُرسل</span>'} ${r.bank_holder_differs ? '<span class="pill" style="background:var(--warn-soft);color:var(--warn)">ℹ الحساب باسم شخص آخر</span>' : ""}</div>
+        <div class="name">${escapeHtml(lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en)} ${r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill">${t("على رأس العمل")}</span>`} ${r.sent ? `<span class="pill">${t("✓ أُرسل")}</span>` : `<span class="pill off">${t("⏳ لم يُرسل")}</span>`} ${r.bank_holder_differs ? `<span class="pill" style="background:var(--warn-soft);color:var(--warn)">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number)}</span>
           <span>${escapeHtml(r.nationality)}</span>
           <span>🏦 ${escapeHtml(r.bank_name)}</span>
-          <span>📅 مباشرة: ${escapeHtml(r.start_date)}</span>
-          <span>👤 مع: ${escapeHtml(r.started_with)}</span>
-          ${r.stop_date ? `<span>⛔ إيقاف: ${escapeHtml(r.stop_date)}</span>` : ""}
+          <span>📅 ${t("مباشرة:")} ${escapeHtml(r.start_date)}</span>
+          <span>👤 ${t("مع:")} ${escapeHtml(r.started_with)}</span>
+          ${r.stop_date ? `<span>⛔ ${t("إيقاف:")} ${escapeHtml(r.stop_date)}</span>` : ""}
         </div>
       </div>
       <div class="actions">
-        <button class="btn sm" data-edit="${r.id}">تعديل</button>
-        <button class="btn sm danger" data-del="${r.id}">حذف</button>
+        <button class="btn sm" data-edit="${r.id}">${t("تعديل")}</button>
+        <button class="btn sm danger" data-del="${r.id}">${t("حذف")}</button>
       </div>
     </div>`).join("");
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editRecord(b.dataset.edit));
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm("حذف هذا الموظف نهائياً من الجهاز؟")) return;
+    if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
     await delRecord(b.dataset.del); renderList(); updateCount();
   });
 }
@@ -585,22 +672,23 @@ const COLUMNS = [
   ["start_date","تاريخ المباشرة"],["started_with","باشر مع"],["stop_date","تاريخ الإيقاف"],["location","الموقع"],["notes","ملاحظات"],
   ["bank_holder_differs","الحساب باسم شخص آخر"],["created_at","تاريخ الإدخال"],["supervisor","المشرف"],
 ];
-async function rows() { return (await allRecords()).map(r => Object.fromEntries(COLUMNS.map(([k, h]) => [h, r[k] ?? ""]))); }
+const headers = () => COLUMNS.map(c => t(c[1]));
+async function rows() { const h = headers(); return (await allRecords()).map(r => Object.fromEntries(COLUMNS.map(([k], i) => [h[i], r[k] ?? ""]))); }
 const stamp = () => new Date().toISOString().slice(0, 10);
 function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 
 $("#btnXlsx").onclick = async () => {
-  const ws = XLSX.utils.json_to_sheet(await rows(), { header: COLUMNS.map(c => c[1]) });
+  const ws = XLSX.utils.json_to_sheet(await rows(), { header: headers() });
   ws["!cols"] = COLUMNS.map(() => ({ wch: 20 }));
-  const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
-  XLSX.utils.book_append_sheet(wb, ws, "التعيينات");
-  XLSX.writeFile(wb, `التعيينات-${stamp()}.xlsx`);
+  const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: lang !== "en" }] };
+  XLSX.utils.book_append_sheet(wb, ws, t("التعيينات"));
+  XLSX.writeFile(wb, `${t("التعيينات")}-${stamp()}.xlsx`);
 };
 $("#btnCsv").onclick = async () => {
-  const data = await rows(); const head = COLUMNS.map(c => c[1]);
+  const data = await rows(); const head = headers();
   const esc = v => `"${String(v).replace(/"/g, '""')}"`;
   const csv = [head.map(esc).join(","), ...data.map(r => head.map(h => esc(r[h])).join(","))].join("\r\n");
-  download(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }), `التعيينات-${stamp()}.csv`);
+  download(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }), `${t("التعيينات")}-${stamp()}.csv`);
 };
 $("#btnJson").onclick = async () => {
   const data = (await allRecords()).map(({ id_image, bank_image, ...r }) => r);
