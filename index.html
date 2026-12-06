@@ -91,7 +91,7 @@
   .dash-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .dash-head h2 { margin: 0; font-size: 18px; flex: 1; }
   .dash-head .small { margin: 0; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; margin-bottom: 12px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; border-top: 4px solid var(--navy); }
   .kpi-v { font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .kpi-l { font-size: 13px; color: var(--muted); margin-top: 4px; }
@@ -931,7 +931,7 @@ function xlValue(r, [k, , , type]) {
   if (type === "datetime") return new Date(v);
   return String(v);
 }
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => todayISO();
 function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
 
