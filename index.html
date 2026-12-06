@@ -7,7 +7,6 @@
 <title>بيانات التعيين</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root {
     --bg: #f2f4f8; --card: #ffffff; --ink: #0f1b2d; --muted: #5b6b82; --line: #dfe4ec;
@@ -87,6 +86,43 @@
   .spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: s .8s linear infinite; vertical-align: -2px; }
   @keyframes s { to { transform: rotate(360deg); } }
   [hidden] { display: none !important; }
+  /* Dashboard */
+  .dash { margin-bottom: 20px; }
+  .dash-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .dash-head h2 { margin: 0; font-size: 18px; flex: 1; }
+  .dash-head .small { margin: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; border-top: 4px solid var(--navy); }
+  .kpi-v { font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpi-l { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .kpi.ok { border-top-color: var(--ok); } .kpi.ok .kpi-v { color: var(--ok); }
+  .kpi.danger { border-top-color: var(--danger); } .kpi.danger .kpi-v { color: var(--danger); }
+  .kpi.gold { border-top-color: var(--gold); } .kpi.warn { border-top-color: var(--warn); } .kpi.warn .kpi-v { color: var(--warn); }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 12px; }
+  .panel h3 { margin: 0 0 12px; font-size: 14px; }
+  .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .panels .panel { margin: 0; }
+  @media (max-width: 640px) { .panels { grid-template-columns: 1fr; } }
+  .bar-row { display: grid; grid-template-columns: minmax(70px, 34%) 1fr 34px; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 8px; }
+  .bar-row b { text-align: end; font-variant-numeric: tabular-nums; }
+  .bar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { height: 10px; background: var(--brand-soft); border-radius: 99px; overflow: hidden; display: block; }
+  .bar-track.lg { height: 14px; }
+  .bar-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--navy-2), var(--navy)); }
+  @media (prefers-color-scheme: dark) { .bar-fill { background: linear-gradient(90deg, #4f7cc0, var(--brand)); } }
+  .season { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+  .cols { display: flex; align-items: flex-end; gap: 4px; height: 150px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+  .col-b { width: 72%; min-height: 2px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--navy-2), var(--navy)); }
+  @media (prefers-color-scheme: dark) { .col-b { background: var(--brand); } }
+  .col.today .col-b { background: var(--gold); }
+  .col-v { font-size: 11px; font-weight: 700; min-height: 15px; }
+  .col-d { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .recent { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .recent th { text-align: start; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .recent td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .table-wrap { overflow-x: auto; }
+  .section-title { font-size: 15px; margin: 4px 0 10px; }
   body.locked .tabs, body.locked #tab-new, body.locked #tab-list, body.locked #tab-devices { display: none !important; }
   .gate { max-width: 440px; margin: 32px auto; text-align: center; padding: 28px 22px; }
   .gate h2 { justify-content: center; font-size: 18px; }
@@ -204,6 +240,8 @@
 
   <!-- ===== Records ===== -->
   <section id="tab-list" hidden>
+    <div id="dash" class="dash"></div>
+    <h3 class="section-title">سجلات هذا الجهاز</h3>
     <div class="toolbar">
       <input type="text" id="search" placeholder="بحث بالاسم أو رقم الهوية…">
       <button class="btn sm primary" type="button" id="btnResend">⬆ إرسال غير المُرسَل</button>
@@ -310,6 +348,12 @@ const EN = {
   "الطلب:": "Requested:", "آخر استخدام:": "Last used:", "✓ موافقة": "✓ Approve", "رفض": "Reject", "إلغاء الموافقة": "Revoke",
   "منع هذا الجهاز من الدخول؟": "Block this device?", "✓ تمت الموافقة": "✓ Approved", "تم منع الجهاز": "Device blocked",
   "هذا الجهاز غير مصرح له — يحتاج موافقة المدير": "This device isn't allowed — it needs the manager's approval",
+  "سجلات هذا الجهاز": "Records on this device", "لوحة المتابعة": "Dashboard", "كل المشرفين": "All supervisors", "هذا الجهاز": "This device",
+  "إجمالي التعيينات": "Total hires", "موقوفون": "Stopped", "مباشرة اليوم": "Started today", "آخر 7 أيام": "Last 7 days",
+  "حساب باسم شخص آخر": "Account in another name", "لم يُرسل": "Not sent", "تقدم موسم التعيين": "Hiring season progress",
+  "يوم {d} من {n}": "Day {d} of {n}", "التعيينات اليومية — آخر 21 يوم": "Daily hires — last 21 days",
+  "حسب المشرف": "By supervisor", "حسب الجنسية": "By nationality", "حسب البنك": "By bank", "حسب من باشر معه": "By started with",
+  "آخر التعيينات": "Latest hires", "الاسم": "Name", "الحالة": "Status", "غير محدد": "Not set", "لا توجد بيانات بعد": "No data yet",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -334,6 +378,7 @@ $("#btnLang").onclick = () => {
   lang = lang === "en" ? "ar" : "en";
   try { localStorage.setItem("lang", lang); } catch {}
   applyLang(); refreshHijri(); renderList(); renderGate(); loadDevices();
+  if (!$("#tab-list").hidden) renderDash();
 };
 applyLang();
 
@@ -480,7 +525,7 @@ function showTab(name) {
   $("#tab-new").hidden = name !== "new";
   $("#tab-list").hidden = name !== "list";
   $("#tab-devices").hidden = name !== "devices";
-  if (name === "list") renderList();
+  if (name === "list") { renderList(); renderDash(); }
   if (name === "devices") loadDevices();
 }
 
@@ -715,7 +760,8 @@ form.addEventListener("submit", async (ev) => {
   const name = rec.name_ar || rec.name_en;
   resetForm(); updateCount();
   toast(t("⏳ جاري إرسال {name}…", { name }));
-  toast(t(await sendRecord(rec) ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
+  dashCache.at = 0;
+  toast(t(await sendRecord(rec) ?"✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
 });
 
 /* ---------------- send to Supabase ---------------- */
@@ -786,35 +832,163 @@ async function renderList() {
   });
 }
 
+/* ---------------- dashboard ---------------- */
+let dashCache = { at: 0, recs: null };
+async function dashRecords() {
+  if (!isAdmin()) return { scope: "local", recs: await allRecords() };
+  if (!dashCache.recs || Date.now() - dashCache.at > 60000) {
+    dashCache = { at: Date.now(), recs: (await callFunction("device", { action: "employees" })).employees };
+  }
+  return { scope: "all", recs: dashCache.recs };
+}
+function countBy(recs, key, top = 6) {
+  const m = new Map();
+  for (const r of recs) { const k = String(r[key] || "").trim() || t("غير محدد"); m.set(k, (m.get(k) || 0) + 1); }
+  return [...m].sort((a, b) => b[1] - a[1]).slice(0, top);
+}
+function barsPanel(title, pairs) {
+  const max = Math.max(1, ...pairs.map(p => p[1]));
+  const body = pairs.length ? pairs.map(([k, v]) => `
+    <div class="bar-row"><span class="bar-label" title="${escapeHtml(k)}">${escapeHtml(k)}</span>
+    <span class="bar-track"><span class="bar-fill" style="width:${(v / max) * 100}%"></span></span><b>${v}</b></div>`).join("")
+    : `<div class="small">${t("لا توجد بيانات بعد")}</div>`;
+  return `<div class="panel"><h3>${t(title)}</h3>${body}</div>`;
+}
+const isYes = (v) => v === true || v === "yes";
+async function renderDash() {
+  const box = $("#dash");
+  let d;
+  try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
+  const recs = d.recs, today = todayISO(), DAY = 864e5, now = Date.parse(today + "T00:00:00Z");
+  const weekAgo = new Date(now - 6 * DAY).toISOString().slice(0, 10);
+  const active = recs.filter(isActive).length;
+  const kpis = [
+    ["إجمالي التعيينات", recs.length, ""],
+    ["على رأس العمل", active, "ok"],
+    ["موقوفون", recs.length - active, "danger"],
+    ["مباشرة اليوم", recs.filter(r => r.start_date === today).length, "gold"],
+    ["آخر 7 أيام", recs.filter(r => r.start_date >= weekAgo && r.start_date <= today).length, ""],
+    ["حساب باسم شخص آخر", recs.filter(r => isYes(r.bank_holder_differs)).length, "warn"],
+  ];
+  if (d.scope === "local") kpis.push(["لم يُرسل", recs.filter(r => !r.sent).length, "danger"]);
+
+  // Hiring season: 1 Dec 2026 – 31 Mar 2027.
+  const S = Date.UTC(2026, 11, 1), E = Date.UTC(2027, 2, 31);
+  const total = Math.round((E - S) / DAY) + 1, day = Math.min(total, Math.max(0, Math.round((now - S) / DAY) + 1));
+  const days = [];
+  for (let i = 20; i >= 0; i--) { const dt = new Date(now - i * DAY).toISOString().slice(0, 10); days.push([dt, recs.filter(r => r.start_date === dt).length]); }
+  const maxD = Math.max(1, ...days.map(x => x[1]));
+  const name = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
+  const recent = [...recs].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, 8);
+
+  box.innerHTML = `
+    <div class="dash-head"><h2>${t("لوحة المتابعة")}</h2><span class="pill">${t(d.scope === "all" ? "كل المشرفين" : "هذا الجهاز")}</span></div>
+    <div class="kpis">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`).join("")}</div>
+    <div class="panel">
+      <div class="season"><b>${t("تقدم موسم التعيين")}</b><span>${t("يوم {d} من {n}", { d: day, n: total })}</span></div>
+      <span class="bar-track lg"><span class="bar-fill" style="width:${(day / total) * 100}%"></span></span>
+    </div>
+    <div class="panel"><h3>${t("التعيينات اليومية — آخر 21 يوم")}</h3>
+      <div class="cols" dir="ltr">${days.map(([dt, v]) => `<div class="col${dt === today ? " today" : ""}" title="${dt}: ${v}"><span class="col-v">${v || ""}</span><span class="col-b" style="height:${(v / maxD) * 105}px"></span><span class="col-d">${+dt.slice(8)}</span></div>`).join("")}</div>
+    </div>
+    <div class="panels">
+      ${barsPanel("حسب المشرف", countBy(recs, "supervisor"))}
+      ${barsPanel("حسب الجنسية", countBy(recs, "nationality"))}
+      ${barsPanel("حسب البنك", countBy(recs, "bank_name"))}
+      ${barsPanel("حسب من باشر معه", countBy(recs, "started_with"))}
+    </div>
+    <div class="panel" style="margin-top:12px"><h3>${t("آخر التعيينات")}</h3>
+      ${recent.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("المشرف")}</th><th>${t("الحالة")}</th></tr></thead><tbody>
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.supervisor)}</td><td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
+    </div>`;
+}
+
 /* ---------------- export ---------------- */
-const COLUMNS = [
-  ["name_ar","الاسم عربي"],["name_en","الاسم إنجليزي"],["id_number","رقم الهوية/الإقامة"],["doc_type","نوع الوثيقة"],
-  ["nationality","الجنسية"],["occupation","المهنة"],["birth_date","تاريخ الميلاد"],
-  ["employer","صاحب العمل"],["religion","الديانة"],["issue_place","مكان الإصدار"],
-  ["bank_holder","اسم صاحب الحساب"],["bank_name","البنك"],["account_number","رقم الحساب"],["iban","الآيبان"],
-  ["start_date","تاريخ المباشرة"],["started_with","باشر مع"],["stop_date","تاريخ الإيقاف"],["location","الموقع"],["notes","ملاحظات"],
-  ["bank_holder_differs","الحساب باسم شخص آخر"],["created_at","تاريخ الإدخال"],["supervisor","المشرف"],
+// Exports are always in English, left to right. [key, header, width, type]
+const XL = [
+  ["name_en", "Employee Name (English)", 30], ["name_ar", "Employee Name (Arabic)", 30], ["id_number", "ID / Iqama No.", 16, "text"],
+  ["doc_type", "Document Type", 14], ["nationality", "Nationality", 14], ["occupation", "Occupation", 22], ["birth_date", "Date of Birth", 14, "date"],
+  ["employer", "Employer (Iqama)", 32], ["religion", "Religion", 12], ["issue_place", "Place of Issue", 18],
+  ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
+  ["start_date", "Start Date", 13, "date"], ["started_with", "Started With", 20], ["stop_date", "Stop Date", 13, "date"],
+  ["status", "Status", 12], ["location", "Location / Branch", 18], ["bank_holder_differs", "Account in Another Name", 14, "yesno"],
+  ["supervisor", "Supervisor", 20], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"],
 ];
-const headers = () => COLUMNS.map(c => t(c[1]));
-async function rows() { const h = headers(); return (await allRecords()).map(r => Object.fromEntries(COLUMNS.map(([k], i) => [h[i], r[k] ?? ""]))); }
+const todayISO = () => new Date().toLocaleDateString("en-CA");
+const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
+// The manager exports everyone on the server; a supervisor exports this phone's records.
+async function exportRecords() {
+  if (isAdmin()) return (await callFunction("device", { action: "employees" })).employees;
+  return (await allRecords()).map(({ id_image, bank_image, ...r }) => r);
+}
+function xlValue(r, [k, , , type]) {
+  if (k === "status") return isActive(r) ? "Active" : "Stopped";
+  const v = r[k];
+  if (type === "yesno") return v === true || v === "yes" ? "Yes" : "No";
+  if (!v) return "";
+  if (type === "date") return new Date(String(v).slice(0, 10) + "T00:00:00Z");
+  if (type === "datetime") return new Date(v);
+  return String(v);
+}
 const stamp = () => new Date().toISOString().slice(0, 10);
 function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
 
 $("#btnXlsx").onclick = async () => {
-  const ws = XLSX.utils.json_to_sheet(await rows(), { header: headers() });
-  ws["!cols"] = COLUMNS.map(() => ({ wch: 20 }));
-  const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: lang !== "en" }] };
-  XLSX.utils.book_append_sheet(wb, ws, t("التعيينات"));
-  XLSX.writeFile(wb, `${t("التعيينات")}-${stamp()}.xlsx`);
+  try {
+    if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+    const recs = (await exportRecords()).sort((a, b) => (a.start_date || "").localeCompare(b.start_date || "") || (a.created_at || "").localeCompare(b.created_at || ""));
+    const NAVY = "FF0B2545", GOLD = "FFC9A227", LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
+    const wb = new ExcelJS.Workbook(); wb.creator = "Ramadan Season"; wb.created = new Date();
+    const ws = wb.addWorksheet("Hires", { views: [{ state: "frozen", xSplit: 2, ySplit: 1, rightToLeft: false, showGridLines: false }] });
+    ws.columns = [{ header: "No.", key: "no", width: 6 }, ...XL.map(([k, h, w]) => ({ header: h, key: k, width: w }))];
+    recs.forEach((r, i) => ws.addRow({ no: i + 1, ...Object.fromEntries(XL.map(c => [c[0], xlValue(r, c)])) }));
+
+    // Header: navy band, white bold titles, gold underline.
+    const head = ws.getRow(1); head.height = 32;
+    head.eachCell(c => {
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      c.border = { bottom: { style: "medium", color: { argb: GOLD } }, left: { style: "thin", color: { argb: "FF1E3A64" } }, right: { style: "thin", color: { argb: "FF1E3A64" } } };
+    });
+    // Body: clean borders, light zebra rows, left aligned.
+    for (let i = 2; i <= ws.rowCount; i++) {
+      const row = ws.getRow(i); row.height = 21;
+      for (let c = 1; c <= ws.columnCount; c++) {
+        const cell = row.getCell(c);
+        cell.font = { name: "Calibri", size: 11, color: { argb: "FF0F1B2D" } };
+        cell.alignment = { vertical: "middle", horizontal: c === 1 ? "center" : "left", indent: c === 1 ? 0 : 1 };
+        cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
+        if (i % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F5FA" } };
+      }
+      const st = row.getCell("status");
+      st.font = { name: "Calibri", size: 11, bold: true, color: { argb: st.value === "Active" ? "FF15803D" : "FFB91C1C" } };
+      if (row.getCell("bank_holder_differs").value === "Yes") row.getCell("bank_holder_differs").font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFB45309" } };
+    }
+    for (const [k, , , type] of XL) {
+      if (type === "date") ws.getColumn(k).numFmt = "dd/mm/yyyy";
+      if (type === "datetime") ws.getColumn(k).numFmt = "dd/mm/yyyy hh:mm";
+    }
+    for (let i = 2; i <= ws.rowCount; i++) ws.getRow(i).getCell("name_en").font = { name: "Calibri", size: 11, bold: true, color: { argb: NAVY } };
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
+    ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:1" };
+
+    const buf = await wb.xlsx.writeBuffer();
+    download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `Ramadan-Season-Hires-${stamp()}.xlsx`);
+  } catch (e) { console.error(e); toast(e.message || t("حدث خطأ في الخادم، حاول مرة أخرى")); }
 };
 $("#btnCsv").onclick = async () => {
-  const data = await rows(); const head = headers();
-  const esc = v => `"${String(v).replace(/"/g, '""')}"`;
-  const csv = [head.map(esc).join(","), ...data.map(r => head.map(h => esc(r[h])).join(","))].join("\r\n");
-  download(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }), `${t("التعيينات")}-${stamp()}.csv`);
+  try {
+    const recs = await exportRecords();
+    const esc = v => `"${String(v instanceof Date ? v.toISOString().slice(0, 10) : v).replace(/"/g, '""')}"`;
+    const csv = [["No.", ...XL.map(c => c[1])].map(esc).join(","), ...recs.map((r, i) => [i + 1, ...XL.map(c => xlValue(r, c))].map(esc).join(","))].join("\r\n");
+    download(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }), `Ramadan-Season-Hires-${stamp()}.csv`);
+  } catch (e) { toast(e.message); }
 };
 $("#btnJson").onclick = async () => {
-  const data = (await allRecords()).map(({ id_image, bank_image, ...r }) => r);
+  const data = await exportRecords().catch(e => { toast(e.message); return null; }); if (!data) return;
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `employees-${stamp()}.json`);
 };
 

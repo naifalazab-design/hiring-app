@@ -49,6 +49,14 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true, devices: data });
     }
+    if (action === "employees") {
+      // Everyone hired, from all supervisors (no photos), for the dashboard and exports.
+      const { data, error } = await db.from("employees")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,bank_holder_differs,created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return json({ ok: true, employees: data });
+    }
     if (action === "decide") {
       if (!UUID.test(body.id) || !["approved", "rejected"].includes(body.status)) return json({ ok: false, error: "bad_request" });
       const { error } = await db.from("devices").update({ status: body.status, decided_at: new Date().toISOString() }).eq("id", body.id);
