@@ -19,6 +19,21 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PENDING = 100; // stops a flood of fake requests
+// City (district) -> business region, for the staff page.
+const DISTRICT_REGION: Record<string, string> = {
+  riyadh: "central", kharj: "central",
+  jeddah: "west", makkah: "west", madinah: "west", tabuk: "west",
+  dammam: "east", jubail: "east",
+  asir: "south", jizan: "south", baha: "south", najran: "south",
+};
+const MANAGER_TITLES = ["area manager", "field manager"];
+// Saudi mobile kept as 05XXXXXXXX ("" = none, null = invalid).
+function saPhone(v: unknown): string | null {
+  const d = String(v ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
+  if (!d) return "";
+  const m = d.match(/^(?:00966|966|0)?(5\d{8})$/);
+  return m ? "0" + m[1] : null;
+}
 
 async function sha256(s: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -95,7 +110,7 @@ Deno.serve(async (req) => {
     // ----- owner (all) or manager (own region): hires -----
     if (action === "employees") {
       let q = db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,wa_sent_at,agreed_at,created_at")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,wa_sent_at,agreed_at,created_at,updated_at,stopped_at")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       const { data, error } = await q;
@@ -109,7 +124,8 @@ Deno.serve(async (req) => {
       if (!cur) return json({ ok: false, error: "bad_request" });
       if (region && cur.region !== region) return json({ ok: false, error: "unauthorized" });
       if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
-      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, updated_at: new Date().toISOString() }).eq("id", body.id);
+      const now = new Date().toISOString();
+      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, updated_at: now }).eq("id", body.id);
       if (e2) throw e2;
       return json({ ok: true });
     }
@@ -117,9 +133,48 @@ Deno.serve(async (req) => {
     // ----- owner only: roster, phones -----
     if (!owner) return json({ ok: false, error: "unauthorized" });
     if (action === "staff") {
-      const { data, error } = await db.from("staff").select("id,name,job_title,line_manager,region,district,role").order("region").order("name");
+      const { data, error } = await db.from("staff").select("id,name,job_title,line_manager,region,district,role,phone").order("region").order("name");
       if (error) throw error;
       return json({ ok: true, staff: data });
+    }
+    if (action === "staff_save") {
+      // Add or edit one person on the roster. Region follows the city; role follows the job title.
+      const s = body.staff ?? {};
+      const name = String(s.name ?? "").trim().slice(0, 80), job_title = String(s.job_title ?? "").trim().slice(0, 60);
+      const district = String(s.district ?? ""), region = DISTRICT_REGION[district];
+      const phone = saPhone(s.phone);
+      const missing: string[] = [];
+      if (name.length < 2) missing.push("name");
+      if (!job_title) missing.push("job_title");
+      if (!region) missing.push("district");
+      if (phone === null) missing.push("bad_phone");
+      if (missing.length) return json({ ok: false, error: "missing", missing });
+      const row = {
+        name, job_title, district, region, phone: phone || null,
+        line_manager: String(s.line_manager ?? "").trim().slice(0, 80) || null,
+        role: MANAGER_TITLES.includes(job_title.toLowerCase()) ? "manager" : "supervisor",
+      };
+      if (s.id) {
+        if (!UUID.test(s.id)) return json({ ok: false, error: "bad_request" });
+        const { data, error } = await db.from("staff").update(row).eq("id", s.id).select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) return json({ ok: false, error: "bad_request" });
+        // Phones linked to this person follow the new role, region and city.
+        const { error: e2 } = await db.from("devices").update({ name, role: row.role, region, district }).eq("staff_id", s.id);
+        if (e2) throw e2;
+        return json({ ok: true, id: s.id });
+      }
+      const { data, error } = await db.from("staff").insert(row).select("id").single();
+      if (error) throw error;
+      return json({ ok: true, id: data.id });
+    }
+    if (action === "staff_delete") {
+      if (!UUID.test(body.id)) return json({ ok: false, error: "bad_request" });
+      // Hires keep the person's name; linked phones are unlinked (staff_id set to null by the database).
+      await db.from("devices").update({ region: null, district: null }).eq("staff_id", body.id);
+      const { error } = await db.from("staff").delete().eq("id", body.id);
+      if (error) throw error;
+      return json({ ok: true });
     }
     if (action === "photos") {
       // Owner only: short-lived links to the ID and bank card photos, for the PDF files.

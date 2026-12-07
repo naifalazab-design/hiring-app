@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
     // Supervisors may change only the stop date (and the city, inside the hire's region) of a hire already saved;
     // the owner may change anything.
     if (who.device) {
-      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,device_id,region,district").eq("id", record.id).maybeSingle();
+      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,stopped_at,device_id,region,district").eq("id", record.id).maybeSingle();
       if (e0) throw e0;
       if (cur) {
         if (cur.device_id !== who.device.id) return json({ ok: false, error: "unauthorized" });
@@ -84,7 +84,9 @@ Deno.serve(async (req) => {
         if (stop && cur.start_date && stop < cur.start_date) return json({ ok: false, error: "bad_dates" });
         const dup = await findOverlap({ ...cur, stop_date: stop } as Record<string, string | null>);
         if (dup) return json({ ok: false, error: "duplicate", existing: { name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
-        const { error } = await db.from("employees").update({ stop_date: stop, district, updated_at: new Date().toISOString() }).eq("id", record.id);
+        const now = new Date().toISOString();
+        const stopped_at = stop === cur.stop_date ? cur.stopped_at : stop ? now : null;
+        const { error } = await db.from("employees").update({ stop_date: stop, stopped_at, district, updated_at: now }).eq("id", record.id);
         if (error) throw error;
         return json({ ok: true, stop_only: true });
       }
@@ -104,7 +106,7 @@ Deno.serve(async (req) => {
       staff = data;
     }
     // Hiring rule: nothing is saved unless the hire is complete. Every missing item is reported back.
-    const { data: had, error: e2 } = await db.from("employees").select("id_image_path,bank_image_path").eq("id", record.id).maybeSingle();
+    const { data: had, error: e2 } = await db.from("employees").select("id_image_path,bank_image_path,stop_date,stopped_at").eq("id", record.id).maybeSingle();
     if (e2) throw e2;
     const missing: string[] = [];
     if (!row.name_ar && !row.name_en) missing.push("name");
@@ -143,6 +145,8 @@ Deno.serve(async (req) => {
         name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor,
       } });
     }
+    // When the hire was stopped (the daily report shows stops in red).
+    (row as Record<string, unknown>).stopped_at = row.stop_date === (had?.stop_date ?? null) ? (had?.stopped_at ?? null) : row.stop_date ? row.updated_at : null;
     if (id_image) row.id_image_path = await upload(`${record.id}/id.jpg`, id_image);
     if (bank_image) row.bank_image_path = await upload(`${record.id}/bank.jpg`, bank_image);
 

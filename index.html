@@ -192,6 +192,7 @@
     <button class="tab" role="tab" aria-selected="true" data-tab="new">تعيين جديد</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="list">السجلات (<span id="count">0</span>)</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="devices" id="tabDevices" hidden>الأجهزة (<span id="pendingCount">0</span>)</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="staff" id="tabStaff" hidden>الإدارة</button>
   </div>
 </header>
 
@@ -302,7 +303,52 @@
   <section id="tab-devices" hidden>
     <div class="records" id="devices"></div>
   </section>
+
+  <!-- Owner only: the management team (who hires) and the daily data -->
+  <section id="tab-staff" hidden>
+    <div class="panel">
+      <h3 style="margin-top:0">📥 سحب البيانات</h3>
+      <p class="small" style="margin:0 0 10px">ملف Excel ملوّن حسب ما حصل في اليوم المختار: <span class="pill ok">🟩 إضافة</span> <span class="pill warn">🟨 تعديل</span> <span class="pill off">🟥 إيقاف</span></p>
+      <div class="toolbar" style="margin:0">
+        <label style="margin:0">اليوم<input type="date" id="reportDay" min="2026-12-01" max="2027-03-31"></label>
+        <button class="btn sm primary" type="button" id="btnDaily">⬇ تقرير اليوم (Excel)</button>
+        <span class="small" id="dailyCounts"></span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="toolbar" style="margin:0 0 10px">
+        <h3 style="margin:0;flex:1">👥 فريق الإدارة <span class="small" id="staffCount"></span></h3>
+        <button class="btn sm primary" type="button" id="btnStaffAdd">➕ إضافة شخص</button>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="staffSearch" placeholder="بحث بالاسم أو الجوال…">
+        <select id="staffRegion" class="region-sel" aria-label="المنطقة"></select>
+      </div>
+      <div class="records" id="staffBox"></div>
+    </div>
+  </section>
 </main>
+
+<dialog id="dlgStaff">
+  <form method="dialog" id="staffForm" autocomplete="off">
+    <h3 id="staffTitle">إضافة شخص</h3>
+    <input type="hidden" name="id">
+    <div class="grid">
+      <label class="full">الاسم<input type="text" name="name" maxlength="80" required></label>
+      <label>المسمى الوظيفي<input type="text" name="job_title" list="jobTitles" maxlength="60" required></label>
+      <label>المدير المباشر<input type="text" name="line_manager" list="staffNames" maxlength="80"></label>
+      <label>المدينة<select name="district" id="staffDistrict" required></select></label>
+      <label>رقم الجوال<input type="tel" name="phone" class="ltr" inputmode="tel" placeholder="05XXXXXXXX" maxlength="16"></label>
+    </div>
+    <p class="small" style="margin:8px 0 0">المنطقة تتحدد من المدينة. Area Manager و Field Manager = مدير، والباقي = مشرف.</p>
+    <datalist id="jobTitles"><option value="Area Manager"><option value="Field Manager"><option value="Supervisor"><option value="Team Leader"><option value="Team Leader (P)"></datalist>
+    <datalist id="staffNames"></datalist>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn primary" value="save" id="btnStaffSave">✔ حفظ</button>
+      <button class="btn" value="cancel" formnovalidate>إلغاء</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="dlgSettings">
   <form method="dialog">
@@ -487,6 +533,7 @@ const EN = {
   "⛔ إيقاف الموظف": "⛔ Stop employee", "⛔ تأكيد الإيقاف": "⛔ Confirm stop", "✓ تم إيقاف {name}": "✓ {name} stopped", "كل التعيينات": "All hires",
   "✏ تعديل الاسم": "✏ Rename", "اسم المشرف الجديد:": "New supervisor name:", "✓ تم تعديل الاسم": "✓ Name updated",
   "آخر التعيينات": "Latest hires", "الاسم": "Name", "الحالة": "Status", "غير محدد": "Not set", "لا توجد بيانات بعد": "No data yet",
+"الإدارة": "Management", "📥 سحب البيانات": "📥 Download data", "اليوم": "Day", "⬇ تقرير اليوم (Excel)": "⬇ Daily report (Excel)",  "🟩 إضافة": "🟩 Added", "🟨 تعديل": "🟨 Edited", "🟥 إيقاف": "🟥 Stopped", "👥 فريق الإدارة": "👥 Management team", "➕ إضافة شخص": "➕ Add person",  "بحث بالاسم أو الجوال…": "Search by name or mobile…", "إضافة شخص": "Add person", "الاسم": "Name", "المسمى الوظيفي": "Job title", "المدير المباشر": "Line manager",  "رقم الجوال": "Mobile", "✔ حفظ": "✔ Save", "إلغاء": "Cancel", "📵 بدون جوال": "📵 No mobile", "📵 {n} بدون جوال": "📵 {n} without mobile",  "المدير المباشر:": "Line manager:", "✏ تعديل": "✏ Edit", "🗑 حذف": "🗑 Delete", "تم الحذف": "Deleted", "✓ تم الحفظ": "✓ Saved", "ناقص: {x}": "Missing: {x}",  "تعديل بيانات {name}": "Edit {name}", "رقم الجوال غير صحيح (05XXXXXXXX)": "Invalid mobile (05XXXXXXXX)",  "حذف {name} من فريق الإدارة؟ التعيينات السابقة تبقى باسمه، وجهازه (إن وجد) يُفك ربطه.": "Remove {name} from the team? Past hires keep the name; a linked phone is unlinked.",  "🟩 {a} إضافة · 🟨 {e} تعديل · 🟥 {s} إيقاف": "🟩 {a} added · 🟨 {e} edited · 🟥 {s} stopped",  "ملف Excel ملوّن حسب ما حصل في اليوم المختار:": "Excel coloured by what happened on the chosen day:",  "المنطقة تتحدد من المدينة. Area Manager و Field Manager = مدير، والباقي = مشرف.": "Region follows the city. Area / Field Manager = manager; others = supervisor.",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -616,6 +663,7 @@ function renderGate() {
   document.body.dataset.role = getRole();
   $("#gate").hidden = open;
   $("#tabDevices").hidden = !isAdmin();
+  $("#tabStaff").hidden = !isAdmin();
   const who = isAdmin() ? "" : getSetting("supervisor");
   $("#roleChip").hidden = !open;
   const reg = isAdmin() ? "" : placeName(getSetting("region"), getSetting("district"));
@@ -762,6 +810,90 @@ function renderDevices(devs) {
   });
 }
 
+/* ---------------- owner: the management team (who hires) ---------------- */
+// Add, edit or remove the people on the staff roster, with their mobile numbers
+// (used to alert a manager on WhatsApp when a hire hasn't accepted the contract).
+const STAFF_ERRORS = { name: "الاسم", job_title: "المسمى الوظيفي", district: "المدينة", bad_phone: "رقم الجوال غير صحيح (05XXXXXXXX)" };
+async function renderStaff(reload) {
+  if (!isAdmin()) return;
+  const box = $("#staffBox");
+  if (reload || !staffList) {
+    try { staffList = (await callFunction("device", { action: "staff" })).staff; }
+    catch (e) { box.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; return; }
+  }
+  const rsel = $("#staffRegion"), keep = rsel.value;
+  rsel.innerHTML = regionOptions(keep, "🇸🇦 كل المناطق");
+  const q = normName($("#staffSearch").value), reg = rsel.value;
+  const list = staffList.filter(s => (!reg || s.region === reg) && (!q || normName(s.name).includes(q) || (s.phone || "").includes(q.replace(/\s/g, ""))));
+  const noPhone = staffList.filter(s => !s.phone).length;
+  $("#staffCount").textContent = `(${staffList.length})` + (noPhone ? ` · ${t("📵 {n} بدون جوال", { n: noPhone })}` : "");
+  $("#staffNames").innerHTML = staffList.map(s => `<option value="${escapeHtml(s.name)}">`).join("");
+  box.innerHTML = list.length ? list.map(s => `
+    <div class="rec">
+      <div>
+        <div class="name">${escapeHtml(s.name)} <span class="pill ${s.role === "manager" ? "gold" : ""}">${t(ROLE_LABEL[s.role] || s.role)}</span>
+          ${s.phone ? "" : `<span class="pill warn">${t("📵 بدون جوال")}</span>`}</div>
+        <div class="meta">
+          <span>💼 ${escapeHtml(s.job_title)}</span>
+          <span>📍 ${escapeHtml(placeName(s.region, s.district))}</span>
+          ${s.phone ? `<span dir="ltr">📱 ${escapeHtml(s.phone)}</span>` : ""}
+          ${s.line_manager ? `<span>${t("المدير المباشر:")} ${escapeHtml(s.line_manager)}</span>` : ""}
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn sm" data-sedit="${s.id}">${t("✏ تعديل")}</button>
+        <button class="btn sm danger" data-sdel="${s.id}">${t("🗑 حذف")}</button>
+      </div>
+    </div>`).join("") : `<div class="empty">${t("لا توجد بيانات بعد")}</div>`;
+  box.querySelectorAll("[data-sedit]").forEach(b => b.onclick = () => openStaff(staffList.find(s => s.id === b.dataset.sedit)));
+  box.querySelectorAll("[data-sdel]").forEach(b => b.onclick = async () => {
+    const s = staffList.find(x => x.id === b.dataset.sdel); if (!s) return;
+    if (!confirm(t("حذف {name} من فريق الإدارة؟ التعيينات السابقة تبقى باسمه، وجهازه (إن وجد) يُفك ربطه.", { name: s.name }))) return;
+    try { await callFunction("device", { action: "staff_delete", id: s.id }); toast(t("تم الحذف")); }
+    catch (e) { toast(e.message); }
+    renderStaff(true); loadRoster();
+  });
+}
+function openStaff(s) {
+  const f = $("#staffForm");
+  f.reset();
+  $("#staffDistrict").innerHTML = `<option value="">—</option>` + REGIONS.map(([rc]) =>
+    `<optgroup label="${regionName(rc)}">${DISTRICTS.filter(d => d[1] === rc).map(([c]) => `<option value="${c}">${districtName(c)}</option>`).join("")}</optgroup>`).join("");
+  for (const k of ["id", "name", "job_title", "line_manager", "district", "phone"]) f.elements[k].value = s?.[k] || "";
+  $("#staffTitle").textContent = t(s ? "تعديل بيانات {name}" : "إضافة شخص", { name: s?.name || "" });
+  $("#dlgStaff").showModal();
+}
+$("#btnStaffAdd").onclick = () => openStaff(null);
+$("#staffSearch").oninput = () => renderStaff();
+$("#staffRegion").onchange = () => renderStaff();
+$("#staffForm").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault();
+  const f = e.target, staff = Object.fromEntries(["id", "name", "job_title", "line_manager", "district", "phone"].map(k => [k, f.elements[k].value.trim()]));
+  if (staff.phone && !normPhone(staff.phone)) return toast(t(STAFF_ERRORS.bad_phone));
+  $("#btnStaffSave").disabled = true;
+  try {
+    await callFunction("device", { action: "staff_save", staff });
+    $("#dlgStaff").close(); toast(t("✓ تم الحفظ"));
+    renderStaff(true); loadRoster();
+  } catch (err) {
+    toast(err.code === "missing" ? t("ناقص: {x}", { x: (err.data.missing || []).map(m => t(STAFF_ERRORS[m] || m)).join("، ") }) : err.message);
+  }
+  $("#btnStaffSave").disabled = false;
+});
+
+/* ---------------- owner: daily colored report ---------------- */
+// What happened to each hire on a given day (Riyadh time): added (green), edited (yellow), stopped (red).
+const riyadhDay = (ts) => ts ? new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) : "";
+function changeOn(r, day) {
+  if (r.stop_date && riyadhDay(r.stopped_at) === day) return "stopped";
+  if (riyadhDay(r.created_at) === day) return "new";
+  if (riyadhDay(r.updated_at) === day) return "edited";
+  return "";
+}
+$("#reportDay").value = riyadhDay(Date.now());
+$("#btnDaily").onclick = () => exportXlsx($("#reportDay").value || riyadhDay(Date.now()), true);
+
 /* ---------------- tabs ---------------- */
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => showTab(t.dataset.tab));
 function showTab(name) {
@@ -769,8 +901,10 @@ function showTab(name) {
   $("#tab-new").hidden = name !== "new";
   $("#tab-list").hidden = name !== "list";
   $("#tab-devices").hidden = name !== "devices";
+  $("#tab-staff").hidden = name !== "staff";
   if (name === "list") { renderList(); renderDash(); }
   if (name === "devices") loadDevices();
+  if (name === "staff") renderStaff(true);
 }
 
 /* ---------------- helpers ---------------- */
@@ -1477,50 +1611,64 @@ const stamp = () => todayISO();
 function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
 
-$("#btnXlsx").onclick = async () => {
+// Excel: every hire, each row coloured by what happened to it on `day` (Riyadh time):
+// green = added, yellow = edited, red = stopped. The daily report also puts that day's changes on their own sheet first.
+const CHANGE = { new: ["Added", "FFD1FAE5", "FF15803D"], edited: ["Edited", "FFFEF3C7", "FFB45309"], stopped: ["Stopped", "FFFEE2E2", "FFB91C1C"] };
+async function exportXlsx(day, daily) {
   try {
     if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
     const recs = (await exportRecords()).sort((a, b) => (a.start_date || "").localeCompare(b.start_date || "") || (a.created_at || "").localeCompare(b.created_at || ""));
     const NAVY = "FF0B2545", GOLD = "FFC9A227", LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
     const wb = new ExcelJS.Workbook(); wb.creator = "Ramadan Season"; wb.created = new Date();
-    const ws = wb.addWorksheet("Hires", { views: [{ state: "frozen", xSplit: 2, ySplit: 1, rightToLeft: false, showGridLines: false }] });
-    ws.columns = [{ header: "No.", key: "no", width: 6 }, ...XL.map(([k, h, w]) => ({ header: h, key: k, width: w }))];
-    recs.forEach((r, i) => ws.addRow({ no: i + 1, ...Object.fromEntries(XL.map(c => [c[0], xlValue(r, c)])) }));
-
-    // Header: navy band, white bold titles, gold underline.
-    const head = ws.getRow(1); head.height = 32;
-    head.eachCell(c => {
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
-      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
-      c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-      c.border = { bottom: { style: "medium", color: { argb: GOLD } }, left: { style: "thin", color: { argb: "FF1E3A64" } }, right: { style: "thin", color: { argb: "FF1E3A64" } } };
-    });
-    // Body: clean borders, light zebra rows, left aligned.
-    for (let i = 2; i <= ws.rowCount; i++) {
-      const row = ws.getRow(i); row.height = 21;
-      for (let c = 1; c <= ws.columnCount; c++) {
-        const cell = row.getCell(c);
-        cell.font = { name: "Calibri", size: 11, color: { argb: "FF0F1B2D" } };
-        cell.alignment = { vertical: "middle", horizontal: c === 1 ? "center" : "left", indent: c === 1 ? 0 : 1 };
-        cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
-        if (i % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F5FA" } };
+    const addSheet = (title, rows) => {
+      const ws = wb.addWorksheet(title, { views: [{ state: "frozen", xSplit: 3, ySplit: 1, rightToLeft: false, showGridLines: false }] });
+      ws.columns = [{ header: "No.", key: "no", width: 6 }, { header: `Change (${day})`, key: "change", width: 16 }, ...XL.map(([k, h, w]) => ({ header: h, key: k, width: w }))];
+      rows.forEach((r, i) => ws.addRow({ no: i + 1, change: CHANGE[changeOn(r, day)]?.[0] || "", ...Object.fromEntries(XL.map(c => [c[0], xlValue(r, c)])) }));
+      // Header: navy band, white bold titles, gold underline.
+      const head = ws.getRow(1); head.height = 32;
+      head.eachCell(c => {
+        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+        c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+        c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+        c.border = { bottom: { style: "medium", color: { argb: GOLD } }, left: { style: "thin", color: { argb: "FF1E3A64" } }, right: { style: "thin", color: { argb: "FF1E3A64" } } };
+      });
+      for (let i = 2; i <= ws.rowCount; i++) {
+        const row = ws.getRow(i), ch = CHANGE[changeOn(rows[i - 2], day)];
+        row.height = 21;
+        for (let c = 1; c <= ws.columnCount; c++) {
+          const cell = row.getCell(c);
+          cell.font = { name: "Calibri", size: 11, color: { argb: "FF0F1B2D" } };
+          cell.alignment = { vertical: "middle", horizontal: c <= 2 ? "center" : "left", indent: c <= 2 ? 0 : 1 };
+          cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
+          if (ch) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ch[1] } };
+          else if (i % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F5FA" } };
+        }
+        if (ch) row.getCell("change").font = { name: "Calibri", size: 11, bold: true, color: { argb: ch[2] } };
+        const st = row.getCell("status");
+        st.font = { name: "Calibri", size: 11, bold: true, color: { argb: st.value === "Active" ? "FF15803D" : "FFB91C1C" } };
+        if (row.getCell("bank_holder_differs").value === "Yes") row.getCell("bank_holder_differs").font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFB45309" } };
+        row.getCell("name_en").font = { name: "Calibri", size: 11, bold: true, color: { argb: NAVY } };
       }
-      const st = row.getCell("status");
-      st.font = { name: "Calibri", size: 11, bold: true, color: { argb: st.value === "Active" ? "FF15803D" : "FFB91C1C" } };
-      if (row.getCell("bank_holder_differs").value === "Yes") row.getCell("bank_holder_differs").font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFB45309" } };
+      for (const [k, , , type] of XL) {
+        if (type === "date") ws.getColumn(k).numFmt = "dd/mm/yyyy";
+        if (type === "datetime") ws.getColumn(k).numFmt = "dd/mm/yyyy hh:mm";
+      }
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
+      ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:1" };
+    };
+    const changed = recs.filter(r => changeOn(r, day));
+    const n = (k) => changed.filter(r => changeOn(r, day) === k).length;
+    if (daily) {
+      const order = { new: 0, edited: 1, stopped: 2 };
+      addSheet(`Changes ${day}`, [...changed].sort((a, b) => order[changeOn(a, day)] - order[changeOn(b, day)]));
+      $("#dailyCounts").textContent = t("🟩 {a} إضافة · 🟨 {e} تعديل · 🟥 {s} إيقاف", { a: n("new"), e: n("edited"), s: n("stopped") });
     }
-    for (const [k, , , type] of XL) {
-      if (type === "date") ws.getColumn(k).numFmt = "dd/mm/yyyy";
-      if (type === "datetime") ws.getColumn(k).numFmt = "dd/mm/yyyy hh:mm";
-    }
-    for (let i = 2; i <= ws.rowCount; i++) ws.getRow(i).getCell("name_en").font = { name: "Calibri", size: 11, bold: true, color: { argb: NAVY } };
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
-    ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:1" };
-
+    addSheet("All Hires", recs);
     const buf = await wb.xlsx.writeBuffer();
-    download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `Ramadan-Season-Hires-${stamp()}.xlsx`);
+    download(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), daily ? `Hires-Daily-${day}.xlsx` : `Ramadan-Season-Hires-${stamp()}.xlsx`);
   } catch (e) { console.error(e); toast(e.message || t("حدث خطأ في الخادم، حاول مرة أخرى")); }
-};
+}
+$("#btnXlsx").onclick = () => exportXlsx(riyadhDay(Date.now()), false);
 $("#btnCsv").onclick = async () => {
   try {
     const recs = await exportRecords();
