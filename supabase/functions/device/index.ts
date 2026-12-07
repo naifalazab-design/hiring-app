@@ -65,6 +65,25 @@ Deno.serve(async (req) => {
       return json({ ok: true, staff: data });
     }
 
+    // ----- the WhatsApp contract: mark it sent, or record the employee's reply (agreed) -----
+    // Allowed for the owner, a manager of the hire's region, or the phone that entered the hire.
+    if (action === "wa") {
+      if (!UUID.test(body.id) || !["sent", "agreed", "undo"].includes(body.event)) return json({ ok: false, error: "bad_request" });
+      const { data: emp, error } = await db.from("employees").select("id,device_id,region").eq("id", body.id).maybeSingle();
+      if (error) throw error;
+      if (!emp) return json({ ok: false, error: "bad_request" });
+      if (!owner) {
+        const dev = await deviceByToken(body.device_token);
+        const mine = dev?.status === "approved" && (emp.device_id === dev.id || (dev.role === "manager" && (!dev.region || dev.region === emp.region)));
+        if (!mine) return json({ ok: false, error: "unauthorized" });
+      }
+      const now = new Date().toISOString();
+      const patch = body.event === "sent" ? { wa_sent_at: now } : body.event === "agreed" ? { agreed_at: now } : { agreed_at: null };
+      const { error: e2 } = await db.from("employees").update(patch).eq("id", body.id);
+      if (e2) throw e2;
+      return json({ ok: true, ...patch });
+    }
+
     // ----- who is calling -----
     let region: string | null = null; // a manager linked to a person is limited to that person's region
     if (!owner) {
@@ -76,7 +95,7 @@ Deno.serve(async (req) => {
     // ----- owner (all) or manager (own region): hires -----
     if (action === "employees") {
       let q = db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,created_at")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,wa_sent_at,agreed_at,created_at")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       const { data, error } = await q;

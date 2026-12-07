@@ -325,6 +325,18 @@
   </form>
 </dialog>
 
+<dialog id="dlgWa">
+  <form method="dialog">
+    <h3>✓ تم الحفظ — أرسل العقد للموظف</h3>
+    <p id="waWho" style="margin:0 0 6px;font-weight:700" dir="auto"></p>
+    <p class="small" style="margin:0 0 14px">ينفتح واتساب ورسالة العقد جاهزة (عربي وإنجليزي)، اضغط إرسال. بعد ما يرد الموظف بالموافقة، سجّلها من السجلات بزر «✅ سجّل الموافقة».</p>
+    <div class="actions">
+      <a class="btn primary" id="waGo" target="_blank" rel="noopener" style="background:#25d366;border-color:#25d366">📲 إرسال العقد على واتساب</a>
+      <button class="btn" value="later">لاحقاً</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgStop">
   <form method="dialog">
     <h3>⛔ إيقاف الموظف</h3>
@@ -455,6 +467,12 @@ const EN = {
   "تاريخ المباشرة غير موجود": "Start date is missing", "رقم جوال الموظف": "Employee mobile number",
   "رقم جوال الموظف غير موجود": "Employee mobile number is missing",
   "رقم الجوال غير صحيح — لازم يكون رقم سعودي مثل 05XXXXXXXX": "Invalid mobile number — must be a Saudi number like 05XXXXXXXX",
+  "✅ وافق على العقد": "✅ Accepted the contract", "📤 أُرسل العقد — بانتظار الرد": "📤 Contract sent — awaiting reply",
+  "📵 لم يُرسل العقد": "📵 Contract not sent", "إعادة إرسال العقد": "Resend contract", "إرسال العقد واتساب": "Send contract on WhatsApp",
+  "✅ سجّل الموافقة": "✅ Record acceptance", "هل رد {name} على واتساب بالموافقة وتأكيد صحة البيانات؟": "Did {name} reply on WhatsApp accepting and confirming their details?",
+  "✅ تم تسجيل موافقة {name}": "✅ {name}'s acceptance recorded", "📤 تم فتح واتساب — اضغط إرسال": "📤 WhatsApp opened — tap Send", "العقد": "Contract",
+  "✓ تم الحفظ — أرسل العقد للموظف": "✓ Saved — send the contract to the employee", "📲 إرسال العقد على واتساب": "📲 Send contract on WhatsApp", "لاحقاً": "Later",
+  "ينفتح واتساب ورسالة العقد جاهزة (عربي وإنجليزي)، اضغط إرسال. بعد ما يرد الموظف بالموافقة، سجّلها من السجلات بزر «✅ سجّل الموافقة».": "WhatsApp opens with the contract message ready (Arabic and English) — tap Send. When the employee replies accepting, record it from Records with “✅ Record acceptance”.",
   "📄 PDF للكل": "📄 PDF of all", "اسمح بالنوافذ المنبثقة لتنزيل PDF": "Allow pop-ups to download the PDF", "جاري تجهيز الملف…": "Preparing the file…",
   "👤 اختر من القائمة": "👤 Choose from the list", "اختر «باشر مع» من القائمة": "Choose \"Started with\" from the list",
   "هذا الاسم من منطقة ثانية — التعيين داخل منطقتك فقط": "This name is in another region — hiring is limited to your region",
@@ -1031,6 +1049,7 @@ form.addEventListener("submit", async (ev) => {
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
+  if (res.ok && !prev?.wa_sent_at) offerWa(rec);   // new hire: send the contract on WhatsApp
 });
 
 /* ---------------- refusals: shown in red, with every reason ---------------- */
@@ -1136,7 +1155,7 @@ async function renderList() {
   box.innerHTML = recs.map(r => `
     <div class="rec">
       <div>
-        <div class="name">${escapeHtml(lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en)} ${r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill">${t("على رأس العمل")}</span>`} ${r.sent ? `<span class="pill">${t("✓ أُرسل")}</span>` : `<span class="pill off">${t("⏳ لم يُرسل")}</span>`} ${r.bank_holder_differs ? `<span class="pill" style="background:var(--warn-soft);color:var(--warn)">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
+        <div class="name">${escapeHtml(lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en)} ${r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill">${t("على رأس العمل")}</span>`} ${r.sent ? `<span class="pill">${t("✓ أُرسل")}</span>` : `<span class="pill off">${t("⏳ لم يُرسل")}</span>`} ${r.bank_holder_differs ? `<span class="pill" style="background:var(--warn-soft);color:var(--warn)">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""} ${r.sent ? waStatus(r) : ""}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number)}</span>
           <span>${escapeHtml(r.nationality)}</span>
@@ -1147,10 +1166,12 @@ async function renderList() {
         </div>
       </div>
       <div class="actions">
+        ${r.sent ? waButtons(r) : ""}
         ${r.stop_date ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
       </div>
     </div>`).join("");
+  bindWa(box, recs, renderList);
   box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
     const r = (await allRecords()).find(x => x.id === b.dataset.stop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -1164,6 +1185,94 @@ async function renderList() {
     if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
     await delRecord(b.dataset.del); renderList(); updateCount();
   });
+}
+
+/* ---------------- WhatsApp contract (Agora) ---------------- */
+// After a hire is saved, the contract goes to the employee's WhatsApp (Arabic + English, one message).
+// The employee replies on WhatsApp to confirm their details and accept; the supervisor then records it here.
+const CONTRACT = { company: "Agora", days: 7, hours: 8, salary: "2,800", seasonEndAr: "31 مارس 2027", seasonEndEn: "31 March 2027" };
+function contractMessage(r) {
+  const ar = r.name_ar || r.name_en || "", en = r.name_en || r.name_ar || "";
+  const at = r.created_at ? new Date(r.created_at) : new Date();
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" });
+  let hijri = "";
+  try { if (r.start_date) hijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" }).format(new Date(r.start_date + "T12:00:00Z")); } catch {}
+  const line = (labAr, labEn, v) => v ? `${labAr} | ${labEn}: ${v}` : null;   // missing details are left out
+  const city = [districtName(r.district, false), districtName(r.district, true)].filter(Boolean).join(" / ");
+  return [
+    `*${CONTRACT.company} | أجورا*`,
+    `*عقد عمل موسمي | Seasonal Employment Contract*`,
+    ``,
+    `مرحباً ${ar}،`,
+    `تم تعيينك عن طريق شركة *${CONTRACT.company}*، الشركة المشغلة للمشروع الموسمي.`,
+    `Hello ${en},`,
+    `You have been hired through *${CONTRACT.company}*, the operator of the seasonal project.`,
+    ``,
+    `*📋 بياناتك | Your details*`,
+    line("الاسم", "Name", ar === en ? ar : `${ar} / ${en}`),
+    line("رقم الهوية/الإقامة", "ID/Iqama", r.id_number),
+    line("الجنسية", "Nationality", r.nationality),
+    line("تاريخ الميلاد", "Date of birth", r.birth_date),
+    line("الجوال", "Mobile", r.phone),
+    line("البنك", "Bank", r.bank_name),
+    line("الآيبان", "IBAN", r.iban),
+    ``,
+    `*📅 التعيين | Hiring*`,
+    line("تاريخ التعيين والمباشرة", "Hiring & start date", r.start_date ? `${r.start_date}${hijri ? ` (${hijri})` : ""}` : ""),
+    line("وقت التعيين", "Hiring time", time),
+    line("المدينة", "City", city),
+    line("المشرف", "Supervisor", r.started_with),
+    `مدة العقد: حتى ${CONTRACT.seasonEndAr} | Contract period: until ${CONTRACT.seasonEndEn}`,
+    ``,
+    `*💼 شروط العمل | Terms*`,
+    `أيام العمل: ${CONTRACT.days} أيام | Working days: ${CONTRACT.days} days`,
+    `ساعات العمل: ${CONTRACT.hours} ساعات يومياً | Working hours: ${CONTRACT.hours} hours per day`,
+    `الراتب: ${CONTRACT.salary} ريال شامل جميع البدلات | Salary: SAR ${CONTRACT.salary}, all allowances included`,
+    ``,
+    `*✍️ المطلوب منك | Action required*`,
+    `راجع بياناتك أعلاه، وإذا كانت صحيحة وتوافق على العقد رد بـ:`,
+    `*موافق وأؤكد صحة البيانات*`,
+    `Please review your details above. If they are correct and you accept this contract, reply:`,
+    `*I agree and confirm my details*`,
+    ``,
+    `إذا في خطأ في بياناتك، رد بالتصحيح. | If anything is wrong, reply with the correction.`,
+  ].filter(l => l !== null).join("\n");
+}
+const waLink = (r) => { const p = normPhone(r.phone); return p ? `https://wa.me/966${p.slice(1)}?text=${encodeURIComponent(contractMessage(r))}` : ""; };
+// Records "sent" / "agreed" on the server and on this phone's copy.
+async function markWa(r, event) {
+  try {
+    const res = await callFunction("device", { action: "wa", id: r.id, event });
+    const loc = (await allRecords()).find(x => x.id === r.id);
+    if (loc) await putRecord({ ...loc, ...(event === "sent" ? { wa_sent_at: res.wa_sent_at } : { agreed_at: res.agreed_at ?? null }) });
+    dashCache.at = 0;
+    return true;
+  } catch (e) { if (event !== "sent") toast(e.message); return false; }
+}
+// Status pills and buttons, used in the records list and the dashboard table.
+const waStatus = (r) => r.agreed_at ? `<span class="pill" style="background:var(--ok-soft);color:var(--ok)">${t("✅ وافق على العقد")}</span>`
+  : r.wa_sent_at ? `<span class="pill gold">${t("📤 أُرسل العقد — بانتظار الرد")}</span>`
+  : normPhone(r.phone) ? `<span class="pill warn">${t("📵 لم يُرسل العقد")}</span>` : "";
+const waButtons = (r) => !normPhone(r.phone) ? "" :
+  `<a class="btn sm" style="background:#25d366;color:#fff;border-color:#25d366" href="${waLink(r)}" target="_blank" rel="noopener" data-wasend="${r.id}">📲 ${t(r.wa_sent_at ? "إعادة إرسال العقد" : "إرسال العقد واتساب")}</a>`
+  + (r.agreed_at ? "" : ` <button class="btn sm" data-waagree="${r.id}">${t("✅ سجّل الموافقة")}</button>`);
+function bindWa(box, recs, rerender) {
+  box.querySelectorAll("[data-wasend]").forEach(a => a.addEventListener("click", async () => {
+    const r = recs.find(x => x.id === a.dataset.wasend); if (r) { await markWa(r, "sent"); rerender(); }
+  }));
+  box.querySelectorAll("[data-waagree]").forEach(b => b.onclick = async () => {
+    const r = recs.find(x => x.id === b.dataset.waagree); if (!r) return;
+    if (!confirm(t("هل رد {name} على واتساب بالموافقة وتأكيد صحة البيانات؟", { name: r.name_ar || r.name_en }))) return;
+    if (await markWa(r, "agreed")) { toast(t("✅ تم تسجيل موافقة {name}", { name: r.name_ar || r.name_en })); rerender(); }
+  });
+}
+// Right after saving: offer to send the contract.
+function offerWa(r) {
+  const link = waLink(r); if (!link) return;
+  $("#waWho").textContent = (r.name_ar || r.name_en) + " — " + normPhone(r.phone);
+  const go = $("#waGo"); go.href = link;
+  go.onclick = async () => { $("#dlgWa").close(); await markWa(r, "sent"); renderList(); toast(t("📤 تم فتح واتساب — اضغط إرسال")); };
+  $("#dlgWa").showModal();
 }
 
 /* ---------------- stop an employee ---------------- */
@@ -1261,12 +1370,13 @@ async function renderDash() {
       ${barsPanel("حسب من باشر معه", countBy(recs, "started_with"))}
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
-      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? `<th>${t("العقد")}</th>` : ""}${all ? "<th></th>" : ""}</tr></thead><tbody>
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${waStatus(r)}<br>${waButtons(r)}</td>` : ""}${all ? `<td style="white-space:nowrap">${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
+  bindWa(box, recs, renderDash);
   const pdfAll = box.querySelector("#btnPdfAll");
   if (pdfAll) pdfAll.onclick = () => pdfEmployees(recs);
   box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => pdfEmployees(recs.filter(x => x.id === b.dataset.pdf)));
