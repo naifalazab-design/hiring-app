@@ -2,9 +2,10 @@
 //  - Owner: holds APP_PASSCODE. Approves phones; may also link a phone to a person on the staff roster.
 //  - The staff roster (the people who add employees) feeds the "supervisor" list on the form;
 //    each hire's region and city follow the supervisor chosen there.
-//  - A linked phone takes its role, region and city from its person:
-//    Area Manager / Field Manager -> "manager": sees, exports and stops the hires of their own region.
-//    Supervisor / Team Leader     -> "supervisor": only their own hires (kept on the phone; never listed here).
+//  - A linked phone takes its name, region and city from its person.
+//    The access level is set by the owner only (not by job title):
+//    "manager" (management): sees, edits, exports and stops the hires (of their region, if linked to a person).
+//    "supervisor" (normal user): adds hires, sees only the ones they entered (name, date, at work / stopped), and stops them.
 // A phone asks once with its own random token; only the token's hash is stored.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -81,7 +82,7 @@ Deno.serve(async (req) => {
     }
 
     // ----- the WhatsApp contract: mark it sent, or record the employee's reply (agreed) -----
-    // Allowed for the owner, a manager of the hire's region, or the phone that entered the hire.
+    // Allowed for the owner or a management-level phone (of the hire's region, if linked). Normal users never see contracts.
     if (action === "wa") {
       if (!UUID.test(body.id) || !["sent", "agreed", "undo"].includes(body.event)) return json({ ok: false, error: "bad_request" });
       const { data: emp, error } = await db.from("employees").select("id,device_id,region").eq("id", body.id).maybeSingle();
@@ -89,7 +90,7 @@ Deno.serve(async (req) => {
       if (!emp) return json({ ok: false, error: "bad_request" });
       if (!owner) {
         const dev = await deviceByToken(body.device_token);
-        const mine = dev?.status === "approved" && (emp.device_id === dev.id || (dev.role === "manager" && (!dev.region || dev.region === emp.region)));
+        const mine = dev?.status === "approved" && dev.role === "manager" && (!dev.region || dev.region === emp.region);
         if (!mine) return json({ ok: false, error: "unauthorized" });
       }
       const now = new Date().toISOString();
@@ -97,6 +98,16 @@ Deno.serve(async (req) => {
       const { error: e2 } = await db.from("employees").update(patch).eq("id", body.id);
       if (e2) throw e2;
       return json({ ok: true, ...patch });
+    }
+
+    // ----- any approved phone: the hires it entered, with only what a normal user may see -----
+    if (action === "mine") {
+      const dev = await deviceByToken(body.device_token);
+      if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
+      const { data, error } = await db.from("employees").select("id,name_ar,name_en,start_date,stop_date,started_with,district,created_at")
+        .eq("device_id", dev.id).order("created_at", { ascending: false });
+      if (error) throw error;
+      return json({ ok: true, employees: data });
     }
 
     // ----- who is calling -----
@@ -159,8 +170,8 @@ Deno.serve(async (req) => {
         const { data, error } = await db.from("staff").update(row).eq("id", s.id).select("id").maybeSingle();
         if (error) throw error;
         if (!data) return json({ ok: false, error: "bad_request" });
-        // Phones linked to this person follow the new role, region and city.
-        const { error: e2 } = await db.from("devices").update({ name, role: row.role, region, district }).eq("staff_id", s.id);
+        // Phones linked to this person follow the new name, region and city (the access level stays the owner's choice).
+        const { error: e2 } = await db.from("devices").update({ name, region, district }).eq("staff_id", s.id);
         if (e2) throw e2;
         return json({ ok: true, id: s.id });
       }
@@ -197,6 +208,13 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true, devices: data });
     }
+    if (action === "set_role") {
+      // The access level is the owner's choice only: "supervisor" = normal user, "manager" = management.
+      if (!UUID.test(body.id) || !["supervisor", "manager"].includes(body.role)) return json({ ok: false, error: "bad_request" });
+      const { error } = await db.from("devices").update({ role: body.role }).eq("id", body.id);
+      if (error) throw error;
+      return json({ ok: true });
+    }
     if (action === "decide") {
       // Approve = link the phone to a person on the roster (also used to re-link). Or reject / revoke.
       if (!UUID.test(body.id) || !["approved", "rejected"].includes(body.status)) return json({ ok: false, error: "bad_request" });
@@ -216,10 +234,13 @@ Deno.serve(async (req) => {
       const { data: s, error: e0 } = await db.from("staff").select("id,name,role,region,district").eq("id", body.staff_id).maybeSingle();
       if (e0) throw e0;
       if (!s) return json({ ok: false, error: "bad_request" });
-      const { error } = await db.from("devices").update({
+      // Linking sets the name, region and city; the access level comes only from the owner's choice.
+      const patch: Record<string, unknown> = {
         status: "approved", decided_at: new Date().toISOString(),
-        staff_id: s.id, name: s.name, role: s.role, region: s.region, district: s.district,
-      }).eq("id", body.id);
+        staff_id: s.id, name: s.name, region: s.region, district: s.district,
+      };
+      if (["supervisor", "manager"].includes(body.role)) patch.role = body.role;
+      const { error } = await db.from("devices").update(patch).eq("id", body.id);
       if (error) throw error;
       // Old hires from this phone that have no supervisor from the list yet take this person.
       const { error: e3 } = await db.from("employees").update({ staff_id: s.id, supervisor: s.name, region: s.region, district: s.district })

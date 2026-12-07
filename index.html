@@ -288,7 +288,7 @@
   <!-- ===== Records ===== -->
   <section id="tab-list" hidden>
     <div id="dash" class="dash"></div>
-    <h3 class="section-title">سجلات هذا الجهاز</h3>
+    <h3 class="section-title" id="listTitle">سجلات هذا الجهاز</h3>
     <div class="toolbar">
       <input type="text" id="search" placeholder="بحث بالاسم أو رقم الهوية…">
       <button class="btn sm primary" type="button" id="btnResend">⬆ إرسال غير المُرسَل</button>
@@ -315,7 +315,7 @@
         <span class="small" id="dailyCounts"></span>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel" id="staffPanel">
       <div class="toolbar" style="margin:0 0 10px">
         <h3 style="margin:0;flex:1">👥 فريق الإدارة <span class="small" id="staffCount"></span></h3>
         <button class="btn sm primary" type="button" id="btnStaffAdd">➕ إضافة شخص</button>
@@ -340,7 +340,7 @@
       <label>المدينة<select name="district" id="staffDistrict" required></select></label>
       <label>رقم الجوال<input type="tel" name="phone" class="ltr" inputmode="tel" placeholder="05XXXXXXXX" maxlength="16"></label>
     </div>
-    <p class="small" style="margin:8px 0 0">المنطقة تتحدد من المدينة. Area Manager و Field Manager = مدير، والباقي = مشرف.</p>
+    <p class="small" style="margin:8px 0 0">المنطقة تتحدد من المدينة. مستوى الصلاحية (عادي / إدارة) تحدده أنت من تبويب الأجهزة.</p>
     <datalist id="jobTitles"><option value="Area Manager"><option value="Field Manager"><option value="Supervisor"><option value="Team Leader"><option value="Team Leader (P)"></datalist>
     <datalist id="staffNames"></datalist>
     <div class="actions" style="margin-top:14px">
@@ -534,6 +534,7 @@ const EN = {
   "✏ تعديل الاسم": "✏ Rename", "اسم المشرف الجديد:": "New supervisor name:", "✓ تم تعديل الاسم": "✓ Name updated",
   "آخر التعيينات": "Latest hires", "الاسم": "Name", "الحالة": "Status", "غير محدد": "Not set", "لا توجد بيانات بعد": "No data yet",
 "الإدارة": "Management", "📥 سحب البيانات": "📥 Download data", "اليوم": "Day", "⬇ تقرير اليوم (Excel)": "⬇ Daily report (Excel)",  "🟩 إضافة": "🟩 Added", "🟨 تعديل": "🟨 Edited", "🟥 إيقاف": "🟥 Stopped", "👥 فريق الإدارة": "👥 Management team", "➕ إضافة شخص": "➕ Add person",  "بحث بالاسم أو الجوال…": "Search by name or mobile…", "إضافة شخص": "Add person", "الاسم": "Name", "المسمى الوظيفي": "Job title", "المدير المباشر": "Line manager",  "رقم الجوال": "Mobile", "✔ حفظ": "✔ Save", "إلغاء": "Cancel", "📵 بدون جوال": "📵 No mobile", "📵 {n} بدون جوال": "📵 {n} without mobile",  "المدير المباشر:": "Line manager:", "✏ تعديل": "✏ Edit", "🗑 حذف": "🗑 Delete", "تم الحذف": "Deleted", "✓ تم الحفظ": "✓ Saved", "ناقص: {x}": "Missing: {x}",  "تعديل بيانات {name}": "Edit {name}", "رقم الجوال غير صحيح (05XXXXXXXX)": "Invalid mobile (05XXXXXXXX)",  "حذف {name} من فريق الإدارة؟ التعيينات السابقة تبقى باسمه، وجهازه (إن وجد) يُفك ربطه.": "Remove {name} from the team? Past hires keep the name; a linked phone is unlinked.",  "🟩 {a} إضافة · 🟨 {e} تعديل · 🟥 {s} إيقاف": "🟩 {a} added · 🟨 {e} edited · 🟥 {s} stopped",  "ملف Excel ملوّن حسب ما حصل في اليوم المختار:": "Excel coloured by what happened on the chosen day:",  "المنطقة تتحدد من المدينة. Area Manager و Field Manager = مدير، والباقي = مشرف.": "Region follows the city. Area / Field Manager = manager; others = supervisor.",
+"★ إدارة": "★ Management", "👤 مستخدم عادي": "👤 Normal user", "✓ موافقة — مستخدم عادي": "✓ Approve — normal user", "★ موافقة — إدارة": "★ Approve — management",  "مستوى المستخدم": "User level", "✓ تم تغيير المستوى": "✓ Level changed",  "مستوى الإدارة: يشوف ويعدّل وينزّل بيانات الموظفين (لمنطقته إذا كان مربوط بشخص). متأكد؟": "Management level: sees, edits and downloads employee data (for their region if linked to a person). Are you sure?",  "الموظفين اللي عيّنتهم": "People I hired", "⏳ لم يُرسل بعد": "⏳ Not sent yet", "⛔ تم إيقافه": "⛔ Stopped", "✅ على رأس العمل": "✅ At work",  "عيّنت {name} بتاريخ {d}": "You hired {name} on {d}", "، وتم إيقافه بتاريخ {d}.": ", stopped on {d}.", "، وما زال على رأس العمل حتى الآن.": ", still at work.",  "المنطقة تتحدد من المدينة. مستوى الصلاحية (عادي / إدارة) تحدده أنت من تبويب الأجهزة.": "Region follows the city. The access level (normal / management) is set by you in the Devices tab.",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -607,7 +608,7 @@ const GATE = {
 // · supervisor (Supervisor/Team Leader: only their own). Role, region and city come from the staff roster.
 const getRole = () => isAdmin() ? "owner" : getSetting("role") === "manager" ? "manager" : "supervisor";
 const canSeeAll = () => getRole() !== "supervisor";
-const ROLE_LABEL = { owner: "👑 المالك", manager: "★ مدير", supervisor: "مشرف" };
+const ROLE_LABEL = { owner: "👑 المالك", manager: "★ إدارة", supervisor: "👤 مستخدم عادي" };
 // The company's 4 regions and their cities: [code, Arabic, English]. The code is what's stored.
 // Each person on the staff roster belongs to one region and city; their hires go there automatically.
 const REGIONS = [
@@ -663,7 +664,10 @@ function renderGate() {
   document.body.dataset.role = getRole();
   $("#gate").hidden = open;
   $("#tabDevices").hidden = !isAdmin();
-  $("#tabStaff").hidden = !isAdmin();
+  $("#tabStaff").hidden = !open || !canSeeAll();   // management: the daily report; the owner also manages the team
+  $("#staffPanel").hidden = !isAdmin();
+  $("#dash").hidden = !canSeeAll();   // normal users: only the simple list of their own hires
+  $("#listTitle").textContent = t(canSeeAll() ? "سجلات هذا الجهاز" : "الموظفين اللي عيّنتهم");
   const who = isAdmin() ? "" : getSetting("supervisor");
   $("#roleChip").hidden = !open;
   const reg = isAdmin() ? "" : placeName(getSetting("region"), getSetting("district"));
@@ -773,29 +777,39 @@ function renderDevices(devs) {
       <div class="actions">
         <select class="region-sel" style="max-width:100%" data-staff="${d.id}" data-status="${d.status}" aria-label="${t("👤 اختر الشخص من القائمة")}">${staffOptions(d.staff_id || (d.status === "approved" ? "" : guessStaff(d.name)))}</select>
         ${d.status !== "approved" ? `
-          <button class="btn sm primary" data-dec="approved" data-role="supervisor" data-id="${d.id}">${t("✓ موافقة كمشرف")}</button>
-          <button class="btn sm gold" data-dec="approved" data-role="manager" data-id="${d.id}">${t("★ موافقة كمدير")}</button>` : ""}
+          <button class="btn sm primary" data-dec="approved" data-role="supervisor" data-id="${d.id}">${t("✓ موافقة — مستخدم عادي")}</button>
+          <button class="btn sm gold" data-dec="approved" data-role="manager" data-id="${d.id}">${t("★ موافقة — إدارة")}</button>`
+        : `<select class="region-sel" data-level="${d.id}" aria-label="${t("مستوى المستخدم")}">
+            <option value="supervisor"${roleOf(d) === "supervisor" ? " selected" : ""}>${t("👤 مستخدم عادي")}</option>
+            <option value="manager"${roleOf(d) === "manager" ? " selected" : ""}>${t("★ إدارة")}</option></select>`}
         ${d.status !== "rejected" ? `<button class="btn sm danger" data-dec="rejected" data-id="${d.id}">${t(d.status === "approved" ? "إلغاء الموافقة" : "رفض")}</button>` : ""}
       </div>
     </div>`).join("");
-  // Approving: choosing the person is optional. If chosen, their job title sets the role and their region
-  // limits the phone; if not, the owner's button sets the role and the phone isn't tied to a region.
+  // The access level is the owner's choice only (not the job title): normal user or management.
+  // Choosing the person is optional: it names the phone and ties it to that person's region.
+  const MGR_WARN = "مستوى الإدارة: يشوف ويعدّل وينزّل بيانات الموظفين (لمنطقته إذا كان مربوط بشخص). متأكد؟";
   const link = async (id, staffId, role) => {
     const s = (staffList || []).find(x => x.id === staffId);
-    if (!s) {
-      if (!role) return false;
-      if (role === "manager" && !confirm(t("المدير يشوف بيانات كل الموظفين ويقدر ينزّلها. متأكد؟"))) return false;
-      try { await callFunction("device", { action: "decide", id, status: "approved", role }); toast(t("✓ تمت الموافقة")); return true; }
-      catch (e) { toast(e.message); return false; }
-    }
-    if (s.role === "manager" && !confirm(t("موافقة كمدير لمنطقة {r}: يشوف وينزّل كل تعيينات المنطقة. متأكد؟", { r: regionName(s.region) }))) return false;
-    try { await callFunction("device", { action: "decide", id, status: "approved", staff_id: s.id }); toast(t("✓ تم الربط بـ {name}", { name: s.name })); dashCache.at = 0; return true; }
-    catch (e) { toast(e.message); return false; }
+    if (role === "manager" && !confirm(t(MGR_WARN))) return false;
+    try {
+      await callFunction("device", { action: "decide", id, status: "approved", role, ...(s ? { staff_id: s.id } : {}) });
+      toast(s ? t("✓ تم الربط بـ {name}", { name: s.name }) : t("✓ تمت الموافقة")); dashCache.at = 0; return true;
+    } catch (e) { toast(e.message); return false; }
   };
-  // On an approved phone, picking another person re-links it at once; on a pending one it waits for "Approve".
+  // On an approved phone, picking another person re-links it at once (keeping its level); on a pending one it waits for "Approve".
   box.querySelectorAll("select[data-staff]").forEach(s => s.onchange = async () => {
     if (s.dataset.status !== "approved" || !s.value) return;
-    await link(s.dataset.staff, s.value); loadDevices();
+    const d = devs.find(x => x.id === s.dataset.staff);
+    const s2 = (staffList || []).find(x => x.id === s.value);
+    try { await callFunction("device", { action: "decide", id: d.id, status: "approved", staff_id: s.value }); toast(t("✓ تم الربط بـ {name}", { name: s2?.name || "" })); dashCache.at = 0; }
+    catch (e) { toast(e.message); }
+    loadDevices();
+  });
+  box.querySelectorAll("select[data-level]").forEach(s => s.onchange = async () => {
+    if (s.value === "manager" && !confirm(t(MGR_WARN))) { s.value = "supervisor"; return; }
+    try { await callFunction("device", { action: "set_role", id: s.dataset.level, role: s.value }); toast(t("✓ تم تغيير المستوى")); }
+    catch (e) { toast(e.message); }
+    loadDevices();
   });
   box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
     if (b.dataset.dec === "rejected") {
@@ -831,7 +845,7 @@ async function renderStaff(reload) {
   box.innerHTML = list.length ? list.map(s => `
     <div class="rec">
       <div>
-        <div class="name">${escapeHtml(s.name)} <span class="pill ${s.role === "manager" ? "gold" : ""}">${t(ROLE_LABEL[s.role] || s.role)}</span>
+        <div class="name">${escapeHtml(s.name)}
           ${s.phone ? "" : `<span class="pill warn">${t("📵 بدون جوال")}</span>`}</div>
         <div class="meta">
           <span>💼 ${escapeHtml(s.job_title)}</span>
@@ -1183,7 +1197,7 @@ form.addEventListener("submit", async (ev) => {
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
-  if (res.ok && !prev?.wa_sent_at) offerWa(rec);   // new hire: send the contract on WhatsApp
+  if (res.ok && !prev?.wa_sent_at && canSeeAll()) offerWa(rec);   // new hire: send the contract (management only; the owner also follows up)
 });
 
 /* ---------------- refusals: shown in red, with every reason ---------------- */
@@ -1244,7 +1258,8 @@ async function sendRecord(rec) {
       id_image: rec.id_uploaded ? null : id_image,
       bank_image: rec.bank_uploaded ? null : bank_image,
     });
-    await putRecord({ ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image, bank_uploaded: !!bank_image });
+    const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded };
+    await putRecord(canSeeAll() ? done : slim(done));   // normal users keep no photos or details on the phone
     return { ok: true };
   } catch (e) { console.warn("Send failed:", e); return { ok: false, code: e.code, message: e.message, existing: e.data?.existing }; }
 }
@@ -1272,7 +1287,7 @@ async function editRecord(id) {
   if (r.bank_image) { $("#imgBank").src = r.bank_image; $("#imgBank").hidden = false; }
   showReview("id", true); showReview("bank", true);
   updateIbanHint(); $("#btnSave").textContent = t("✔ تحديث الموظف");
-  if (!isAdmin()) { lockForStopOnly(true); $("#btnSave").textContent = t("✔ حفظ تاريخ الإيقاف"); }
+  if (!canSeeAll()) { lockForStopOnly(true); $("#btnSave").textContent = t("✔ حفظ تاريخ الإيقاف"); }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1280,7 +1295,50 @@ async function editRecord(id) {
 async function updateCount() { $("#count").textContent = (await allRecords()).length; }
 $("#search").addEventListener("input", renderList);
 
+/* ---------------- normal users: a simple list of the hires they entered ---------------- */
+// Only the name, the date and whether the person is still at work; the one action is "stop".
+// No contracts, photos or personal details are shown (or kept on the phone once sent).
+const slim = (r) => ({ id: r.id, name_ar: r.name_ar, name_en: r.name_en, id_number: r.id_number, start_date: r.start_date, stop_date: r.stop_date,
+  started_with: r.started_with, staff_id: r.staff_id, district: r.district, created_at: r.created_at, sent: true, id_uploaded: true, bank_uploaded: true });
+async function slimLocal() {
+  for (const r of await allRecords()) if (r.sent && (r.id_image || r.bank_image || r.iban || r.phone)) await putRecord(slim(r));
+}
+let mineCache = null;
+async function renderMine() {
+  const box = $("#records");
+  try { mineCache = (await callFunction("device", { action: "mine" })).employees; } catch (e) { console.warn(e); }
+  const local = await allRecords(), ids = new Set((mineCache || []).map(r => r.id));
+  const q = normName($("#search").value);
+  const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
+  // Saved on the phone with no connection: shown too, until it's sent.
+  const recs = [...(mineCache || local.filter(r => r.sent)), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))]
+    .filter(r => !q || normName([r.name_ar, r.name_en].join(" ")).includes(q))
+    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
+  box.innerHTML = recs.map(r => `
+    <div class="rec">
+      <div>
+        <div class="name">${escapeHtml(nm(r))}
+          ${r.pending ? `<span class="pill warn">${t("⏳ لم يُرسل بعد")}</span>`
+            : r.stop_date ? `<span class="pill off">${t("⛔ تم إيقافه")}</span>` : `<span class="pill ok">${t("✅ على رأس العمل")}</span>`}</div>
+        <div class="meta"><span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
+          ? t("، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
+      </div>
+      <div class="actions">${r.stop_date || r.pending ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
+    </div>`).join("");
+  box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
+    const r = recs.find(x => x.id === b.dataset.mstop); if (!r) return;
+    const date = await askStopDate(r); if (!date) return;
+    const res = await sendRecord({ ...slim(r), stop_date: date });
+    if (!res.ok && HARD_ERRORS.includes(res.code)) return toast(res.message);
+    if (!res.ok) await putRecord({ ...slim(r), stop_date: date, sent: false });   // offline: send later
+    toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
+    renderList();
+  });
+}
+
 async function renderList() {
+  if (!canSeeAll()) return renderMine();
   const q = $("#search").value.trim().toLowerCase();
   const recs = (await allRecords()).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
     .filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.started_with].join(" ").toLowerCase().includes(q));
@@ -1452,6 +1510,7 @@ function barsPanel(title, pairs) {
 }
 const isYes = (v) => v === true || v === "yes";
 async function renderDash() {
+  if (!canSeeAll()) { $("#dash").innerHTML = ""; return; }
   const box = $("#dash");
   let d;
   try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
@@ -1505,7 +1564,7 @@ async function renderDash() {
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
       ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? `<th>${t("العقد")}</th>` : ""}${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${waStatus(r)}<br>${waButtons(r)}</td>` : ""}${all ? `<td style="white-space:nowrap">${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${waStatus(r)}<br>${waButtons(r)}</td>` : ""}${all ? `<td style="white-space:nowrap"><button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
@@ -1514,6 +1573,13 @@ async function renderDash() {
   const pdfAll = box.querySelector("#btnPdfAll");
   if (pdfAll) pdfAll.onclick = () => pdfEmployees(recs);
   box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => pdfEmployees(recs.filter(x => x.id === b.dataset.pdf)));
+  // Management edits a hire on the form (photos already on the server stay as they are).
+  box.querySelectorAll("[data-dedit]").forEach(b => b.onclick = async () => {
+    const r = recs.find(x => x.id === b.dataset.dedit); if (!r) return;
+    const loc = (await allRecords()).find(x => x.id === r.id) || {};
+    await putRecord({ ...loc, ...r, bank_holder_differs: isYes(r.bank_holder_differs) ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true });
+    editRecord(r.id);
+  });
   box.querySelectorAll("[data-dstop]").forEach(b => b.onclick = async () => {
     const r = recs.find(x => x.id === b.dataset.dstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -1697,6 +1763,7 @@ $("#btnInstall").onclick = async () => {
   else $("#dlgInstall").showModal();
 };
 
+if (!isAdmin() && getSetting("role") !== "manager") await slimLocal();   // normal users: no photos or details kept on the phone
 updateCount();
 renderGate();
 checkAccess();

@@ -29,7 +29,7 @@ async function authorize(body: { passcode?: string; device_token?: string }) {
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
   const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const { data } = await db.from("devices").select("id,name,status,region").eq("token_hash", hash).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region,role").eq("token_hash", hash).maybeSingle();
   if (data?.status !== "approved") return null;
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return { admin: false, device: data };
@@ -72,12 +72,16 @@ Deno.serve(async (req) => {
     // The city may change, but only to another city of the same region.
     const cityIn = (region: string | null, fallback: string | null) => region && DISTRICT_REGION[record.district] === region ? record.district : fallback;
 
-    // Supervisors may change only the stop date (and the city, inside the hire's region) of a hire already saved;
-    // the owner may change anything.
+    // Normal users may change only the stop date (and the city, inside the hire's region) of a hire they entered;
+    // management-level phones may edit any hire (of their region, if linked); the owner may change anything.
+    let editing: { device_id: string | null; supervisor: string | null } | null = null;
     if (who.device) {
-      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,stopped_at,device_id,region,district").eq("id", record.id).maybeSingle();
+      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,stopped_at,device_id,supervisor,region,district").eq("id", record.id).maybeSingle();
       if (e0) throw e0;
-      if (cur) {
+      if (cur && who.device.role === "manager") {
+        if (who.device.region && cur.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
+        editing = cur;   // full edit below; the hire keeps the phone and name that entered it
+      } else if (cur) {
         if (cur.device_id !== who.device.id) return json({ ok: false, error: "unauthorized" });
         const district = cityIn(cur.region, cur.district);
         const stop = /^\d{4}-\d{2}-\d{2}$/.test(record.stop_date ?? "") ? record.stop_date : null;
@@ -127,7 +131,8 @@ Deno.serve(async (req) => {
     if (who.device) {
       // A phone linked to a person hires only inside that person's region.
       if (who.device.region && s.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
-      row.device_id = who.device.id; row.supervisor = who.device.name;
+      if (editing) { row.device_id = editing.device_id; row.supervisor = editing.supervisor; }
+      else { row.device_id = who.device.id; row.supervisor = who.device.name; }
     } else row.supervisor = row.supervisor || "المدير";
     row.staff_id = s.id; row.started_with = s.name; row.region = s.region;
     row.district = cityIn(s.region, s.district);
