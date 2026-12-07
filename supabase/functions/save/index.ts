@@ -103,19 +103,27 @@ Deno.serve(async (req) => {
       if (e1) throw e1;
       staff = data;
     }
+    // Hiring rule: nothing is saved unless the hire is complete. Every missing item is reported back.
+    const { data: had, error: e2 } = await db.from("employees").select("id_image_path,bank_image_path").eq("id", record.id).maybeSingle();
+    if (e2) throw e2;
+    const missing: string[] = [];
+    if (!row.name_ar && !row.name_en) missing.push("name");
+    if (!row.id_number) missing.push("id_number");
+    if (!id_image && !had?.id_image_path) missing.push("id_image");
+    if (!bank_image && !had?.bank_image_path) missing.push("bank_image");
+    if (!row.iban) missing.push("iban");
+    if (!staff) missing.push("started_with");
+    if (!row.start_date) missing.push("start_date");
+    if (missing.length) return json({ ok: false, error: "missing", missing });
+
+    const s = staff!;
     if (who.device) {
-      if (!staff) return json({ ok: false, error: "no_supervisor" });
       // A phone linked to a person hires only inside that person's region.
-      if (who.device.region && staff.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
+      if (who.device.region && s.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
       row.device_id = who.device.id; row.supervisor = who.device.name;
     } else row.supervisor = row.supervisor || "المدير";
-    if (staff) {
-      row.staff_id = staff.id; row.started_with = staff.name; row.region = staff.region;
-      row.district = cityIn(staff.region, staff.district);
-    } else {
-      // The owner without a name from the list: any city; otherwise an edit keeps the saved one.
-      if (DISTRICT_REGION[record.district]) { row.district = record.district; row.region = DISTRICT_REGION[record.district]; }
-    }
+    row.staff_id = s.id; row.started_with = s.name; row.region = s.region;
+    row.district = cityIn(s.region, s.district);
 
     if (row.stop_date && row.start_date && row.stop_date < row.start_date) return json({ ok: false, error: "bad_dates" });
     // Hiring rule: 18 or older on the start date (checked when both dates are known).

@@ -102,6 +102,22 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true, staff: data });
     }
+    if (action === "photos") {
+      // Owner only: short-lived links to the ID and bank card photos, for the PDF files.
+      const ids = Array.isArray(body.ids) ? body.ids.filter((x: unknown) => typeof x === "string" && UUID.test(x)).slice(0, 500) : [];
+      if (!ids.length) return json({ ok: false, error: "bad_request" });
+      const { data, error } = await db.from("employees").select("id,id_image_path,bank_image_path").in("id", ids);
+      if (error) throw error;
+      const paths = (data ?? []).flatMap((r) => [r.id_image_path, r.bank_image_path]).filter(Boolean) as string[];
+      const urls: Record<string, string> = {};
+      if (paths.length) {
+        const { data: signed, error: e2 } = await db.storage.from("onboarding").createSignedUrls(paths, 3600);
+        if (e2) throw e2;
+        for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+      }
+      const photos = Object.fromEntries((data ?? []).map((r) => [r.id, { id: urls[r.id_image_path ?? ""] ?? "", bank: urls[r.bank_image_path ?? ""] ?? "" }]));
+      return json({ ok: true, photos });
+    }
     if (action === "list") {
       const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,created_at,decided_at,last_seen").order("created_at", { ascending: false });
       if (error) throw error;

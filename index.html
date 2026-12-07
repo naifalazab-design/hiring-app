@@ -86,6 +86,11 @@
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
   .banner { padding: 12px 16px; border-radius: 14px; background: var(--warn-soft); color: var(--warn); margin-bottom: 16px; font-size: 14px; border: 1px solid #f6e2b4; }
   .banner button { margin-inline-start: 8px; }
+  dialog.reject { border: 2px solid var(--danger); }
+  dialog.reject h3 { color: var(--danger); }
+  #rejectList { margin: 0; padding-inline-start: 20px; color: var(--danger); background: var(--danger-soft); border-radius: 12px; padding: 12px 28px 12px 12px; font-weight: 600; line-height: 1.7; }
+  [dir="ltr"] #rejectList { padding: 12px 12px 12px 28px; }
+  dialog.reject .btn.primary { background: var(--danger); border-color: var(--danger); }
   /* Lists */
   .records { display: grid; gap: 10px; }
   .rec { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; box-shadow: 0 1px 2px rgba(15,35,70,.04); transition: .15s; }
@@ -310,6 +315,15 @@
   </form>
 </dialog>
 
+<dialog id="dlgReject" class="reject">
+  <form method="dialog">
+    <h3>⛔ مرفوض — لا يمكن الحفظ</h3>
+    <p class="small" style="margin:0 0 8px">لم يتم حفظ الموظف للأسباب التالية:</p>
+    <ul id="rejectList"></ul>
+    <div class="actions" style="margin-top:14px"><button class="btn primary" value="ok">حسناً</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlgStop">
   <form method="dialog">
     <h3>⛔ إيقاف الموظف</h3>
@@ -433,6 +447,12 @@ const EN = {
   "المدينة": "City", "حسب المدينة": "By city", "👤 اختر الشخص من القائمة": "👤 Choose the person from the list",
   "اختر الشخص من القائمة أولاً": "Choose the person from the list first", "✓ موافقة": "✓ Approve",
   "غير مربوط بشخص": "Not linked to a person", "موافقة كمدير لمنطقة {r}: يشوف وينزّل كل تعيينات المنطقة. متأكد؟": "Approve as manager of {r}: sees and downloads all hires in that region. Are you sure?",
+  "⛔ مرفوض — لا يمكن الحفظ": "⛔ Refused — cannot save", "لم يتم حفظ الموظف للأسباب التالية:": "The employee was not saved, for these reasons:", "حسناً": "OK",
+  "اسم الموظف غير موجود": "Employee name is missing", "رقم الهوية / الإقامة غير موجود": "ID / Iqama number is missing",
+  "صورة الهوية / الإقامة غير موجودة": "ID / Iqama photo is missing", "صورة البطاقة البنكية غير موجودة": "Bank card photo is missing",
+  "رقم الآيبان غير موجود": "IBAN is missing", "لم يتم اختيار «باشر مع» من القائمة": "\"Started with\" was not chosen from the list",
+  "تاريخ المباشرة غير موجود": "Start date is missing",
+  "📄 PDF للكل": "📄 PDF of all", "اسمح بالنوافذ المنبثقة لتنزيل PDF": "Allow pop-ups to download the PDF", "جاري تجهيز الملف…": "Preparing the file…",
   "👤 اختر من القائمة": "👤 Choose from the list", "اختر «باشر مع» من القائمة": "Choose \"Started with\" from the list",
   "هذا الاسم من منطقة ثانية — التعيين داخل منطقتك فقط": "This name is in another region — hiring is limited to your region",
   "✓ موافقة كمشرف": "✓ Approve as supervisor", "★ موافقة كمدير": "★ Approve as manager",
@@ -955,23 +975,30 @@ $("#btnReset").onclick = () => { if (confirm(t("مسح كل البيانات ف�
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const d = Object.fromEntries(new FormData(form).entries());
-  if (!d.name_ar && !d.name_en) return toast(t("أدخل اسم الموظف"));
-  if (!d.id_number) return toast(t("أدخل رقم الهوية / الإقامة"));
-  const staff = rosterById(d.staff_id);
-  if (!$("#staffSel").disabled) {
-    if (!staff) return toast(t("اختر «باشر مع» من القائمة"));
-    d.started_with = staff.name;
-  }
-  const age = ageOn(d.birth_date, d.start_date);
-  if (age == null) { if (!confirm(t("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟"))) return; }
-  else if (age < MIN_AGE) return toast(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
-  d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
-  if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
-  if (d.stop_date && d.start_date && d.stop_date < d.start_date) return toast(t("تاريخ الإيقاف قبل تاريخ المباشرة"));
-  // Same person can't be hired twice for overlapping periods (checked here offline, and on the server for all of KSA).
-  const clash = findOverlap({ ...d, id: d.id || "new" }, await allRecords());
-  if (clash) return alert(duplicateMessage(clash));
   const prev = d.id ? (await allRecords()).find(r => r.id === d.id) : null;
+  d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
+  // Hiring rules: refuse (in red, with every reason) unless the hire is complete. The server checks the same.
+  if (!$("#staffSel").disabled) {   // (a supervisor changing only the stop date skips this)
+    const staff = rosterById(d.staff_id);
+    const why = [];
+    if (!d.name_ar && !d.name_en) why.push(MISSING.name);
+    if (!d.id_number) why.push(MISSING.id_number);
+    if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
+    if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
+    if (!d.iban) why.push(MISSING.iban);
+    if (!staff) why.push(MISSING.started_with);
+    if (!d.start_date) why.push(MISSING.start_date);
+    const age = ageOn(d.birth_date, d.start_date);
+    if (age != null && age < MIN_AGE) why.push(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
+    if (d.stop_date && d.start_date && d.stop_date < d.start_date) why.push("تاريخ الإيقاف قبل تاريخ المباشرة");
+    // Same person still at work anywhere (checked here on this phone, and on the server for all of KSA).
+    const clash = findOverlap({ ...d, id: d.id || "new" }, await allRecords());
+    if (clash) why.push(duplicateMessage(clash));
+    if (why.length) return showReject(why);
+    if (staff) d.started_with = staff.name;
+    if (age == null && !confirm(t("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟"))) return;
+    if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
+  } else if (d.stop_date && d.start_date && d.stop_date < d.start_date) return showReject(["تاريخ الإيقاف قبل تاريخ المباشرة"]);
   const { id_image: _i, bank_image: _b, ...prevFields } = prev || {};
   const rec = {
     ...prevFields, ...d,   // fields locked on the form (e.g. "started with") keep their saved value
@@ -992,12 +1019,32 @@ form.addEventListener("submit", async (ev) => {
   $("#btnSave").disabled = false;
   if (!res.ok && HARD_ERRORS.includes(res.code)) {
     // Refused by a hiring rule: nothing is saved, the form stays as it is.
-    return res.code === "duplicate" ? alert(duplicateMessage(res.existing || {})) : toast(res.message);
+    return showReject(rejectReasons(res));
   }
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
 });
+
+/* ---------------- refusals: shown in red, with every reason ---------------- */
+const MISSING = {
+  name: "اسم الموظف غير موجود",
+  id_number: "رقم الهوية / الإقامة غير موجود",
+  id_image: "صورة الهوية / الإقامة غير موجودة",
+  bank_image: "صورة البطاقة البنكية غير موجودة",
+  iban: "رقم الآيبان غير موجود",
+  started_with: "لم يتم اختيار «باشر مع» من القائمة",
+  start_date: "تاريخ المباشرة غير موجود",
+};
+function rejectReasons(res) {
+  if (res.code === "duplicate") return [duplicateMessage(res.existing || {})];
+  if (res.code === "missing") return (res.data?.missing || []).map(k => MISSING[k] || k);
+  return [res.message];
+}
+function showReject(reasons) {
+  $("#rejectList").innerHTML = reasons.map(r => `<li>${escapeHtml(t(r)).replace(/\n+/g, "<br>")}</li>`).join("");
+  $("#dlgReject").showModal();
+}
 
 /* ---------------- hiring rule: no double hiring ---------------- */
 // Same person = same ID number, or the same full name (Arabic or English, spelling variants evened out).
@@ -1176,7 +1223,8 @@ async function renderDash() {
 
   box.innerHTML = `
     <div class="dash-head"><h2>${t("لوحة المتابعة")}</h2>${all && isAdmin()
-      ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
+      ? `<span><button class="btn sm gold" id="btnPdfAll" ${recs.length ? "" : "disabled"}>${t("📄 PDF للكل")} (${recs.length})</button>
+         <select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select></span>`
       : all ? `<span class="pill gold">📍 ${escapeHtml(regionName(getSetting("region")))}</span>`
       : `<span class="pill">${t("هذا الجهاز")}</span>`}</div>
     <div class="kpis">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`).join("")}</div>
@@ -1199,11 +1247,14 @@ async function renderDash() {
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
       ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td>${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
+  const pdfAll = box.querySelector("#btnPdfAll");
+  if (pdfAll) pdfAll.onclick = () => pdfEmployees(recs);
+  box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => pdfEmployees(recs.filter(x => x.id === b.dataset.pdf)));
   box.querySelectorAll("[data-dstop]").forEach(b => b.onclick = async () => {
     const r = recs.find(x => x.id === b.dataset.dstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -1215,6 +1266,56 @@ async function renderDash() {
       dashCache.at = 0; renderDash(); renderList();
     } catch (e) { toast(e.message); }
   });
+}
+
+/* ---------------- owner only: PDF files with the data and both photos ---------------- */
+// One page per employee: the entered data, the ID / Iqama photo and the bank card photo.
+// Opens a print view; "Save as PDF" in the print dialog makes the file. Photos come through
+// short-lived links only the owner's code can ask for.
+const PDF_FIELDS = [
+  ["name_ar", "الاسم (عربي)"], ["name_en", "الاسم (إنجليزي)"], ["id_number", "رقم الهوية / الإقامة"], ["doc_type", "نوع الوثيقة"],
+  ["nationality", "الجنسية"], ["occupation", "المهنة"], ["birth_date", "تاريخ الميلاد"], ["employer", "صاحب العمل (الإقامة)"],
+  ["religion", "الديانة"], ["issue_place", "مكان الإصدار"], ["bank_holder", "اسم صاحب الحساب"], ["bank_name", "البنك"],
+  ["account_number", "رقم الحساب"], ["iban", "الآيبان"], ["start_date", "تاريخ المباشرة"], ["started_with", "باشر مع"],
+  ["stop_date", "تاريخ الإيقاف"], ["region", "المنطقة"], ["district", "المدينة"], ["location", "الموقع / الفرع"],
+  ["supervisor", "أدخله"], ["notes", "ملاحظات"],
+];
+async function pdfEmployees(list) {
+  if (!isAdmin() || !list.length) return;
+  const w = window.open("", "_blank");   // opened right away, or the browser blocks it
+  if (!w) return toast(t("اسمح بالنوافذ المنبثقة لتنزيل PDF"));
+  w.document.write(`<p style="font-family:Tahoma,sans-serif;padding:24px">⏳ ${t("جاري تجهيز الملف…")}</p>`);
+  let photos;
+  try { photos = (await callFunction("device", { action: "photos", ids: list.map(r => r.id) })).photos || {}; }
+  catch (e) { w.close(); return toast(e.message); }
+  const val = (r, k) => k === "region" ? regionName(r.region, false) : k === "district" ? districtName(r.district, false) : String(r[k] ?? "").slice(0, k.endsWith("_date") ? 10 : 400);
+  const pages = list.map(r => {
+    const p = photos[r.id] || {};
+    const rows = PDF_FIELDS.filter(([k]) => val(r, k)).map(([k, l]) => `<tr><th>${l}</th><td${["id_number", "iban", "account_number"].includes(k) ? ' dir="ltr"' : ""}>${escapeHtml(val(r, k))}</td></tr>`).join("");
+    const img = (src, cap) => `<figure><figcaption>${cap}</figcaption>${src ? `<img src="${src}">` : `<div class="none">غير موجودة</div>`}</figure>`;
+    return `<section><header><b>${escapeHtml(r.name_ar || r.name_en || "")}</b><span>${escapeHtml(r.id_number || "")}</span></header>
+      <table>${rows}</table><div class="imgs">${img(p.id, "صورة الهوية / الإقامة")}${img(p.bank, "صورة البطاقة البنكية")}</div></section>`;
+  }).join("");
+  const title = list.length === 1 ? `${list[0].name_en || list[0].name_ar || "Employee"} - ${list[0].id_number || ""}` : `Employees-${todayISO()}`;
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+    @page { size: A4; margin: 12mm; }
+    body { font-family: Tahoma, "Segoe UI", Arial, sans-serif; color: #0b2545; margin: 0; }
+    section { page-break-after: always; } section:last-child { page-break-after: auto; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #c9a227; padding-bottom: 6px; margin-bottom: 10px; font-size: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { border: 1px solid #d6dde8; padding: 5px 8px; text-align: start; }
+    th { background: #f4f7fb; width: 32%; font-weight: 700; }
+    .imgs { display: flex; gap: 10px; margin-top: 12px; }
+    figure { flex: 1; margin: 0; border: 1px solid #d6dde8; border-radius: 8px; padding: 6px; text-align: center; }
+    figcaption { font-weight: 700; font-size: 12px; margin-bottom: 4px; }
+    img { max-width: 100%; max-height: 95mm; object-fit: contain; }
+    .none { color: #c0262d; padding: 30px 0; }
+  </style></head><body>${pages}<script>
+    Promise.all([...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; })))
+      .then(() => setTimeout(() => print(), 300));
+  <\/script></body></html>`);
+  w.document.close();
 }
 
 /* ---------------- export ---------------- */
