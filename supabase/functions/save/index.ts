@@ -29,7 +29,7 @@ async function authorize(body: { passcode?: string; device_token?: string }) {
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
   const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const { data } = await db.from("devices").select("id,name,status,region,district").eq("token_hash", hash).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region").eq("token_hash", hash).maybeSingle();
   if (data?.status !== "approved") return null;
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return { admin: false, device: data };
@@ -69,26 +69,22 @@ Deno.serve(async (req) => {
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
 
-    // A phone hires only inside its own region: the city may change, but only to another city of that region.
-    let district: string | null = null;
-    if (who.device) {
-      if (!who.device.region) return json({ ok: false, error: "no_region" });
-      district = DISTRICT_REGION[record.district] === who.device.region ? record.district : who.device.district;
-      if (DISTRICT_REGION[district ?? ""] !== who.device.region) district = null;
-    }
+    // The city may change, but only to another city of the same region.
+    const cityIn = (region: string | null, fallback: string | null) => region && DISTRICT_REGION[record.district] === region ? record.district : fallback;
 
-    // Supervisors may change only the stop date (and the city, inside their region) of a hire already saved;
+    // Supervisors may change only the stop date (and the city, inside the hire's region) of a hire already saved;
     // the owner may change anything.
     if (who.device) {
-      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,device_id,region").eq("id", record.id).maybeSingle();
+      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,device_id,region,district").eq("id", record.id).maybeSingle();
       if (e0) throw e0;
       if (cur) {
-        if (cur.device_id !== who.device.id || (cur.region && cur.region !== who.device.region)) return json({ ok: false, error: "unauthorized" });
+        if (cur.device_id !== who.device.id) return json({ ok: false, error: "unauthorized" });
+        const district = cityIn(cur.region, cur.district);
         const stop = /^\d{4}-\d{2}-\d{2}$/.test(record.stop_date ?? "") ? record.stop_date : null;
         if (stop && cur.start_date && stop < cur.start_date) return json({ ok: false, error: "bad_dates" });
         const dup = await findOverlap({ ...cur, stop_date: stop } as Record<string, string | null>);
         if (dup) return json({ ok: false, error: "duplicate", existing: { name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
-        const { error } = await db.from("employees").update({ stop_date: stop, region: who.device.region, district, updated_at: new Date().toISOString() }).eq("id", record.id);
+        const { error } = await db.from("employees").update({ stop_date: stop, district, updated_at: new Date().toISOString() }).eq("id", record.id);
         if (error) throw error;
         return json({ ok: true, stop_only: true });
       }
@@ -98,12 +94,26 @@ Deno.serve(async (req) => {
     for (const k of TEXT) row[k] = String(record[k] ?? "").trim() || null;
     for (const k of DATES) row[k] = /^\d{4}-\d{2}-\d{2}$/.test(record[k] ?? "") ? record[k] : null;
     (row as Record<string, unknown>).bank_holder_differs = record.bank_holder_differs === "yes";
-    // The supervisor is the approved phone's name, not whatever the page sends.
-    // Likewise the region is the person's region (from the staff roster), never what the page sends.
-    if (who.device) { row.supervisor = who.device.name; row.device_id = who.device.id; row.region = who.device.region; row.district = district; }
-    else {
-      row.supervisor = row.supervisor || "المدير";
-      // The owner may put a hire in any city; otherwise an edit keeps the saved one.
+    // "Started with" is picked from the staff roster (the people who add employees).
+    // The hire's region always follows that person; its city defaults to theirs.
+    // "supervisor" stays the name of the approved phone that entered the hire.
+    let staff: { id: string; name: string; region: string; district: string } | null = null;
+    if (UUID.test(record.staff_id ?? "")) {
+      const { data, error: e1 } = await db.from("staff").select("id,name,region,district").eq("id", record.staff_id).maybeSingle();
+      if (e1) throw e1;
+      staff = data;
+    }
+    if (who.device) {
+      if (!staff) return json({ ok: false, error: "no_supervisor" });
+      // A phone linked to a person hires only inside that person's region.
+      if (who.device.region && staff.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
+      row.device_id = who.device.id; row.supervisor = who.device.name;
+    } else row.supervisor = row.supervisor || "المدير";
+    if (staff) {
+      row.staff_id = staff.id; row.started_with = staff.name; row.region = staff.region;
+      row.district = cityIn(staff.region, staff.district);
+    } else {
+      // The owner without a name from the list: any city; otherwise an edit keeps the saved one.
       if (DISTRICT_REGION[record.district]) { row.district = record.district; row.region = DISTRICT_REGION[record.district]; }
     }
 
