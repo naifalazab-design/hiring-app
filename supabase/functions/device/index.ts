@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
     // ----- owner (all) or manager (own region): hires -----
     if (action === "employees") {
       let q = db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,created_at")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,created_at")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       const { data, error } = await q;

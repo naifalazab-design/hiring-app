@@ -112,6 +112,11 @@ Deno.serve(async (req) => {
     if (!id_image && !had?.id_image_path) missing.push("id_image");
     if (!bank_image && !had?.bank_image_path) missing.push("bank_image");
     if (!row.iban) missing.push("iban");
+    // Saudi mobile: kept as 05XXXXXXXX (also accepts +9665..., 9665..., 5...).
+    const digits = String(record.phone ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
+    const m = digits.match(/^(?:00966|966|0)?(5\d{8})$/);
+    row.phone = m ? "0" + m[1] : null;
+    if (!digits) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
     if (!row.start_date) missing.push("start_date");
     if (missing.length) return json({ ok: false, error: "missing", missing });

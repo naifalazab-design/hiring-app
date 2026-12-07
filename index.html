@@ -267,6 +267,7 @@
         <div class="grid">
           <p class="small full" style="margin:0">فترة التعيين: من 1 ديسمبر 2026 إلى 31 مارس 2027</p>
           <p class="full banner" id="stopOnlyNote" style="margin:0" hidden>🔒 يمكنك تعديل تاريخ الإيقاف فقط</p>
+          <label class="full">رقم جوال الموظف<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
           <label>تاريخ المباشرة<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>باشر مع (اسم الشخص)<select name="staff_id" id="staffSel"></select></label>
           <label>تاريخ الإيقاف (اختياري)<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
@@ -451,7 +452,9 @@ const EN = {
   "اسم الموظف غير موجود": "Employee name is missing", "رقم الهوية / الإقامة غير موجود": "ID / Iqama number is missing",
   "صورة الهوية / الإقامة غير موجودة": "ID / Iqama photo is missing", "صورة البطاقة البنكية غير موجودة": "Bank card photo is missing",
   "رقم الآيبان غير موجود": "IBAN is missing", "لم يتم اختيار «باشر مع» من القائمة": "\"Started with\" was not chosen from the list",
-  "تاريخ المباشرة غير موجود": "Start date is missing",
+  "تاريخ المباشرة غير موجود": "Start date is missing", "رقم جوال الموظف": "Employee mobile number",
+  "رقم جوال الموظف غير موجود": "Employee mobile number is missing",
+  "رقم الجوال غير صحيح — لازم يكون رقم سعودي مثل 05XXXXXXXX": "Invalid mobile number — must be a Saudi number like 05XXXXXXXX",
   "📄 PDF للكل": "📄 PDF of all", "اسمح بالنوافذ المنبثقة لتنزيل PDF": "Allow pop-ups to download the PDF", "جاري تجهيز الملف…": "Preparing the file…",
   "👤 اختر من القائمة": "👤 Choose from the list", "اختر «باشر مع» من القائمة": "Choose \"Started with\" from the list",
   "هذا الاسم من منطقة ثانية — التعيين داخل منطقتك فقط": "This name is in another region — hiring is limited to your region",
@@ -986,6 +989,10 @@ form.addEventListener("submit", async (ev) => {
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
     if (!d.iban) why.push(MISSING.iban);
+    const ph = normPhone(d.phone);
+    if (!String(d.phone || "").trim()) why.push(MISSING.phone);
+    else if (!ph) why.push(MISSING.bad_phone);
+    else d.phone = ph;
     if (!staff) why.push(MISSING.started_with);
     if (!d.start_date) why.push(MISSING.start_date);
     const age = ageOn(d.birth_date, d.start_date);
@@ -1033,9 +1040,17 @@ const MISSING = {
   id_image: "صورة الهوية / الإقامة غير موجودة",
   bank_image: "صورة البطاقة البنكية غير موجودة",
   iban: "رقم الآيبان غير موجود",
+  phone: "رقم جوال الموظف غير موجود",
+  bad_phone: "رقم الجوال غير صحيح — لازم يكون رقم سعودي مثل 05XXXXXXXX",
   started_with: "لم يتم اختيار «باشر مع» من القائمة",
   start_date: "تاريخ المباشرة غير موجود",
 };
+// Saudi mobile, kept as 05XXXXXXXX (accepts +9665…, 009665…, 9665…, 5…, Arabic digits). "" if not valid.
+function normPhone(v) {
+  const digits = String(v || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
+  const m = digits.match(/^(?:00966|966|0)?(5\d{8})$/);
+  return m ? "0" + m[1] : "";
+}
 function rejectReasons(res) {
   if (res.code === "duplicate") return [duplicateMessage(res.existing || {})];
   if (res.code === "missing") return (res.data?.missing || []).map(k => MISSING[k] || k);
@@ -1274,7 +1289,7 @@ async function renderDash() {
 // short-lived links only the owner's code can ask for.
 const PDF_FIELDS = [
   ["name_ar", "الاسم (عربي)"], ["name_en", "الاسم (إنجليزي)"], ["id_number", "رقم الهوية / الإقامة"], ["doc_type", "نوع الوثيقة"],
-  ["nationality", "الجنسية"], ["occupation", "المهنة"], ["birth_date", "تاريخ الميلاد"], ["employer", "صاحب العمل (الإقامة)"],
+  ["phone", "رقم الجوال"], ["nationality", "الجنسية"], ["occupation", "المهنة"], ["birth_date", "تاريخ الميلاد"], ["employer", "صاحب العمل (الإقامة)"],
   ["religion", "الديانة"], ["issue_place", "مكان الإصدار"], ["bank_holder", "اسم صاحب الحساب"], ["bank_name", "البنك"],
   ["account_number", "رقم الحساب"], ["iban", "الآيبان"], ["start_date", "تاريخ المباشرة"], ["started_with", "باشر مع"],
   ["stop_date", "تاريخ الإيقاف"], ["region", "المنطقة"], ["district", "المدينة"], ["location", "الموقع / الفرع"],
@@ -1291,7 +1306,7 @@ async function pdfEmployees(list) {
   const val = (r, k) => k === "region" ? regionName(r.region, false) : k === "district" ? districtName(r.district, false) : String(r[k] ?? "").slice(0, k.endsWith("_date") ? 10 : 400);
   const pages = list.map(r => {
     const p = photos[r.id] || {};
-    const rows = PDF_FIELDS.filter(([k]) => val(r, k)).map(([k, l]) => `<tr><th>${l}</th><td${["id_number", "iban", "account_number"].includes(k) ? ' dir="ltr"' : ""}>${escapeHtml(val(r, k))}</td></tr>`).join("");
+    const rows = PDF_FIELDS.filter(([k]) => val(r, k)).map(([k, l]) => `<tr><th>${l}</th><td${["id_number", "iban", "account_number", "phone"].includes(k) ? ' dir="ltr"' : ""}>${escapeHtml(val(r, k))}</td></tr>`).join("");
     const img = (src, cap) => `<figure><figcaption>${cap}</figcaption>${src ? `<img src="${src}">` : `<div class="none">غير موجودة</div>`}</figure>`;
     return `<section><header><b>${escapeHtml(r.name_ar || r.name_en || "")}</b><span>${escapeHtml(r.id_number || "")}</span></header>
       <table>${rows}</table><div class="imgs">${img(p.id, "صورة الهوية / الإقامة")}${img(p.bank, "صورة البطاقة البنكية")}</div></section>`;
@@ -1321,7 +1336,7 @@ async function pdfEmployees(list) {
 /* ---------------- export ---------------- */
 // Exports are always in English, left to right. [key, header, width, type]
 const XL = [
-  ["name_en", "Employee Name (English)", 30], ["name_ar", "Employee Name (Arabic)", 30], ["id_number", "ID / Iqama No.", 16, "text"],
+  ["name_en", "Employee Name (English)", 30], ["name_ar", "Employee Name (Arabic)", 30], ["id_number", "ID / Iqama No.", 16, "text"], ["phone", "Mobile", 14, "text"],
   ["doc_type", "Document Type", 14], ["nationality", "Nationality", 14], ["occupation", "Occupation", 22], ["birth_date", "Date of Birth", 14, "date"],
   ["employer", "Employer (Iqama)", 32], ["religion", "Religion", 12], ["issue_place", "Place of Issue", 18],
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
