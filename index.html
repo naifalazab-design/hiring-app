@@ -467,8 +467,8 @@ const EN = {
   "تاريخ المباشرة غير موجود": "Start date is missing", "رقم جوال الموظف": "Employee mobile number",
   "رقم جوال الموظف غير موجود": "Employee mobile number is missing",
   "رقم الجوال غير صحيح — لازم يكون رقم سعودي مثل 05XXXXXXXX": "Invalid mobile number — must be a Saudi number like 05XXXXXXXX",
-  "✅ وافق على العقد": "✅ Accepted the contract", "📤 أُرسل العقد — بانتظار الرد": "📤 Contract sent — awaiting reply",
-  "📵 لم يُرسل العقد": "📵 Contract not sent", "إعادة إرسال العقد": "Resend contract", "إرسال العقد واتساب": "Send contract on WhatsApp",
+  "✅ معتمد — وافق على العقد": "✅ Approved — contract accepted", "⏳ غير معتمد — بانتظار موافقة الموظف": "⏳ Not approved — awaiting employee acceptance",
+  "⏳ غير معتمد — لم يُرسل العقد": "⏳ Not approved — contract not sent", "إعادة إرسال العقد": "Resend contract", "إرسال العقد واتساب": "Send contract on WhatsApp",
   "✅ سجّل الموافقة": "✅ Record acceptance", "هل رد {name} على واتساب بالموافقة وتأكيد صحة البيانات؟": "Did {name} reply on WhatsApp accepting and confirming their details?",
   "✅ تم تسجيل موافقة {name}": "✅ {name}'s acceptance recorded", "📤 تم فتح واتساب — اضغط إرسال": "📤 WhatsApp opened — tap Send", "العقد": "Contract",
   "✓ تم الحفظ — أرسل العقد للموظف": "✓ Saved — send the contract to the employee", "📲 إرسال العقد على واتساب": "📲 Send contract on WhatsApp", "لاحقاً": "Later",
@@ -1250,9 +1250,9 @@ async function markWa(r, event) {
   } catch (e) { if (event !== "sent") toast(e.message); return false; }
 }
 // Status pills and buttons, used in the records list and the dashboard table.
-const waStatus = (r) => r.agreed_at ? `<span class="pill" style="background:var(--ok-soft);color:var(--ok)">${t("✅ وافق على العقد")}</span>`
-  : r.wa_sent_at ? `<span class="pill gold">${t("📤 أُرسل العقد — بانتظار الرد")}</span>`
-  : normPhone(r.phone) ? `<span class="pill warn">${t("📵 لم يُرسل العقد")}</span>` : "";
+const waStatus = (r) => r.agreed_at ? `<span class="pill" style="background:var(--ok-soft);color:var(--ok)">${t("✅ معتمد — وافق على العقد")}</span>`
+  : r.wa_sent_at ? `<span class="pill gold">${t("⏳ غير معتمد — بانتظار موافقة الموظف")}</span>`
+  : normPhone(r.phone) ? `<span class="pill warn">${t("⏳ غير معتمد — لم يُرسل العقد")}</span>` : "";
 const waButtons = (r) => !normPhone(r.phone) ? "" :
   `<a class="btn sm" style="background:#25d366;color:#fff;border-color:#25d366" href="${waLink(r)}" target="_blank" rel="noopener" data-wasend="${r.id}">📲 ${t(r.wa_sent_at ? "إعادة إرسال العقد" : "إرسال العقد واتساب")}</a>`
   + (r.agreed_at ? "" : ` <button class="btn sm" data-waagree="${r.id}">${t("✅ سجّل الموافقة")}</button>`);
