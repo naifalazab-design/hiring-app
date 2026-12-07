@@ -1,7 +1,8 @@
 // Access and roles.
-//  - Owner: holds APP_PASSCODE. Approves phones, sets each one's role, renames supervisors.
-//  - Manager phone (approved, role "manager"): sees, exports and stops all hires.
-//  - Supervisor phone (approved, role "supervisor"): only its own hires (kept on the phone; never listed here).
+//  - Owner: holds APP_PASSCODE. Approves phones by linking each one to a person on the staff roster.
+//  - Every phone takes its role, region and city from that person:
+//    Area Manager / Field Manager -> "manager": sees, exports and stops the hires of their own region.
+//    Supervisor / Team Leader     -> "supervisor": only their own hires (kept on the phone; never listed here).
 // A phone asks once with its own random token; only the token's hash is stored.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -15,8 +16,6 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const ROLES = ["supervisor", "manager"];
-const REGIONS = ["riyadh", "makkah", "madinah", "qassim", "eastern", "asir", "tabuk", "hail", "northern", "jazan", "najran", "baha", "jouf"];
 const MAX_PENDING = 100; // stops a flood of fake requests
 
 async function sha256(s: string) {
@@ -27,7 +26,7 @@ const validToken = (t: unknown): t is string => typeof t === "string" && /^[0-9a
 
 async function deviceByToken(token: unknown) {
   if (!validToken(token)) return null;
-  const { data, error } = await db.from("devices").select("id,name,status,role,region").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id").eq("token_hash", await sha256(token)).maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -42,8 +41,9 @@ Deno.serve(async (req) => {
     if (action === "status" || action === "register") {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
-      if (dev || action === "status") return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "" });
-
+      if (dev || action === "status") {
+        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "" });
+      }
       const name = String(body.name ?? "").trim().slice(0, 60);
       if (name.length < 2) return json({ ok: false, error: "bad_request" });
       const { count } = await db.from("devices").select("id", { count: "exact", head: true }).eq("status", "pending");
@@ -55,69 +55,69 @@ Deno.serve(async (req) => {
 
     // ----- who is calling -----
     const owner = !!body.passcode && body.passcode === Deno.env.get("APP_PASSCODE");
-    let manager = false;
+    let region: string | null = null; // a manager is limited to this region; the owner sees all
     if (!owner) {
       const dev = await deviceByToken(body.device_token);
-      manager = dev?.status === "approved" && dev.role === "manager";
+      if (dev?.status !== "approved" || dev.role !== "manager" || !dev.region) return json({ ok: false, error: "unauthorized" });
+      region = dev.region;
     }
-    if (!owner && !manager) return json({ ok: false, error: "unauthorized" });
 
-    // ----- owner or manager: all hires -----
+    // ----- owner (all) or manager (own region): hires -----
     if (action === "employees") {
-      const { data, error } = await db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,region,bank_holder_differs,created_at")
+      let q = db.from("employees")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,region,district,bank_holder_differs,created_at")
         .order("created_at", { ascending: false });
+      if (region) q = q.eq("region", region);
+      const { data, error } = await q;
       if (error) throw error;
-      return json({ ok: true, employees: data });
+      return json({ ok: true, employees: data, region });
     }
     if (action === "stop") {
       if (!UUID.test(body.id) || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
-      const { data: cur, error } = await db.from("employees").select("start_date").eq("id", body.id).maybeSingle();
+      const { data: cur, error } = await db.from("employees").select("start_date,region").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!cur) return json({ ok: false, error: "bad_request" });
+      if (region && cur.region !== region) return json({ ok: false, error: "unauthorized" });
       if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
       const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, updated_at: new Date().toISOString() }).eq("id", body.id);
       if (e2) throw e2;
       return json({ ok: true });
     }
 
-    // ----- owner only: phones and roles -----
+    // ----- owner only: roster, phones -----
     if (!owner) return json({ ok: false, error: "unauthorized" });
+    if (action === "staff") {
+      const { data, error } = await db.from("staff").select("id,name,job_title,line_manager,region,district,role").order("region").order("name");
+      if (error) throw error;
+      return json({ ok: true, staff: data });
+    }
     if (action === "list") {
-      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,created_at,decided_at,last_seen").order("created_at", { ascending: false });
+      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,created_at,decided_at,last_seen").order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, devices: data });
     }
     if (action === "decide") {
-      // Approve with a role, or reject / revoke.
+      // Approve = link the phone to a person on the roster (also used to re-link). Or reject / revoke.
       if (!UUID.test(body.id) || !["approved", "rejected"].includes(body.status)) return json({ ok: false, error: "bad_request" });
-      const patch: Record<string, string> = { status: body.status, decided_at: new Date().toISOString() };
-      if (body.status === "approved") {
-        patch.role = ROLES.includes(body.role) ? body.role : "supervisor";
-        if (REGIONS.includes(body.region)) patch.region = body.region;
+      if (body.status === "rejected") {
+        const { error } = await db.from("devices").update({ status: "rejected", decided_at: new Date().toISOString() }).eq("id", body.id);
+        if (error) throw error;
+        return json({ ok: true });
       }
-      const { error } = await db.from("devices").update(patch).eq("id", body.id);
+      if (!UUID.test(body.staff_id ?? "")) return json({ ok: false, error: "bad_request" });
+      const { data: s, error: e0 } = await db.from("staff").select("id,name,role,region,district").eq("id", body.staff_id).maybeSingle();
+      if (e0) throw e0;
+      if (!s) return json({ ok: false, error: "bad_request" });
+      const { error } = await db.from("devices").update({
+        status: "approved", decided_at: new Date().toISOString(),
+        staff_id: s.id, name: s.name, role: s.role, region: s.region, district: s.district,
+      }).eq("id", body.id);
       if (error) throw error;
-      return json({ ok: true });
-    }
-    if (action === "region") {
-      // Move a phone to another region. Hires already saved keep the region they were entered in;
-      // its hires that had no region yet take the new one.
-      if (!UUID.test(body.id) || !REGIONS.includes(body.region)) return json({ ok: false, error: "bad_request" });
-      const { error } = await db.from("devices").update({ region: body.region }).eq("id", body.id);
-      if (error) throw error;
-      const { error: e2 } = await db.from("employees").update({ region: body.region }).eq("device_id", body.id).is("region", null);
+      // The phone's saved hires follow the person's name; hires with no region yet take theirs.
+      const { error: e2 } = await db.from("employees").update({ supervisor: s.name }).eq("device_id", body.id);
       if (e2) throw e2;
-      return json({ ok: true });
-    }
-    if (action === "rename") {
-      // Rename a supervisor; their saved hires follow the new name.
-      const name = String(body.name ?? "").trim().slice(0, 60);
-      if (!UUID.test(body.id) || name.length < 2) return json({ ok: false, error: "bad_request" });
-      const { error } = await db.from("devices").update({ name }).eq("id", body.id);
-      if (error) throw error;
-      const { error: e2 } = await db.from("employees").update({ supervisor: name }).eq("device_id", body.id);
-      if (e2) throw e2;
+      const { error: e3 } = await db.from("employees").update({ region: s.region, district: s.district }).eq("device_id", body.id).is("region", null);
+      if (e3) throw e3;
       return json({ ok: true });
     }
     return json({ ok: false, error: "bad_request" });

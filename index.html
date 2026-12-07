@@ -265,6 +265,7 @@
           <label>تاريخ المباشرة<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>باشر مع (اسم الشخص)<input type="text" name="started_with" required></label>
           <label>تاريخ الإيقاف (اختياري)<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
+          <label>المدينة<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
           <label>الموقع / الفرع (اختياري)<input type="text" name="location"></label>
           <label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label>
         </div>
@@ -428,7 +429,12 @@ const EN = {
   "اختر": "Choose", "إضافة إلى الشاشة الرئيسية": "Add to Home Screen", "اضغط": "Tap", "إضافة": "Add",
   "، وبيظهر التطبيق بأيقونته مع تطبيقاتك": " — the app appears with its icon among your apps", "تمام": "OK",
   "حسب المنطقة": "By region", "المنطقة": "Region", "🇸🇦 كل المناطق": "🇸🇦 All regions", "📍 اختر المنطقة": "📍 Choose region",
-  "بدون منطقة": "No region", "اختر منطقة المشرف أولاً": "Choose the supervisor's region first", "✓ تم تحديد المنطقة: {r}": "✓ Region set: {r}",
+  "بدون منطقة": "No region", "✓ تم الربط بـ {name}": "✓ Linked to {name}",
+  "المدينة": "City", "حسب المدينة": "By city", "👤 اختر الشخص من القائمة": "👤 Choose the person from the list",
+  "اختر الشخص من القائمة أولاً": "Choose the person from the list first", "✓ موافقة": "✓ Approve",
+  "غير مربوط بشخص": "Not linked to a person", "موافقة كمدير لمنطقة {r}: يشوف وينزّل كل تعيينات المنطقة. متأكد؟": "Approve as manager of {r}: sees and downloads all hires in that region. Are you sure?",
+  "هذا الجهاز غير مربوط بمنطقة — اطلب من المالك ربطه باسمك": "This phone isn't linked to a region — ask the owner to link it to your name",
+  "التعيين داخل منطقتك فقط": "Hiring is limited to your region",
   "حسب المشرف": "By supervisor", "حسب الجنسية": "By nationality", "حسب البنك": "By bank", "حسب من باشر معه": "By started with",
   "هذا الشخص معيّن مسبقاً في فترة متداخلة": "This person is already hired for an overlapping period",
   "تاريخ الإيقاف قبل تاريخ المباشرة": "The stop date is before the start date",
@@ -508,20 +514,36 @@ const GATE = {
   rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
   offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
 };
-// Roles: owner (holds the code) · manager (sees and exports all hires) · supervisor (only their own).
+// Roles: owner (holds the code; everything) · manager (Area/Field Manager: sees and exports their region's hires)
+// · supervisor (Supervisor/Team Leader: only their own). Role, region and city come from the staff roster.
 const getRole = () => isAdmin() ? "owner" : getSetting("role") === "manager" ? "manager" : "supervisor";
 const canSeeAll = () => getRole() !== "supervisor";
 const ROLE_LABEL = { owner: "👑 المالك", manager: "★ مدير", supervisor: "مشرف" };
-// The 13 Saudi regions: [code, Arabic, English]. The code is what's stored.
+// The company's 4 regions and their cities: [code, Arabic, English]. The code is what's stored.
+// Each person on the staff roster belongs to one region and city; their hires go there automatically.
 const REGIONS = [
-  ["riyadh", "الرياض", "Riyadh"], ["makkah", "مكة المكرمة", "Makkah"], ["madinah", "المدينة المنورة", "Madinah"],
-  ["qassim", "القصيم", "Qassim"], ["eastern", "الشرقية", "Eastern Province"], ["asir", "عسير", "Asir"],
-  ["tabuk", "تبوك", "Tabuk"], ["hail", "حائل", "Hail"], ["northern", "الحدود الشمالية", "Northern Borders"],
-  ["jazan", "جازان", "Jazan"], ["najran", "نجران", "Najran"], ["baha", "الباحة", "Al Baha"], ["jouf", "الجوف", "Al Jouf"],
+  ["central", "الوسطى", "Central"], ["west", "الغربية", "West"], ["east", "الشرقية", "East"], ["south", "الجنوبية", "South"],
+];
+const DISTRICTS = [   // [code, region, Arabic, English]
+  ["riyadh", "central", "الرياض", "Riyadh"], ["kharj", "central", "الخرج", "Kharj"],
+  ["jeddah", "west", "جدة", "Jeddah"], ["makkah", "west", "مكة المكرمة", "Makkah"], ["madinah", "west", "المدينة المنورة", "Madinah"], ["tabuk", "west", "تبوك", "Tabuk"],
+  ["dammam", "east", "الدمام", "Dammam"], ["jubail", "east", "الجبيل", "Jubail"],
+  ["asir", "south", "عسير", "Asir"], ["jizan", "south", "جازان", "Jizan"], ["baha", "south", "الباحة", "Baha"], ["najran", "south", "نجران", "Najran"],
 ];
 const regionName = (code, en = lang === "en") => { const r = REGIONS.find(x => x[0] === code); return r ? r[en ? 2 : 1] : ""; };
+const districtName = (code, en = lang === "en") => { const d = DISTRICTS.find(x => x[0] === code); return d ? d[en ? 3 : 2] : ""; };
+const placeName = (region, district) => [regionName(region), districtName(district)].filter(Boolean).join(" · ");
 const regionOptions = (sel, blank) => `<option value="">${t(blank)}</option>` +
   REGIONS.map(([c]) => `<option value="${c}"${c === sel ? " selected" : ""}>${regionName(c)}</option>`).join("");
+// The city list on the form: a phone sees only its own region's cities; the owner sees all, grouped by region.
+function fillDistricts() {
+  const sel = $("#district"), keep = sel.value, mine = getSetting("region");
+  const regions = isAdmin() ? REGIONS : REGIONS.filter(r => r[0] === mine);
+  sel.innerHTML = (isAdmin() ? `<option value="">—</option>` : "") + regions.map(([rc]) =>
+    `<optgroup label="${regionName(rc)}">${DISTRICTS.filter(d => d[1] === rc).map(([c]) => `<option value="${c}">${districtName(c)}</option>`).join("")}</optgroup>`).join("");
+  sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : (isAdmin() ? "" : getSetting("district") || sel.options[0]?.value || "");
+  $("#districtHint").textContent = isAdmin() ? "" : "📍 " + regionName(mine) + " — " + t("التعيين داخل منطقتك فقط");
+}
 function renderGate() {
   const open = isAdmin() || access === "approved";
   document.body.classList.toggle("locked", !open);
@@ -530,8 +552,9 @@ function renderGate() {
   $("#tabDevices").hidden = !isAdmin();
   const who = isAdmin() ? "" : getSetting("supervisor");
   $("#roleChip").hidden = !open;
-  const reg = isAdmin() ? "" : regionName(getSetting("region"));
+  const reg = isAdmin() ? "" : placeName(getSetting("region"), getSetting("district"));
   $("#roleChip").textContent = t(ROLE_LABEL[getRole()]) + (who ? " · " + who : "") + (reg ? " · 📍" + reg : "");
+  fillDistricts();
   const g = GATE[access]; if (open || !g) return;
   $("#gateIcon").textContent = g[0]; $("#gateTitle").textContent = t(g[1]); $("#gateText").textContent = t(g[2]);
   $("#gateForm").hidden = access !== "none";
@@ -547,7 +570,8 @@ async function checkAccess() {
     access = data.status; setSetting("access", access);
     if (data.name) setSetting("supervisor", data.name);
     if (getSetting("role") !== (data.role || "")) { setSetting("role", data.role || ""); dashCache.at = 0; }
-    setSetting("region", data.region || "");
+    if (getSetting("region") !== (data.region || "")) dashCache.at = 0;
+    setSetting("region", data.region || ""); setSetting("district", data.district || "");
   } catch { if (access !== "approved") access = "offline"; }   // approved phones keep working offline
   renderGate();
   if (access === "pending" || access === "offline") pollTimer = setTimeout(checkAccess, 15000);
@@ -585,7 +609,10 @@ let seenPending = null;
 async function loadDevices() {
   if (!isAdmin()) return;
   let devs;
-  try { devs = (await callFunction("device", { action: "list" })).devices; } catch (e) { console.warn(e); return; }
+  try {
+    devs = (await callFunction("device", { action: "list" })).devices;
+    if (!staffList) staffList = (await callFunction("device", { action: "staff" })).staff;
+  } catch (e) { console.warn(e); return; }
   const pending = devs.filter(d => d.status === "pending");
   $("#pendingCount").textContent = pending.length;
   if (seenPending === null) { if (pending.length) toast(t("🔔 {n} طلب دخول بانتظار موافقتك", { n: pending.length })); }
@@ -594,6 +621,21 @@ async function loadDevices() {
   renderDevices(devs);
 }
 setInterval(loadDevices, 30000);
+// The staff roster (owner only): each phone is linked to one person, and takes their role, region and city.
+let staffList = null;
+// Suggest the roster person whose name shares the most words with the name typed on the phone.
+function guessStaff(name) {
+  const words = new Set(normName(name).split(" ").filter(w => w.length > 1));
+  let best = null, score = 0, tie = false;
+  for (const s of staffList || []) {
+    const n = normName(s.name).split(" ").filter(w => words.has(w)).length;
+    if (n > score) { best = s; score = n; tie = false; } else if (n === score && n) tie = true;
+  }
+  return score && !tie ? best.id : "";
+}
+const staffOptions = (sel) => `<option value="">${t("👤 اختر الشخص من القائمة")}</option>` + REGIONS.map(([rc]) =>
+  `<optgroup label="${regionName(rc)}">${(staffList || []).filter(s => s.region === rc).map(s =>
+    `<option value="${s.id}"${s.id === sel ? " selected" : ""}>${escapeHtml(s.name)} — ${escapeHtml(s.job_title)} · ${districtName(s.district)}</option>`).join("")}</optgroup>`).join("");
 function renderDevices(devs) {
   const box = $("#devices");
   if (!devs.length) { box.innerHTML = `<div class="empty">${t("لا توجد طلبات بعد")}</div>`; return; }
@@ -606,7 +648,7 @@ function renderDevices(devs) {
       <div>
         <div class="name">${escapeHtml(d.name)} <span class="pill ${label[d.status][1]}">${t(label[d.status][0])}</span>
           ${d.status === "approved" ? `<span class="pill ${roleOf(d) === "manager" ? "gold" : ""}">${t(ROLE_LABEL[roleOf(d)])}</span>` : ""}
-          ${d.region ? `<span class="pill">📍 ${escapeHtml(regionName(d.region))}</span>` : d.status === "approved" && roleOf(d) === "supervisor" ? `<span class="pill warn">${t("بدون منطقة")}</span>` : ""}</div>
+          ${d.region ? `<span class="pill">📍 ${escapeHtml(placeName(d.region, d.district))}</span>` : d.status === "approved" ? `<span class="pill warn">${t("غير مربوط بشخص")}</span>` : ""}</div>
         <div class="meta">
           <span>📱 ${escapeHtml(d.info || "")}</span>
           <span>🕒 ${t("الطلب:")} ${when(d.created_at)}</span>
@@ -614,40 +656,34 @@ function renderDevices(devs) {
         </div>
       </div>
       <div class="actions">
-        ${d.status !== "rejected" ? `<select class="region-sel" data-region="${d.id}" data-status="${d.status}" aria-label="${t("المنطقة")}">${regionOptions(d.region, "📍 اختر المنطقة")}</select>` : ""}
-        <button class="btn sm" data-rename="${d.id}" data-name="${escapeHtml(d.name)}">${t("✏ تعديل الاسم")}</button>
-        ${d.status !== "approved" ? `
-          <button class="btn sm primary" data-dec="approved" data-role="supervisor" data-id="${d.id}">${t("✓ موافقة كمشرف")}</button>
-          <button class="btn sm gold" data-dec="approved" data-role="manager" data-id="${d.id}">${t("★ موافقة كمدير")}</button>`
-        : `<button class="btn sm" data-dec="approved" data-role="${roleOf(d) === "manager" ? "supervisor" : "manager"}" data-id="${d.id}">${t(roleOf(d) === "manager" ? "تحويل إلى مشرف" : "★ ترقية إلى مدير")}</button>`}
+        <select class="region-sel" style="max-width:100%" data-staff="${d.id}" data-status="${d.status}" aria-label="${t("👤 اختر الشخص من القائمة")}">${staffOptions(d.staff_id || (d.status === "approved" ? "" : guessStaff(d.name)))}</select>
+        ${d.status !== "approved" ? `<button class="btn sm primary" data-dec="approved" data-id="${d.id}">${t("✓ موافقة")}</button>` : ""}
         ${d.status !== "rejected" ? `<button class="btn sm danger" data-dec="rejected" data-id="${d.id}">${t(d.status === "approved" ? "إلغاء الموافقة" : "رفض")}</button>` : ""}
       </div>
     </div>`).join("");
-  box.querySelectorAll("[data-rename]").forEach(b => b.onclick = async () => {
-    const name = (prompt(t("اسم المشرف الجديد:"), b.dataset.name) || "").trim();
-    if (!name || name === b.dataset.name) return;
-    if (name.length < 2) return toast(t("اكتب اسمك"));
-    try { await callFunction("device", { action: "rename", id: b.dataset.rename, name }); toast(t("✓ تم تعديل الاسم")); dashCache.at = 0; }
-    catch (e) { toast(e.message); }
-    loadDevices();
-  });
-  // Changing the region of an approved phone saves at once; for a pending one it's sent with the approval.
-  box.querySelectorAll("select[data-region]").forEach(s => s.onchange = async () => {
+  // Approving = linking the phone to a person; their job title sets the role, and their region and city follow.
+  const link = async (id, staffId) => {
+    const s = (staffList || []).find(x => x.id === staffId);
+    if (!s) { toast(t("اختر الشخص من القائمة أولاً")); return false; }
+    if (s.role === "manager" && !confirm(t("موافقة كمدير لمنطقة {r}: يشوف وينزّل كل تعيينات المنطقة. متأكد؟", { r: regionName(s.region) }))) return false;
+    try { await callFunction("device", { action: "decide", id, status: "approved", staff_id: s.id }); toast(t("✓ تم الربط بـ {name}", { name: s.name })); dashCache.at = 0; return true; }
+    catch (e) { toast(e.message); return false; }
+  };
+  // On an approved phone, picking another person re-links it at once; on a pending one it waits for "Approve".
+  box.querySelectorAll("select[data-staff]").forEach(s => s.onchange = async () => {
     if (s.dataset.status !== "approved" || !s.value) return;
-    try { await callFunction("device", { action: "region", id: s.dataset.region, region: s.value }); toast(t("✓ تم تحديد المنطقة: {r}", { r: regionName(s.value) })); dashCache.at = 0; }
-    catch (e) { toast(e.message); }
-    loadDevices();
+    await link(s.dataset.staff, s.value); loadDevices();
   });
   box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
-    if (b.dataset.dec === "rejected" && !confirm(t("منع هذا الجهاز من الدخول؟"))) return;
-    const region = box.querySelector(`select[data-region="${b.dataset.id}"]`)?.value || "";
-    // A supervisor must belong to a region; a manager covers all regions, so it's optional.
-    if (b.dataset.dec === "approved" && b.dataset.role === "supervisor" && !region) return toast(t("اختر منطقة المشرف أولاً"));
+    if (b.dataset.dec === "rejected") {
+      if (!confirm(t("منع هذا الجهاز من الدخول؟"))) return;
+      try { await callFunction("device", { action: "decide", id: b.dataset.id, status: "rejected" }); toast(t("تم منع الجهاز")); }
+      catch (e) { toast(e.message); }
+      return loadDevices();
+    }
     b.disabled = true;
-    if (b.dataset.role === "manager" && !confirm(t("المدير يشوف بيانات كل الموظفين ويقدر ينزّلها. متأكد؟"))) { b.disabled = false; return; }
-    try { await callFunction("device", { action: "decide", id: b.dataset.id, status: b.dataset.dec, role: b.dataset.role, region }); toast(t(b.dataset.dec === "approved" ? "✓ تمت الموافقة" : "تم منع الجهاز")); }
-    catch (e) { toast(e.message); }
-    loadDevices();
+    await link(b.dataset.id, box.querySelector(`select[data-staff="${b.dataset.id}"]`)?.value);
+    b.disabled = false; loadDevices();
   });
 }
 
@@ -771,6 +807,7 @@ const FIELDS = {
 };
 const SERVER_ERRORS = {
   unauthorized: "هذا الجهاز غير مصرح له — يحتاج موافقة المدير",
+  no_region: "هذا الجهاز غير مربوط بمنطقة — اطلب من المالك ربطه باسمك",
   under_age: "لا يمكن التعيين: العمر أقل من 18 سنة",
   duplicate: "هذا الشخص معيّن مسبقاً في فترة متداخلة",
   bad_dates: "تاريخ الإيقاف قبل تاريخ المباشرة",
@@ -866,6 +903,7 @@ function lockForStopOnly(on) {
 function resetForm() {
   lockForStopOnly(false);
   form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = "";
+  $("#district").value = ""; fillDistricts();   // back to the person's own city
   images.id = images.bank = null;
   for (const k of ["Id", "Bank"]) { $("#img" + k).hidden = true; $("#img" + k).removeAttribute("src"); }
   setStatus("id", "", ""); setStatus("bank", "", "");
@@ -1068,8 +1106,8 @@ async function renderDash() {
   const box = $("#dash");
   let d;
   try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
-  // Managers can narrow the whole dashboard to one region.
-  const recs = d.scope === "all" && dashRegion ? d.recs.filter(r => r.region === dashRegion) : d.recs, today = todayISO(), DAY = 864e5, now = Date.parse(today + "T00:00:00Z");
+  // The owner can narrow the whole dashboard to one region; a manager only ever gets their own region.
+  const recs = d.scope === "all" && dashRegion && isAdmin() ? d.recs.filter(r => r.region === dashRegion) : d.recs, today = todayISO(), DAY = 864e5, now = Date.parse(today + "T00:00:00Z");
   const weekAgo = new Date(now - 6 * DAY).toISOString().slice(0, 10);
   const active = recs.filter(isActive).length;
   const kpis = [
@@ -1093,8 +1131,9 @@ async function renderDash() {
   const recent = [...recs].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, all ? 500 : 8);
 
   box.innerHTML = `
-    <div class="dash-head"><h2>${t("لوحة المتابعة")}</h2>${all
+    <div class="dash-head"><h2>${t("لوحة المتابعة")}</h2>${all && isAdmin()
       ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
+      : all ? `<span class="pill gold">📍 ${escapeHtml(regionName(getSetting("region")))}</span>`
       : `<span class="pill">${t("هذا الجهاز")}</span>`}</div>
     <div class="kpis">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`).join("")}</div>
     <div class="panel">
@@ -1104,7 +1143,10 @@ async function renderDash() {
     <div class="panel"><h3>${t("التعيينات اليومية — آخر 21 يوم")}</h3>
       <div class="cols" dir="ltr">${days.map(([dt, v]) => `<div class="col${dt === today ? " today" : ""}" title="${dt}: ${v}"><span class="col-v">${v || ""}</span><span class="col-b" style="height:${(v / maxD) * 105}px"></span><span class="col-d">${+dt.slice(8)}</span></div>`).join("")}</div>
     </div>
-    ${all && !dashRegion ? barsPanel("حسب المنطقة", countBy(recs.map(r => ({ k: regionName(r.region) })), "k", 13)) : ""}
+    <div class="panels">
+      ${all && isAdmin() && !dashRegion ? barsPanel("حسب المنطقة", countBy(recs.map(r => ({ k: regionName(r.region) })), "k", 4)) : ""}
+      ${barsPanel("حسب المدينة", countBy(recs.map(r => ({ k: districtName(r.district) })), "k", 12))}
+    </div>
     <div class="panels">
       ${barsPanel("حسب المشرف", countBy(recs, "supervisor"))}
       ${barsPanel("حسب الجنسية", countBy(recs, "nationality"))}
@@ -1113,7 +1155,7 @@ async function renderDash() {
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
       ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(regionName(r.region) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td>${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td>${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
@@ -1140,7 +1182,7 @@ const XL = [
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
   ["start_date", "Start Date", 13, "date"], ["started_with", "Started With", 20], ["stop_date", "Stop Date", 13, "date"],
   ["status", "Status", 12], ["location", "Location / Branch", 18], ["bank_holder_differs", "Account in Another Name", 14, "yesno"],
-  ["supervisor", "Supervisor", 20], ["region", "Region", 18, "region"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"],
+  ["supervisor", "Supervisor", 20], ["region", "Region", 12, "region"], ["district", "City", 14, "district"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"],
 ];
 const todayISO = () => new Date().toLocaleDateString("en-CA");
 const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
@@ -1155,6 +1197,7 @@ function xlValue(r, [k, , , type]) {
   const v = r[k];
   if (type === "yesno") return v === true || v === "yes" ? "Yes" : "No";
   if (type === "region") return regionName(v, true);
+  if (type === "district") return districtName(v, true);
   if (!v) return "";
   if (type === "date") return new Date(String(v).slice(0, 10) + "T00:00:00Z");
   if (type === "datetime") return new Date(v);

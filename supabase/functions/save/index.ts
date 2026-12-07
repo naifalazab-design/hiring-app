@@ -12,7 +12,13 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
   "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor"];
 const DATES = ["birth_date", "start_date", "stop_date"];
-const REGIONS = ["riyadh", "makkah", "madinah", "qassim", "eastern", "asir", "tabuk", "hail", "northern", "jazan", "najran", "baha", "jouf"];
+// City (district) -> business region. A hire's region always follows its city.
+const DISTRICT_REGION: Record<string, string> = {
+  riyadh: "central", kharj: "central",
+  jeddah: "west", makkah: "west", madinah: "west", tabuk: "west",
+  dammam: "east", jubail: "east",
+  asir: "south", jizan: "south", baha: "south", najran: "south",
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -23,7 +29,7 @@ async function authorize(body: { passcode?: string; device_token?: string }) {
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
   const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const { data } = await db.from("devices").select("id,name,status,region").eq("token_hash", hash).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region,district").eq("token_hash", hash).maybeSingle();
   if (data?.status !== "approved") return null;
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return { admin: false, device: data };
@@ -63,17 +69,26 @@ Deno.serve(async (req) => {
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
 
-    // Supervisors may change only the stop date of a hire already saved; the manager may change anything.
+    // A phone hires only inside its own region: the city may change, but only to another city of that region.
+    let district: string | null = null;
     if (who.device) {
-      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,device_id").eq("id", record.id).maybeSingle();
+      if (!who.device.region) return json({ ok: false, error: "no_region" });
+      district = DISTRICT_REGION[record.district] === who.device.region ? record.district : who.device.district;
+      if (DISTRICT_REGION[district ?? ""] !== who.device.region) district = null;
+    }
+
+    // Supervisors may change only the stop date (and the city, inside their region) of a hire already saved;
+    // the owner may change anything.
+    if (who.device) {
+      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,device_id,region").eq("id", record.id).maybeSingle();
       if (e0) throw e0;
       if (cur) {
-        if (cur.device_id !== who.device.id) return json({ ok: false, error: "unauthorized" });
+        if (cur.device_id !== who.device.id || (cur.region && cur.region !== who.device.region)) return json({ ok: false, error: "unauthorized" });
         const stop = /^\d{4}-\d{2}-\d{2}$/.test(record.stop_date ?? "") ? record.stop_date : null;
         if (stop && cur.start_date && stop < cur.start_date) return json({ ok: false, error: "bad_dates" });
         const dup = await findOverlap({ ...cur, stop_date: stop } as Record<string, string | null>);
         if (dup) return json({ ok: false, error: "duplicate", existing: { name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
-        const { error } = await db.from("employees").update({ stop_date: stop, updated_at: new Date().toISOString() }).eq("id", record.id);
+        const { error } = await db.from("employees").update({ stop_date: stop, region: who.device.region, district, updated_at: new Date().toISOString() }).eq("id", record.id);
         if (error) throw error;
         return json({ ok: true, stop_only: true });
       }
@@ -84,11 +99,12 @@ Deno.serve(async (req) => {
     for (const k of DATES) row[k] = /^\d{4}-\d{2}-\d{2}$/.test(record[k] ?? "") ? record[k] : null;
     (row as Record<string, unknown>).bank_holder_differs = record.bank_holder_differs === "yes";
     // The supervisor is the approved phone's name, not whatever the page sends.
-    // Likewise the region is the phone's region, set by the owner at approval.
-    if (who.device) { row.supervisor = who.device.name; row.device_id = who.device.id; row.region = who.device.region ?? null; }
+    // Likewise the region is the person's region (from the staff roster), never what the page sends.
+    if (who.device) { row.supervisor = who.device.name; row.device_id = who.device.id; row.region = who.device.region; row.district = district; }
     else {
       row.supervisor = row.supervisor || "المدير";
-      if (REGIONS.includes(record.region)) row.region = record.region; // otherwise an edit keeps the saved region
+      // The owner may put a hire in any city; otherwise an edit keeps the saved one.
+      if (DISTRICT_REGION[record.district]) { row.district = record.district; row.region = DISTRICT_REGION[record.district]; }
     }
 
     if (row.stop_date && row.start_date && row.stop_date < row.start_date) return json({ ok: false, error: "bad_dates" });
