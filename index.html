@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1d38">
+<meta name="theme-color" content="#faf5ea">
 <meta name="color-scheme" content="light">
 <title>بيانات التعيين</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Ramadan Season">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
@@ -397,10 +397,60 @@
   .gate-icon { border-radius: 10px; background: var(--navy); color: var(--gold); box-shadow: none; }
   .gate-icon svg { width: 30px; height: 30px; }
   .app-foot { max-width: 1180px; margin: 0 auto; padding: 8px 20px 28px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: #9a9384; font-size: 12px; border-top: 1px solid var(--line); }
+  /* ===== Light Ramadan theme: ivory & sand, sage green, soft gold; a faint eight-point-star texture ===== */
+  :root {
+    --bg: #f8f4ec; --card: #fffdf9; --ink: #1f2b3d; --muted: #737a88; --line: #ece4d4; --field: #fffefb;
+    --navy: #2f5d50; --navy-2: #4a7d6c; --brand: #2f5d50; --brand-soft: #eef4f0;
+    --gold: #b8955a; --gold-2: #957443; --gold-soft: #f8f0e0;
+    --ok: #2f7a55; --ok-soft: #e7f3ec; --warn: #a2620e; --warn-soft: #fcf3e3; --danger: #b0383e; --danger-soft: #fbecec;
+    --shadow: 0 1px 2px rgba(60,50,30,.04), 0 6px 20px rgba(60,50,30,.05);
+    --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23b8955a' stroke-width='1'%3E%3Crect x='20' y='20' width='24' height='24'/%3E%3Crect x='20' y='20' width='24' height='24' transform='rotate(45 32 32)'/%3E%3C/g%3E%3C/svg%3E");
+  }
+  body { background: radial-gradient(900px 420px at 90% -5%, #f3e6cc 0%, transparent 60%), radial-gradient(800px 380px at 0% 0%, #e6efe8 0%, transparent 55%), var(--bg); background-attachment: fixed; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; background-image: var(--star); background-size: 72px; opacity: .045; }
+  /* Header: light parchment with the star pattern, a gold rule and a hanging lantern */
+  header { color: var(--ink); background: linear-gradient(180deg, rgba(255,253,248,.96), rgba(250,244,232,.96)), var(--star); background-size: auto, 64px; border-bottom: 1px solid #e6d8bb; box-shadow: 0 6px 24px rgba(120,95,50,.08); backdrop-filter: blur(6px); }
+  header::after { content: ""; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold) 80%, transparent); opacity: .7; }
+  .bar h1 { color: var(--ink); }
+  .season-tag { color: var(--gold-2); }
+  .logo { background: var(--card); border-color: #e0cfa8; color: var(--gold); box-shadow: 0 2px 8px rgba(184,149,90,.18); }
+  .role-chip { color: var(--navy); border-color: #d9c9a6; background: var(--gold-soft); }
+  header .btn { color: var(--ink); background: var(--card); border-color: #e3d6bb; }
+  header .btn:hover { background: var(--gold-soft); border-color: var(--gold); }
+  #btnInstall { background: var(--gold); color: #fff; border-color: transparent; }
+  .tab { color: #6f6a5e; }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { color: var(--navy); border-bottom-color: var(--gold); }
+  .lantern { position: absolute; top: 0; inset-inline-start: calc(max(20px, 50% - 590px) + 300px); width: 24px; height: 60px; color: var(--gold); opacity: .85; pointer-events: none; }
+  @media (max-width: 640px) { .lantern { display: none; } }
+  header { position: sticky; }
+  /* Surfaces */
+  .card, .panel, .kpi, .tg-block, .tg-tile, .rec, dialog { background: var(--card); border-color: var(--line); }
+  .card h2 { color: var(--navy); border-bottom-color: #efe6d3; }
+  .step { background: var(--gold-soft); color: var(--gold-2); border: 1px solid #e6d3aa; }
+  .drop { background: #fffcf5; border-color: #dcc9a0; color: var(--navy); }
+  .drop:hover { background: var(--gold-soft); }
+  input[type=text], input[type=tel], input[type=date], input[type=password], input[type=email], input[type=number], textarea, select { border-color: #e3d9c6; background: #fffefb; }
+  input:focus, textarea:focus, select:focus { border-color: var(--navy-2); box-shadow: 0 0 0 3px rgba(74,125,108,.15); }
+  .btn.primary { background: var(--navy); }
+  .btn.primary:hover { background: #3a6f60; }
+  .pill { background: var(--brand-soft); color: var(--navy); }
+  .kpi { border-top-color: var(--navy-2); }
+  .tg-ringcard { background: linear-gradient(135deg, #2f5d50, #3d7262); border-bottom-color: var(--gold); }
+  .tg-ringcard .tg-ring circle:first-child { stroke: rgba(255,255,255,.18); }
+  .tg-group h5, .recent th { background: #f7f1e4; }
+  .bar-track, .bl { background: #efe9dc; }
+  .av { background: var(--brand-soft); color: var(--navy); border: 1px solid #d5e3da; }
+  .toast { background: #26443b; }
+  .gate-icon { background: var(--gold-soft); color: var(--gold-2); border: 1px solid #e6d3aa; }
+  dialog { border-top-color: var(--gold); }
+  .app-foot { color: #9c927c; border-top-color: #eadfca; }
+  .toolbar input { background: var(--card); }
 </style>
 </head>
 <body>
 <header>
+  <svg class="lantern" viewBox="0 0 26 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M13 0v18"/><path d="M10 18h6l1 3H9z"/><path d="M8 21h10l2 7-2 16H8L6 28z"/><path d="M8 21l5 23 5-23M6 28h14"/><path d="M9 44h8l-1 4h-6z"/><path d="M13 48v4"/><circle cx="13" cy="33" r="1.6" fill="currentColor" stroke="none" opacity=".7"/></svg>
   <div class="bar">
     <div class="logo" aria-hidden="true">🌙</div>
     <div class="brand"><h1>بيانات تعيين الموظفين</h1><span class="season-tag">موسم رمضان 2027</span><span class="role-chip" id="roleChip" hidden></span></div>
