@@ -172,6 +172,35 @@
     .tg-row .tg-pill { grid-column: 2 / -1; }
     .tg-num small { display: none; }
   }
+  /* ===== Launch plan ===== */
+  .pl-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
+  .pl-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .pl-card { border: 1px solid var(--line); border-top: 4px solid var(--ok); border-radius: 14px; padding: 10px 12px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+  .pl-card.warn { border-top-color: var(--warn); } .pl-card.danger { border-top-color: var(--danger); }
+  .pl-when { display: flex; justify-content: space-between; align-items: baseline; } .pl-when b { font-size: 18px; color: var(--navy); } .pl-when span { font-size: 12px; color: var(--muted); }
+  .pl-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+  .pl-card li { display: flex; align-items: center; gap: 6px; } .pl-card li b { margin-inline-start: auto; }
+  .pl-card li i, .tg-legend i { flex: none; }
+  .pl-card li i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .pl-ready { font-size: 12px; font-weight: 700; padding: 6px 8px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); }
+  .pl-card.warn .pl-ready { background: var(--warn-soft); color: var(--warn); } .pl-card.danger .pl-ready { background: var(--danger-soft); color: var(--danger); }
+  .gt { overflow-x: auto; }
+  .gt-plot { position: relative; min-width: 640px; padding-top: 26px; }
+  .gt-axis { position: absolute; inset: 0 0 auto 0; height: 22px; margin-inline-start: 130px; }
+  .gt-axis span { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; transform: translateX(50%); border-inline-start: 1px solid var(--line); padding-inline-start: 3px; }
+  .gt-today { position: absolute; top: 18px; bottom: 0; width: 0; border-inline-start: 2px dashed var(--danger); margin-inline-start: 130px; z-index: 2; pointer-events: none; }
+  .gt-today span { position: absolute; top: -16px; font-size: 11px; font-weight: 700; color: var(--danger); transform: translateX(50%); white-space: nowrap; }
+  .gt-area { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: start; border-top: 1px solid var(--line); padding: 6px 0; }
+  .gt-label { font-weight: 700; font-size: 13px; color: var(--navy); padding-top: 4px; }
+  .gt-lanes { display: grid; gap: 4px; }
+  .gt-lane { position: relative; height: 22px; }
+  .gt-bar { position: absolute; top: 0; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 22px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0 2px #fff; }
+  .mx-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 44px; align-items: center; gap: 10px; margin: 6px 0; }
+  .mx-name { font-weight: 700; font-size: 13px; }
+  .mx-bar { display: flex; gap: 2px; height: 24px; }
+  .mx-bar span { display: grid; place-items: center; font-size: 11px; font-weight: 700; border-radius: 5px; min-width: 4px; }
+  .mx-n { font-size: 14px; }
+  @media (max-width: 760px) { .pl-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .tgt td, .tgt th { padding: 6px 8px; border-bottom: 1px solid var(--line, #e3e8ef); text-align: start; white-space: nowrap; }
   .tgt tr.sub td { font-weight: 800; background: #f4f7fb; }
   .tgt input { width: 80px; margin: 0; padding: 4px 6px; }
@@ -560,6 +589,18 @@ const EN = {
   "كل المنطقة": "whole region", "تجاوز الهدف بـ {n}": "Over target by {n}", "اكتمل الهدف": "Target reached", "باقي {n} للوصول للهدف": "{n} short of target",
   "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
   "تجاوز الهدف في": "Over target in", "لم يصل للهدف": "Below target", "رقم غير صحيح": "Invalid number", "✓ تم تحديث الهدف": "✓ Target updated", "إغلاق": "Close",
+  "{n} مدينة/منطقة في الملف — المجموع {s} — سيتغير {c}": "{n} cities/regions in the file — total {s} — {c} will change", "{w} موجة · من {s} إلى {e}": "{w} waves · {s} to {e}",
+  "«لازم يكون معيَّن» = التعيين الجديد لكل الموجات اللي تبدأ لين تاريخ الانطلاقة القادمة. المنقولون من موجة سابقة ما يُحسبون تعيين جديد.": "\"Must be hired\" = new hires for every wave starting by the next launch date. People moved from an earlier wave don't count as new hires.",
+  "إجمالي الموظفين المطلوبين": "Total headcount required", "الانطلاقات القادمة": "Upcoming launches", "الانطلاقة القادمة": "Next launch", "التعيين الجديد الكلي": "Total new hires",
+  "التعيين يغطي هذه الانطلاقة": "Hiring covers this launch", "الجدول الزمني للموجات": "Wave timeline", "الجديد": "New", "الحالي": "Current",
+  "المطلوب على رأس العمل اليوم حسب خطة الانطلاق: {e} — أقرب انطلاقة {d} (بعد {n} يوم)": "Required on the job today per the launch plan: {e} — next launch {d} (in {n} days)",
+  "المطلوب": "Required", "المعيَّن الآن": "Hired now", "بعد {n} يوم": "in {n} days", "تجاوز الهدف": "Over target", "تعذر قراءة الملف": "Couldn't read the file",
+  "تنزيل الأهداف الحالية كملف": "Download current targets", "جاهز": "Ready", "جاهزية التعيين قبل الانطلاقة القادمة": "Hiring readiness before the next launch",
+  "حجم كل منطقة حسب القناة": "Region size by channel", "خطة الانطلاق — موسم رمضان 2027": "Launch plan — Ramadan 2027 season", "رفع ملف الأهداف (Excel)": "Upload targets file (Excel)",
+  "عدّل الأرقام في الملف وارفعه — يقبل نفس شكل جدولك: المنطقة، المدينة، الإجمالي": "Edit the numbers in the file and upload it — same layout as your sheet: region, city, total",
+  "كل الموجات انطلقت — المطلوب على رأس العمل: {e}": "All waves have launched — required on the job: {e}", "لازم يكون معيَّن": "Must be hired", "لم أتعرف على": "Not recognised",
+  "لن يُحفظ": "won't be saved", "ما لقيت أهداف في الملف. لازم يكون فيه عمود المدينة وعمود الهدف (أو الإجمالي).": "No targets found in the file. It needs a city column and a target (or total) column.",
+  "منقول": "Moved", "منقولون من موجة سابقة": "Moved from an earlier wave", "ناقص {n}": "{n} short", "ناقص تعيين": "Short of hires", "يوم على أول انطلاقة قادمة": "days to the next launch", "يوم": "days", "✓ تم حفظ {n} هدف": "✓ {n} targets saved",
   "نوع الوثيقة": "Document type", "الجنسية": "Nationality", "المهنة": "Occupation", "تاريخ الميلاد": "Date of birth",
   "صاحب العمل (في الإقامة)": "Employer (on Iqama)", "الديانة": "Religion", "مكان الإصدار": "Place of issue",
   "الحساب البنكي": "Bank account", "اضغط لتصوير أو رفع بطاقة / شهادة الآيبان": "Tap to photograph or upload the bank card / IBAN certificate",
@@ -1778,13 +1819,112 @@ let dashRegion = "";   // "" = all regions
 async function dashRecords() {
   if (!canSeeAll()) return { scope: "local", recs: await allRecords() };
   if (!dashCache.recs || Date.now() - dashCache.at > 60000) {
-    const [e, tg] = await Promise.all([
+    const [e, tg, pl] = await Promise.all([
       callFunction("device", { action: "employees" }),
       callFunction("device", { action: "targets" }).catch(() => ({ targets: [] })),
+      callFunction("device", { action: "plan" }).catch(() => ({ plan: [] })),
     ]);
-    dashCache = { at: Date.now(), recs: e.employees, targets: tg.targets || [] };
+    dashCache = { at: Date.now(), recs: e.employees, targets: tg.targets || [], plan: pl.plan || [] };
   }
-  return { scope: "all", recs: dashCache.recs, targets: dashCache.targets };
+  return { scope: "all", recs: dashCache.recs, targets: dashCache.targets, plan: dashCache.plan };
+}
+// ===== Seasonal headcount plan (launch waves) =====
+// Each wave: area (central / west / haram / east / south), channel (MT / TT / WH), batch, city or whole area,
+// start and end dates, people required, of whom new hires and moved in from an earlier wave.
+const AREAS = [["central", "الوسطى", "Central"], ["west", "الغربية", "West"], ["haram", "الحرم (الغربية)", "West Haram"], ["east", "الشرقية", "East"], ["south", "الجنوبية", "South"]];
+const areaName = (a) => { const x = AREAS.find(r => r[0] === a); return x ? x[lang === "en" ? 2 : 1] : a; };
+const CHANNELS = { MT: ["MT", "أسواق حديثة", "Modern trade", "#1a4a85", "#fff"], TT: ["TT", "بقالات", "Traditional trade", "#c9a227", "#2b2200"], WH: ["WH", "جملة", "Wholesale", "#2b7f7c", "#fff"] };
+const chName = (c) => CHANNELS[c] ? `${c} — ${CHANNELS[c][lang === "en" ? 2 : 1]}` : c;
+const areaOfKey = (x) => x.district?.startsWith("haram_") ? "haram" : x.region;   // a target (city) -> plan area
+const areaOfHire = (r) => r.district?.startsWith("haram_") ? "haram" : r.region;
+const dayMs = 864e5, isoDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / dayMs);
+const fmtDay = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString(lang === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" });
+// People who must be on board by a date, per target key: city rows count for their city;
+// whole-area rows are shared over that area's cities in proportion to their targets.
+function planDue(plan, targets, date) {
+  const due = new Map(), byArea = new Map();
+  for (const p of plan || []) {
+    if (p.start_date > date) continue;
+    if (p.district) due.set(p.district, (due.get(p.district) || 0) + p.required);
+    else byArea.set(p.area, (byArea.get(p.area) || 0) + p.required);
+  }
+  for (const [area, n] of byArea) {
+    const ks = targets.filter(x => areaOfKey(x) === area && !(plan || []).some(p => p.district && p.district === x.district));
+    const sum = ks.reduce((a, x) => a + x.target, 0);
+    for (const x of ks) due.set(x.district || x.key, (due.get(x.district || x.key) || 0) + (sum ? n * x.target / sum : 0));
+  }
+  return (x) => Math.min(x.target, Math.round(due.get(x.district || x.key) || 0));
+}
+let planOpen = { gantt: true };
+function planPanel(plan, recs) {
+  if (!plan?.length) return "";
+  const today = todayISO(), act = recs.filter(isActive);
+  const areas = AREAS.filter(([a]) => plan.some(p => p.area === a)).map(([a]) => a);
+  const hired = (a) => act.filter(r => areaOfHire(r) === a).length;
+  const needNewBy = (a, date) => plan.filter(p => p.area === a && p.start_date <= date).reduce((n, p) => n + p.new_hire, 0);
+  const tot = plan.reduce((o, p) => ({ req: o.req + p.required, nh: o.nh + p.new_hire, mi: o.mi + p.moved_in }), { req: 0, nh: 0, mi: 0 });
+  const start = plan.reduce((m, p) => p.start_date < m ? p.start_date : m, "9999"), end = plan.reduce((m, p) => p.end_date > m ? p.end_date : m, "");
+  // Upcoming launch dates: what goes live, and whether each area has hired enough new people by then.
+  const dates = [...new Set(plan.map(p => p.start_date))].sort().filter(d => d >= today).slice(0, 4);
+  const cards = dates.map(d => {
+    const rows = plan.filter(p => p.start_date === d), days = isoDays(today, d);
+    const groups = [...new Set(rows.map(p => p.area + "|" + p.channel + "|" + (p.batch || "")))].map(g => { const [a, c, b] = g.split("|"); const rr = rows.filter(p => p.area === a && p.channel === c && (p.batch || "") === b); return { a, c, b, n: rr.reduce((s, p) => s + p.required, 0), nh: rr.reduce((s, p) => s + p.new_hire, 0) }; });
+    const short = [...new Set(rows.map(p => p.area))].map(a => ({ a, s: needNewBy(a, d) - hired(a) })).filter(x => x.s > 0);
+    const k = !short.length ? "ok" : days <= 14 ? "danger" : "warn";
+    return `<div class="pl-card ${k}">
+      <div class="pl-when"><b>${escapeHtml(fmtDay(d))}</b><span>${days === 0 ? t("اليوم") : t("بعد {n} يوم", { n: days })}</span></div>
+      <ul>${groups.map(g => `<li><i style="background:${CHANNELS[g.c]?.[3] || "#999"}"></i>${escapeHtml(areaName(g.a))} · ${g.c}${g.b ? " " + escapeHtml(g.b) : ""}<b>${g.n}</b></li>`).join("")}</ul>
+      <div class="pl-ready">${short.length ? `⚠ ${t("ناقص تعيين")}: ${short.map(x => `${escapeHtml(areaName(x.a))} ${x.s}`).join("، ")}` : `✓ ${t("التعيين يغطي هذه الانطلاقة")}`}</div>
+    </div>`;
+  }).join("");
+  // Timeline (Gantt): one bar per area / channel / batch, from start to end; today marked.
+  const a0 = today < start ? today : start, span = Math.max(1, isoDays(a0, end) + 1), pos = (iso) => (isoDays(a0, iso) / span) * 100;
+  const ticks = []; for (let d = Date.parse(a0 + "T00:00:00Z"); d <= Date.parse(end + "T00:00:00Z"); d += 7 * dayMs) ticks.push(new Date(d).toISOString().slice(0, 10));
+  const bars = areas.map(a => {
+    const g = new Map();
+    for (const p of plan.filter(p => p.area === a)) { const id = p.channel + "|" + (p.batch || "") + "|" + p.start_date + "|" + p.end_date; const o = g.get(id) || { c: p.channel, b: p.batch, s: p.start_date, e: p.end_date, n: 0, nh: 0, mi: 0 }; o.n += p.required; o.nh += p.new_hire; o.mi += p.moved_in; g.set(id, o); }
+    const items = [...g.values()].sort((x, y) => x.s.localeCompare(y.s));
+    return `<div class="gt-area"><div class="gt-label">${escapeHtml(areaName(a))}</div><div class="gt-lanes">${items.map(o => {
+      const [, , , bg, fg] = CHANNELS[o.c] || [0, 0, 0, "#888", "#fff"], tip = `${areaName(a)} · ${chName(o.c)}${o.b ? " " + o.b : ""}\n${fmtDay(o.s)} ← ${fmtDay(o.e)} (${isoDays(o.s, o.e) + 1} ${t("يوم")})\n${t("المطلوب")}: ${o.n} (${t("تعيين جديد")} ${o.nh}${o.mi ? ` + ${t("منقول")} ${o.mi}` : ""})`;
+      return `<div class="gt-lane"><span class="gt-bar" data-tip="${escapeHtml(tip)}" style="inset-inline-start:${pos(o.s)}%;width:${Math.max(2, pos(o.e) - pos(o.s) + 100 / span)}%;background:${bg};color:${fg}">${o.c}${o.b ? " " + escapeHtml(o.b) : ""} · ${o.n}</span></div>`;
+    }).join("")}</div></div>`;
+  }).join("");
+  const axis = `<div class="gt-axis">${ticks.map(d => `<span style="inset-inline-start:${pos(d)}%">${escapeHtml(fmtDay(d))}</span>`).join("")}</div>`;
+  const todayLine = today >= a0 && today <= end ? `<div class="gt-today" style="inset-inline-start:${pos(today)}%"><span>${t("اليوم")}</span></div>` : "";
+  // Channel mix per area (stacked), and readiness by area.
+  const maxArea = Math.max(...areas.map(a => plan.filter(p => p.area === a).reduce((n, p) => n + p.required, 0)));
+  const mix = areas.map(a => {
+    const rows = plan.filter(p => p.area === a), n = rows.reduce((s, p) => s + p.required, 0);
+    const segs = Object.keys(CHANNELS).map(c => [c, rows.filter(p => p.channel === c).reduce((s, p) => s + p.required, 0)]).filter(x => x[1] > 0);
+    return `<div class="mx-row"><span class="mx-name">${escapeHtml(areaName(a))}</span><div class="mx-bar" style="width:${(n / maxArea) * 100}%">${segs.map(([c, v]) => `<span data-tip="${escapeHtml(`${areaName(a)} · ${chName(c)}: ${v} (${Math.round(v / n * 100)}%)`)}" style="flex:${v};background:${CHANNELS[c][3]};color:${CHANNELS[c][4]}">${v >= 12 ? v : ""}</span>`).join("")}</div><b class="mx-n">${n}</b></div>`;
+  }).join("");
+  const ready = areas.map(a => {
+    const next = plan.filter(p => p.area === a && p.start_date >= today).map(p => p.start_date).sort()[0];
+    const totalNew = plan.filter(p => p.area === a).reduce((n, p) => n + p.new_hire, 0), h = hired(a);
+    const needNext = next ? needNewBy(a, next) : totalNew, short = Math.max(0, needNext - h), days = next ? isoDays(today, next) : null;
+    const k = !short ? "track" : days != null && days <= 14 ? "over" : "behind";
+    return `<tr><td><b>${escapeHtml(areaName(a))}</b></td><td>${next ? `${escapeHtml(fmtDay(next))} <small>(${t("بعد {n} يوم", { n: days })})</small>` : "—"}</td><td>${needNext}</td><td>${h}</td><td>${totalNew}</td>
+      <td><span class="tg-pill ${k}">${!short ? "✓ " + t("جاهز") : (k === "over" ? "⛔ " : "⚠ ") + t("ناقص {n}", { n: short })}</span></td></tr>`;
+  }).join("");
+  const legend = Object.keys(CHANNELS).map(c => `<span><i style="background:${CHANNELS[c][3]}"></i>${escapeHtml(chName(c))}</span>`).join("");
+  return `<section class="panel tg pl">
+    <div class="tg-head"><h3>📅 ${t("خطة الانطلاق — موسم رمضان 2027")}</h3><span class="tg-sub">${t("{w} موجة · من {s} إلى {e}", { w: plan.length, s: fmtDay(start), e: fmtDay(end) })}</span></div>
+    <div class="tg-tiles pl-tiles">
+      <div class="tg-tile brand"><div class="v">${tot.req}</div><div class="l">${t("إجمالي الموظفين المطلوبين")}</div></div>
+      <div class="tg-tile ok"><div class="v">${tot.nh}</div><div class="l">${t("تعيين جديد")}</div></div>
+      <div class="tg-tile"><div class="v">${tot.mi}</div><div class="l">${t("منقولون من موجة سابقة")}</div></div>
+      <div class="tg-tile ${dates.length ? "warn" : ""}"><div class="v">${dates.length ? isoDays(today, dates[0]) : "—"}</div><div class="l">${t("يوم على أول انطلاقة قادمة")}</div></div>
+    </div>
+    ${cards ? `<div class="tg-block"><h4>🚀 ${t("الانطلاقات القادمة")}</h4><div class="pl-cards">${cards}</div></div>` : ""}
+    <div class="tg-block"><h4>🗓 ${t("الجدول الزمني للموجات")}</h4><div class="tg-legend">${legend}<span><i class="tick" style="background:var(--danger)"></i>${t("اليوم")}</span></div>
+      <div class="gt"><div class="gt-plot">${axis}${todayLine}${bars}</div></div></div>
+    <div class="tg-risk">
+      <div class="tg-block"><h4>🧩 ${t("حجم كل منطقة حسب القناة")}</h4><div class="tg-legend">${legend}</div>${mix}</div>
+      <div class="tg-block"><h4>🎯 ${t("جاهزية التعيين قبل الانطلاقة القادمة")}</h4>
+        <div class="table-wrap"><table class="tgt"><thead><tr><th>${t("المنطقة")}</th><th>${t("الانطلاقة القادمة")}</th><th>${t("لازم يكون معيَّن")}</th><th>${t("المعيَّن الآن")}</th><th>${t("التعيين الجديد الكلي")}</th><th>${t("الحالة")}</th></tr></thead><tbody>${ready}</tbody></table></div>
+        <p class="small" style="margin:8px 0 0">${t("«لازم يكون معيَّن» = التعيين الجديد لكل الموجات اللي تبدأ لين تاريخ الانطلاقة القادمة. المنقولون من موجة سابقة ما يُحسبون تعيين جديد.")}</p></div>
+    </div>
+  </section>`;
 }
 // ===== Hiring targets dashboard =====
 // Actual = hires at work today (not stopped). Expected = the share of each target due by today,
@@ -1812,18 +1952,21 @@ function bullet(a, T, e, scaleMax, big) {
 const tgPill = (s) => `<span class="tg-pill ${s.k}">${s.icon} ${escapeHtml(s.label)}</span>`;
 const tgTip = (name, a, T, e, s) => escapeHtml(`${name}\n${t("الفعلي")}: ${a} / ${t("الهدف")}: ${T} (${pctOf(a, T)}%)\n${t("المتوقع حتى اليوم")}: ${e}\n${s.icon} ${s.label}`);
 let tgEditOpen = false;
-function targetsPanel(targets, recs) {
+function targetsPanel(targets, recs, plan) {
   if (!targets?.length) return "";
   const P = seasonPace(), act = recs.filter(isActive), exp = (T) => Math.floor(T * P.f);
+  // With the launch plan loaded, "expected by today" follows the waves that have started; otherwise an even pace over the season.
+  const dueOf = plan?.length ? planDue(plan, targets, todayISO()) : null;
+  const nextLaunch = (plan || []).map(p => p.start_date).filter(d => d >= todayISO()).sort()[0];
   const cities = targets.map(x => {
     const a = act.filter(r => r.region === x.region && (!x.district || r.district === x.district)).length, e = exp(x.target);
-    return { ...x, name: targetName(x), a, e, s: tgStatus(a, x.target, e) };
+    return { ...x, name: targetName(x), a, e: dueOf ? dueOf(x) : e, s: tgStatus(a, x.target, dueOf ? dueOf(x) : e) };
   });
   const regs = REGIONS.filter(([rc]) => cities.some(x => x.region === rc)).map(([rc]) => {
-    const cs = cities.filter(x => x.region === rc), T = cs.reduce((n, x) => n + x.target, 0), a = act.filter(r => r.region === rc).length, e = exp(T);
+    const cs = cities.filter(x => x.region === rc), T = cs.reduce((n, x) => n + x.target, 0), a = act.filter(r => r.region === rc).length, e = dueOf ? cs.reduce((n, x) => n + x.e, 0) : exp(T);
     return { rc, name: regionName(rc), cs, T, a, e, s: tgStatus(a, T, e) };
   });
-  const T = regs.reduce((n, r) => n + r.T, 0), A = regs.reduce((n, r) => n + r.a, 0), E = exp(T), p = pctOf(A, T);
+  const T = regs.reduce((n, r) => n + r.T, 0), A = regs.reduce((n, r) => n + r.a, 0), E = dueOf ? regs.reduce((n, r) => n + r.e, 0) : exp(T), p = pctOf(A, T);
   const over = cities.filter(x => x.s.k === "over").sort((x, y) => (y.a - y.target) - (x.a - x.target));
   const behind = cities.filter(x => x.s.k === "behind").sort((x, y) => (y.e - y.a) - (x.e - x.a) || y.target - x.target);
   const C = 2 * Math.PI * 40, maxReg = Math.max(...regs.map(r => r.T)), maxCity = Math.max(...cities.map(x => x.target));
@@ -1839,12 +1982,12 @@ function targetsPanel(targets, recs) {
   const riskItem = (x, txt) => `<li data-tip="${tgTip(x.name, x.a, x.target, x.e, x.s)}"><span><b>${escapeHtml(x.name)}</b> <small>${escapeHtml(regionName(x.region))}</small><br><small>${x.a} / ${x.target}</small></span><span class="tg-pill ${x.s.k}">${txt}</span></li>`;
   return `<section class="panel tg">
     ${canEdit ? `<div class="tg-actions"><button type="button" class="btn gold" id="tgUpload">⬆ ${t("رفع ملف الأهداف (Excel)")}</button><button type="button" class="btn" id="tgTemplate">⬇ ${t("تنزيل الأهداف الحالية كملف")}</button><span class="small">${t("عدّل الأرقام في الملف وارفعه — يقبل نفس شكل جدولك: المنطقة، المدينة، الإجمالي")}</span></div>` : ""}
-    <div class="tg-head"><h3>🎯 ${t("أهداف التعيين")}</h3><span class="tg-sub">${t("يوم {d} من {n} في الموسم — المفروض نكون وصلنا {p}% من الهدف", { d: P.day, n: P.total, p: Math.round(P.f * 100) })}</span></div>
+    <div class="tg-head"><h3>🎯 ${t("أهداف التعيين")}</h3><span class="tg-sub">${dueOf ? (nextLaunch ? t("المطلوب على رأس العمل اليوم حسب خطة الانطلاق: {e} — أقرب انطلاقة {d} (بعد {n} يوم)", { e: E, d: fmtDay(nextLaunch), n: isoDays(todayISO(), nextLaunch) }) : t("كل الموجات انطلقت — المطلوب على رأس العمل: {e}", { e: E })) : t("يوم {d} من {n} في الموسم — المفروض نكون وصلنا {p}% من الهدف", { d: P.day, n: P.total, p: Math.round(P.f * 100) })}</span></div>
     <div class="tg-hero">
       <div class="tg-ringcard" data-tip="${escapeHtml(`${t("نسبة الإنجاز")}: ${p}%\n${t("الفعلي")}: ${A} / ${t("الهدف")}: ${T}`)}">
         <div class="tg-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="11"/>
           <circle cx="50" cy="50" r="40" fill="none" stroke="var(--gold)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(C * Math.min(1, A / T || 0)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>
-          <circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="13" stroke-dasharray="1.6 ${C.toFixed(1)}" stroke-dashoffset="${(-C * P.f).toFixed(1)}" transform="rotate(-90 50 50)" opacity=".9"/></svg><b>${p}%</b></div>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="13" stroke-dasharray="1.6 ${C.toFixed(1)}" stroke-dashoffset="${(-C * (T ? E / T : P.f)).toFixed(1)}" transform="rotate(-90 50 50)" opacity=".9"/></svg><b>${p}%</b></div>
         <div><div class="tg-big">${A} <small>/ ${T}</small></div><div class="tg-cap">${t("نسبة الإنجاز — الفعلي من الهدف")}</div></div>
       </div>
       <div class="tg-tiles">
@@ -2012,7 +2155,8 @@ async function renderDash() {
       : all ? `<span class="pill gold">📍 ${escapeHtml(regionName(getSetting("region")))}</span>`
       : `<span class="pill">${t("هذا الجهاز")}</span>`}</div>
     <div class="kpis">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`).join("")}</div>
-    ${all ? targetsPanel((d.targets || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion), recs) : ""}
+    ${all ? targetsPanel((d.targets || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion), recs, (d.plan || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion)) : ""}
+    ${all ? planPanel((d.plan || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion), recs) : ""}
     <div class="panel">
       <div class="season"><b>${t("تقدم موسم التعيين")}</b><span>${t("يوم {d} من {n}", { d: day, n: total })}</span></div>
       <span class="bar-track lg"><span class="bar-fill" style="width:${(day / total) * 100}%"></span></span>

@@ -168,6 +168,15 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true, targets: data });
     }
+    if (action === "plan") {
+      // The seasonal headcount plan: launch waves with dates and counts. Management sees its own region's only.
+      if (!can.dash) return json({ ok: false, error: "no_permission" });
+      let q = db.from("hc_plan").select("region,area,channel,batch,district,start_date,end_date,required,new_hire,moved_in,moved_out").order("start_date");
+      if (region) q = q.eq("region", region);
+      const { data, error } = await q;
+      if (error) throw error;
+      return json({ ok: true, plan: data });
+    }
     if (action === "target_save") {
       // The owner, or management the owner allowed ("target"), for its own region only.
       if (!can.target) return json({ ok: false, error: "no_permission" });
