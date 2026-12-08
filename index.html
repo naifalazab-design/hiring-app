@@ -108,6 +108,68 @@
   .target-banner.over { background: var(--danger-soft); color: var(--danger); }
   .target-banner.done { background: var(--ok-soft); color: var(--ok); }
   .target-banner button { background: none; border: 0; font-size: 18px; color: inherit; cursor: pointer; }
+  /* ===== Hiring targets dashboard ===== */
+  .tg { padding: 18px 20px; }
+  .tg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tg-head h3 { margin: 0; font-size: 19px; color: var(--navy); }
+  .tg-sub { color: var(--muted); font-size: 13px; }
+  .tg-hero { display: grid; grid-template-columns: minmax(250px, 300px) 1fr; gap: 12px; margin-bottom: 18px; }
+  .tg-ringcard { display: flex; align-items: center; gap: 16px; background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff; border-radius: 18px; padding: 16px 18px; }
+  .tg-ring { position: relative; width: 104px; height: 104px; flex: none; }
+  .tg-ring svg { width: 100%; height: 100%; display: block; }
+  .tg-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; }
+  .tg-big { font-size: 30px; font-weight: 800; line-height: 1.1; } .tg-big small { font-size: 16px; opacity: .75; }
+  .tg-cap { font-size: 12px; opacity: .85; margin-top: 4px; }
+  .tg-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tg-tile { background: var(--card); border: 1px solid var(--line); border-inline-start: 4px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+  .tg-tile .v { font-size: 24px; font-weight: 800; color: var(--ink); line-height: 1.2; }
+  .tg-tile .l { font-size: 12px; color: var(--muted); }
+  .tg-tile.brand { border-inline-start-color: var(--navy-2); } .tg-tile.ok { border-inline-start-color: var(--ok); }
+  .tg-tile.warn { border-inline-start-color: var(--warn); } .tg-tile.warn .v { color: var(--warn); }
+  .tg-tile.danger { border-inline-start-color: var(--danger); } .tg-tile.danger .v { color: var(--danger); }
+  .tg-block { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; background: var(--card); }
+  .tg-block h4 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 15px; color: var(--navy); }
+  .tg-block h4 small { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .tg-block.warn { background: linear-gradient(180deg, var(--warn-soft), #fff 70px); }
+  .tg-block.danger { background: linear-gradient(180deg, var(--danger-soft), #fff 70px); }
+  .tg-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .tg-legend i { display: inline-block; width: 16px; height: 10px; border-radius: 3px; vertical-align: middle; margin-inline-end: 5px; }
+  .tg-legend i.tick { width: 2px; height: 14px; background: var(--ink); border-radius: 1px; }
+  .tg-rows { display: grid; gap: 2px; }
+  .tg-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 118px 200px; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 10px; }
+  .tg-row:hover { background: var(--field); }
+  .tg-row[data-reg] { cursor: pointer; }
+  .tg-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tg-num { font-size: 13px; color: var(--muted); white-space: nowrap; } .tg-num b { color: var(--ink); font-size: 15px; } .tg-num small { margin-inline-start: 4px; }
+  .bl { position: relative; height: 12px; background: #e3eaf4; border-radius: 4px; }
+  .bl.big { height: 22px; border-radius: 6px; }
+  .bl-fill { display: block; height: 100%; background: var(--navy-2); border-radius: inherit; }
+  .bl.over { box-shadow: 0 0 0 2px var(--danger); }
+  .bl-pace { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); border-radius: 1px; }
+  .tg-pill { display: inline-flex; align-items: center; gap: 4px; justify-self: start; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+  .tg-pill.over { background: var(--danger-soft); color: var(--danger); }
+  .tg-pill.behind { background: var(--warn-soft); color: var(--warn); }
+  .tg-pill.track, .tg-pill.done { background: var(--ok-soft); color: var(--ok); }
+  .tg-risk { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+  .tg-risk ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .tg-risk li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 8px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+  .tg-risk li small { color: var(--muted); }
+  .tg-empty { color: var(--muted); font-size: 13px; padding: 6px 2px; }
+  .tg-group { margin-top: 12px; }
+  .tg-group h5 { display: flex; justify-content: space-between; margin: 0 0 4px; padding: 6px 8px; font-size: 14px; color: var(--navy); background: var(--brand-soft); border-radius: 10px; }
+  .tg-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .tg-edit fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 0; }
+  .tg-edit legend { font-weight: 700; color: var(--navy); padding: 0 4px; }
+  .tg-edit label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
+  .tg-edit input { width: 84px; margin: 0; padding: 4px 6px; }
+  .tg-tip { position: fixed; z-index: 60; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 8px 10px; border-radius: 8px; max-width: 280px; line-height: 1.7; white-space: pre-line; box-shadow: var(--shadow); }
+  @media (max-width: 760px) {
+    .tg-hero, .tg-risk { grid-template-columns: 1fr; }
+    .tg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tg-row { grid-template-columns: 92px minmax(0, 1fr) 78px; gap: 8px; }
+    .tg-row .tg-pill { grid-column: 2 / -1; }
+    .tg-num small { display: none; }
+  }
   .tgt td, .tgt th { padding: 6px 8px; border-bottom: 1px solid var(--line, #e3e8ef); text-align: start; white-space: nowrap; }
   .tgt tr.sub td { font-weight: 800; background: #f4f7fb; }
   .tgt input { width: 80px; margin: 0; padding: 4px 6px; }
@@ -470,6 +532,12 @@ const EN = {
   "اضغط لتصوير أو رفع الهوية": "Tap to photograph or upload the ID",
   "البيانات المستخرجة من الهوية": "Data read from the ID", "✏ تعديل": "✏ Edit",
   "الاسم (عربي)": "Name (Arabic)", "الاسم (إنجليزي)": "Name (English)", "رقم الهوية / الإقامة": "ID / Iqama number",
+  "تجاوز الهدف +{n}": "Over target +{n}", "متأخر {n} عن الوتيرة": "{n} behind pace", "على المسار": "On track", "المتوقع حتى اليوم": "Expected by today",
+  "الهدف (طول الشريط)": "Target (bar length)", "أهداف التعيين": "Hiring targets", "يوم {d} من {n} في الموسم — المفروض نكون وصلنا {p}% من الهدف": "Day {d} of {n} — we should be at {p}% of target",
+  "نسبة الإنجاز": "Achievement", "نسبة الإنجاز — الفعلي من الهدف": "Achievement — actual vs target", "الهدف الكلي": "Total target", "الفعلي على رأس العمل": "Actual at work",
+  "المتبقي للهدف": "Left to target", "مدن متأخرة": "Cities behind", "مدن تجاوزت الهدف": "Cities over target", "حجم المناطق والإنجاز": "Regions: size and progress",
+  "اضغط على منطقة لعرضها فقط": "Click a region to focus on it", "لا توجد مدينة تجاوزت هدفها": "No city is over its target", "وين الخطر — الأكثر تأخراً عن الوتيرة": "Risk — furthest behind pace",
+  "و{n} مدن أخرى": "and {n} more", "كل المدن على المسار": "All cities on track", "المدن حسب المنطقة": "Cities by region", "إخفاء التعديل": "Hide editing", "✏ تعديل الأهداف": "✏ Edit targets",
   "كل المنطقة": "whole region", "تجاوز الهدف بـ {n}": "Over target by {n}", "اكتمل الهدف": "Target reached", "باقي {n} للوصول للهدف": "{n} short of target",
   "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
   "تجاوز الهدف في": "Over target in", "لم يصل للهدف": "Below target", "رقم غير صحيح": "Invalid number", "✓ تم تحديث الهدف": "✓ Target updated", "إغلاق": "Close",
@@ -1691,28 +1759,99 @@ async function dashRecords() {
   }
   return { scope: "all", recs: dashCache.recs, targets: dashCache.targets };
 }
-// Target vs actual (hires at work today), by region and city. The owner can change a target here.
+// ===== Hiring targets dashboard =====
+// Actual = hires at work today (not stopped). Expected = the share of each target due by today,
+// at an even pace over the hiring season. Status: over target ⛔, behind pace ⚠, on track ✓, reached ✅.
+const SEASON = { start: Date.UTC(2026, 11, 1), end: Date.UTC(2027, 2, 31) };
+function seasonPace() {
+  const DAY = 864e5, now = Date.parse(todayISO() + "T00:00:00Z");
+  const total = Math.round((SEASON.end - SEASON.start) / DAY) + 1;
+  const day = Math.min(total, Math.max(0, Math.round((now - SEASON.start) / DAY) + 1));
+  return { day, total, f: day / total };
+}
+function tgStatus(a, T, e) {
+  if (a > T) return { k: "over", icon: "⛔", label: t("تجاوز الهدف +{n}", { n: a - T }) };
+  if (T && a === T) return { k: "done", icon: "✅", label: t("اكتمل الهدف") };
+  if (a < e) return { k: "behind", icon: "⚠", label: t("متأخر {n} عن الوتيرة", { n: e - a }) };
+  return { k: "track", icon: "✓", label: t("على المسار") };
+}
+const pctOf = (a, T) => T ? Math.round((a / T) * 100) : 0;
+// Bullet bar: the track's length is the target (on a shared scale), the fill is the actual, the tick is the expected pace.
+function bullet(a, T, e, scaleMax, big) {
+  const w = scaleMax ? Math.max(4, (T / scaleMax) * 100) : 100;
+  const fill = T ? Math.min(1, a / T) * 100 : 0, tick = T ? Math.min(100, (e / T) * 100) : 0;
+  return `<div class="bl${big ? " big" : ""}${a > T ? " over" : ""}" style="width:${w}%"><span class="bl-fill" style="width:${fill}%"></span>${tick > 0 ? `<span class="bl-pace" style="inset-inline-start:${tick}%"></span>` : ""}</div>`;
+}
+const tgPill = (s) => `<span class="tg-pill ${s.k}">${s.icon} ${escapeHtml(s.label)}</span>`;
+const tgTip = (name, a, T, e, s) => escapeHtml(`${name}\n${t("الفعلي")}: ${a} / ${t("الهدف")}: ${T} (${pctOf(a, T)}%)\n${t("المتوقع حتى اليوم")}: ${e}\n${s.icon} ${s.label}`);
+let tgEditOpen = false;
 function targetsPanel(targets, recs) {
   if (!targets?.length) return "";
-  const act = recs.filter(isActive);
-  const rows = targets.map(x => ({ ...x, actual: act.filter(r => r.region === x.region && (!x.district || r.district === x.district)).length }));
-  const over = rows.filter(x => x.actual > x.target), under = rows.filter(x => x.actual < x.target);
-  const edit = isAdmin() || can("target");
-  const line = (x) => { const s = targetState(x.actual, x.target), pct = x.target ? Math.min(100, (x.actual / x.target) * 100) : 100;
-    return `<tr><td>${escapeHtml(targetName(x))}</td>
-      <td>${edit ? `<input type="number" min="0" class="ltr" data-tkey="${escapeHtml(x.key)}" value="${x.target}">` : `<b>${x.target}</b>`}</td>
-      <td><b>${x.actual}</b></td>
-      <td><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span></td>
-      <td><span class="pill ${s.cls === "over" ? "off" : s.cls === "done" ? "ok" : "warn"}">${s.icon} ${escapeHtml(s.text)}</span></td></tr>`; };
-  const body = REGIONS.filter(([rc]) => rows.some(x => x.region === rc)).map(([rc]) => {
-    const rr = rows.filter(x => x.region === rc), T = rr.reduce((a, x) => a + x.target, 0), A = act.filter(r => r.region === rc).length, s = targetState(A, T);
-    return `<tr class="sub"><td>${escapeHtml(regionName(rc))}</td><td>${T}</td><td>${A}</td><td></td><td>${s.icon} ${escapeHtml(s.text)}</td></tr>` + rr.map(line).join("");
-  }).join("");
-  const T = rows.reduce((a, x) => a + x.target, 0), A = REGIONS.reduce((a, [rc]) => a + (rows.some(x => x.region === rc) ? act.filter(r => r.region === rc).length : 0), 0);
-  return `<div class="panel" style="margin-bottom:12px"><h3>🎯 ${t("الهدف مقابل الفعلي")} — ${t("الإجمالي")} ${A} / ${T}</h3>
-    ${over.length ? `<div class="target-banner over">⛔ ${t("تجاوز الهدف في")}: ${over.map(x => `${escapeHtml(targetName(x))} (+${x.actual - x.target})`).join("، ")}</div>` : ""}
-    ${under.length ? `<div class="target-banner under">⚠ ${t("لم يصل للهدف")} (${under.length}): ${under.map(x => `${escapeHtml(targetName(x))} (−${x.target - x.actual})`).join("، ")}</div>` : ""}
-    <div class="table-wrap" style="max-height:520px"><table class="tgt"><thead><tr><th>${t("المدينة")}</th><th>${t("الهدف")}</th><th>${t("الفعلي")}</th><th></th><th>${t("الحالة")}</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+  const P = seasonPace(), act = recs.filter(isActive), exp = (T) => Math.floor(T * P.f);
+  const cities = targets.map(x => {
+    const a = act.filter(r => r.region === x.region && (!x.district || r.district === x.district)).length, e = exp(x.target);
+    return { ...x, name: targetName(x), a, e, s: tgStatus(a, x.target, e) };
+  });
+  const regs = REGIONS.filter(([rc]) => cities.some(x => x.region === rc)).map(([rc]) => {
+    const cs = cities.filter(x => x.region === rc), T = cs.reduce((n, x) => n + x.target, 0), a = act.filter(r => r.region === rc).length, e = exp(T);
+    return { rc, name: regionName(rc), cs, T, a, e, s: tgStatus(a, T, e) };
+  });
+  const T = regs.reduce((n, r) => n + r.T, 0), A = regs.reduce((n, r) => n + r.a, 0), E = exp(T), p = pctOf(A, T);
+  const over = cities.filter(x => x.s.k === "over").sort((x, y) => (y.a - y.target) - (x.a - x.target));
+  const behind = cities.filter(x => x.s.k === "behind").sort((x, y) => (y.e - y.a) - (x.e - x.a) || y.target - x.target);
+  const C = 2 * Math.PI * 40, maxReg = Math.max(...regs.map(r => r.T)), maxCity = Math.max(...cities.map(x => x.target));
+  const canEdit = isAdmin() || can("target");
+  const row = (name, a, T, e, s, scale, big, attrs = "") => `
+    <div class="tg-row" data-tip="${tgTip(name, a, T, e, s)}" ${attrs}>
+      <div class="tg-name">${escapeHtml(name)}</div>
+      <div>${bullet(a, T, e, scale, big)}</div>
+      <div class="tg-num"><b>${a}</b> / ${T} <small>${pctOf(a, T)}%</small></div>
+      ${tgPill(s)}
+    </div>`;
+  const legend = `<div class="tg-legend"><span><i style="background:var(--navy-2)"></i>${t("الفعلي")}</span><span><i style="background:#e3eaf4"></i>${t("الهدف (طول الشريط)")}</span><span><i class="tick"></i>${t("المتوقع حتى اليوم")}</span><span><i style="box-shadow:0 0 0 2px var(--danger);background:#fff"></i>${t("تجاوز الهدف")}</span></div>`;
+  const riskItem = (x, txt) => `<li data-tip="${tgTip(x.name, x.a, x.target, x.e, x.s)}"><span><b>${escapeHtml(x.name)}</b> <small>${escapeHtml(regionName(x.region))}</small><br><small>${x.a} / ${x.target}</small></span><span class="tg-pill ${x.s.k}">${txt}</span></li>`;
+  return `<section class="panel tg">
+    <div class="tg-head"><h3>🎯 ${t("أهداف التعيين")}</h3><span class="tg-sub">${t("يوم {d} من {n} في الموسم — المفروض نكون وصلنا {p}% من الهدف", { d: P.day, n: P.total, p: Math.round(P.f * 100) })}</span></div>
+    <div class="tg-hero">
+      <div class="tg-ringcard" data-tip="${escapeHtml(`${t("نسبة الإنجاز")}: ${p}%\n${t("الفعلي")}: ${A} / ${t("الهدف")}: ${T}`)}">
+        <div class="tg-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="11"/>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="var(--gold)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(C * Math.min(1, A / T || 0)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#fff" stroke-width="13" stroke-dasharray="1.6 ${C.toFixed(1)}" stroke-dashoffset="${(-C * P.f).toFixed(1)}" transform="rotate(-90 50 50)" opacity=".9"/></svg><b>${p}%</b></div>
+        <div><div class="tg-big">${A} <small>/ ${T}</small></div><div class="tg-cap">${t("نسبة الإنجاز — الفعلي من الهدف")}</div></div>
+      </div>
+      <div class="tg-tiles">
+        <div class="tg-tile brand"><div class="v">${T}</div><div class="l">${t("الهدف الكلي")}</div></div>
+        <div class="tg-tile ok"><div class="v">${A}</div><div class="l">${t("الفعلي على رأس العمل")}</div></div>
+        <div class="tg-tile"><div class="v">${Math.max(0, T - A)}</div><div class="l">${t("المتبقي للهدف")}</div></div>
+        <div class="tg-tile ${A < E ? "warn" : "ok"}"><div class="v">${E}</div><div class="l">${t("المتوقع حتى اليوم")} ${A < E ? `(−${E - A})` : "✓"}</div></div>
+        <div class="tg-tile warn"><div class="v">${behind.length}</div><div class="l">⚠ ${t("مدن متأخرة")}</div></div>
+        <div class="tg-tile danger"><div class="v">${over.length}</div><div class="l">⛔ ${t("مدن تجاوزت الهدف")}</div></div>
+      </div>
+    </div>
+    <div class="tg-block"><h4>${t("حجم المناطق والإنجاز")}${isAdmin() && regs.length > 1 ? ` <small>${t("اضغط على منطقة لعرضها فقط")}</small>` : ""}</h4>${legend}
+      <div class="tg-rows">${regs.map(r => row(r.name, r.a, r.T, r.e, r.s, maxReg, true, isAdmin() && regs.length > 1 ? `data-reg="${r.rc}" role="button" tabindex="0"` : "")).join("")}</div></div>
+    <div class="tg-risk">
+      <div class="tg-block danger"><h4>⛔ ${t("تجاوز الهدف")} <small>${over.length}</small></h4>
+        ${over.length ? `<ol>${over.map(x => riskItem(x, `+${x.a - x.target}`)).join("")}</ol>` : `<div class="tg-empty">✓ ${t("لا توجد مدينة تجاوزت هدفها")}</div>`}</div>
+      <div class="tg-block warn"><h4>⚠ ${t("وين الخطر — الأكثر تأخراً عن الوتيرة")} <small>${behind.length}</small></h4>
+        ${behind.length ? `<ol>${behind.slice(0, 8).map(x => riskItem(x, `−${x.e - x.a}`)).join("")}</ol>${behind.length > 8 ? `<div class="tg-empty">${t("و{n} مدن أخرى", { n: behind.length - 8 })}</div>` : ""}` : `<div class="tg-empty">✓ ${t("كل المدن على المسار")}</div>`}</div>
+    </div>
+    <div class="tg-block"><h4>${t("المدن حسب المنطقة")}${canEdit ? ` <button type="button" class="btn sm" id="tgEditBtn">${t(tgEditOpen ? "إخفاء التعديل" : "✏ تعديل الأهداف")}</button>` : ""}</h4>
+      ${canEdit && tgEditOpen ? `<div class="tg-edit">${regs.map(r => `<fieldset><legend>${escapeHtml(r.name)}</legend>${r.cs.map(x => `<label>${escapeHtml(x.name)}<input type="number" min="0" class="ltr" data-tkey="${escapeHtml(x.key)}" value="${x.target}"></label>`).join("")}</fieldset>`).join("")}</div>` : ""}
+      ${regs.map(r => `<div class="tg-group"><h5><span>${escapeHtml(r.name)}</span><span>${r.a} / ${r.T} · ${pctOf(r.a, r.T)}%</span></h5>
+        <div class="tg-rows">${[...r.cs].sort((x, y) => y.target - x.target).map(x => row(x.name, x.a, x.target, x.e, x.s, maxCity, false)).join("")}</div></div>`).join("")}
+    </div>
+  </section>`;
+}
+// One floating tooltip for every chart mark with data-tip.
+function bindTips(box) {
+  let tip = $("#tgTip");
+  if (!tip) { tip = document.createElement("div"); tip.id = "tgTip"; tip.className = "tg-tip"; tip.hidden = true; document.body.appendChild(tip); }
+  box.querySelectorAll("[data-tip]").forEach(el => {
+    el.onmouseenter = () => { tip.textContent = el.dataset.tip; tip.hidden = false; };
+    el.onmousemove = (ev) => { const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, ev.clientX - w / 2)) + "px"; tip.style.top = Math.max(8, ev.clientY - h - 14) + "px"; };
+    el.onmouseleave = () => { tip.hidden = true; };
+  });
 }
 function countBy(recs, key, top = 6) {
   const m = new Map();
@@ -1789,6 +1928,13 @@ async function renderDash() {
     </div>`;
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
+  bindTips(box);
+  box.querySelectorAll(".tg-row[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
+    if (ev.type === "keydown" && ev.key !== "Enter") return;
+    dashRegion = el.dataset.reg; renderDash();
+  });
+  const tgEdit = box.querySelector("#tgEditBtn");
+  if (tgEdit) tgEdit.onclick = () => { tgEditOpen = !tgEditOpen; renderDash(); };
   box.querySelectorAll("[data-tkey]").forEach(inp => inp.onchange = async () => {
     const n = Number(inp.value);
     if (!Number.isInteger(n) || n < 0) return toast(t("رقم غير صحيح"));
