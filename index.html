@@ -374,6 +374,18 @@
   </form>
 </dialog>
 
+<dialog id="dlgGeo">
+  <form method="dialog">
+    <h3>📍 لازم نحدد موقعك قبل الحفظ</h3>
+    <p class="small" id="geoWhy" style="margin:0 0 10px"></p>
+    <ol id="geoSteps" style="margin:0 0 14px;padding-inline-start:20px;line-height:1.9"></ol>
+    <div class="actions">
+      <button class="btn primary" type="button" id="geoTry">📍 فعّل الموقع وحاول مرة ثانية</button>
+      <button class="btn" value="cancel">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgPdf">
   <form method="dialog">
     <h3>✓ تم الحفظ — ملف الموظف PDF</h3>
@@ -526,7 +538,21 @@ const EN = {
   "إرسال البيانات": "Send details", "✓ تم حفظ بياناتك": "✓ Your details were saved", "الرقم الوظيفي غير صحيح": "Employee number is not valid", "إيميل الشركة غير صحيح": "Company e-mail is not valid",
   "✓ تم الحفظ — ملف الموظف PDF": "✓ Saved — employee PDF", "📄 حفظ / مشاركة PDF": "📄 Save / share PDF", "إغلاق": "Close",
   "ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.": "Summary of the employee's details with the ID and IBAN photos (Arabic / English) — save it on your phone or send it to your own number. Never sent to the employee.",
-  "تعذر تجهيز ملف PDF": "Couldn't prepare the PDF", "📍 جاري تحديد موقعك…": "📍 Getting your location…",
+  "تعذر تجهيز ملف PDF": "Couldn't prepare the PDF",
+  "📍 لازم نحدد موقعك قبل الحفظ": "📍 We need your location before saving", "📍 فعّل الموقع وحاول مرة ثانية": "📍 Turn on location and try again", "إلغاء": "Cancel",
+  "✓ تم تحديد موقعك": "✓ Location found", "لسه الموقع مقفل — اتبع الخطوات": "Location is still off — follow the steps",
+  "المتصفح ممنوع من الوصول للموقع على هذا الجهاز.": "The browser isn't allowed to use location on this device.",
+  "هذا المتصفح ما يدعم تحديد الموقع — افتح التطبيق من Chrome أو Safari.": "This browser can't get your location — open the app in Chrome or Safari.",
+  "خدمة الموقع (GPS) مقفلة أو الإشارة ضعيفة.": "Location (GPS) is off or the signal is weak.",
+  "افتح «الإعدادات» ← «الخصوصية والأمان» ← «خدمات الموقع» وشغّلها.": "Open Settings → Privacy & Security → Location Services and turn it on.",
+  "في نفس الصفحة اختر «Safari» (أو Chrome) ← «أثناء استخدام التطبيق».": "On the same page choose Safari (or Chrome) → While Using the App.",
+  "ارجع للتطبيق واضغط «فعّل الموقع وحاول مرة ثانية» ← ثم «السماح».": "Come back and tap “Turn on location and try again” → Allow.",
+  "اسحب الشريط من أعلى الشاشة وشغّل «الموقع / Location».": "Swipe down from the top of the screen and turn on Location.",
+  "في Chrome اضغط 🔒 جنب العنوان ← «الأذونات» ← «الموقع» ← «سماح».": "In Chrome tap 🔒 next to the address → Permissions → Location → Allow.",
+  "ارجع واضغط «فعّل الموقع وحاول مرة ثانية» ← ثم «السماح».": "Come back and tap “Turn on location and try again” → Allow.",
+  "اضغط 🔒 جنب عنوان الموقع في المتصفح ← «الموقع / Location» ← «سماح».": "Click 🔒 next to the address in the browser → Location → Allow.",
+  "في Windows: الإعدادات ← الخصوصية والأمان ← الموقع ← شغّل «خدمات الموقع» و«السماح للتطبيقات بالوصول».": "On Windows: Settings → Privacy & security → Location → turn on Location services and Let apps access your location.",
+  "اضغط «فعّل الموقع وحاول مرة ثانية» ← ثم «السماح».": "Click “Turn on location and try again” → Allow.", "📍 جاري تحديد موقعك…": "📍 Getting your location…",
   "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة": "Your location couldn't be found — turn on Location (GPS), allow the app to use it, then try again",
   "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي": "⛔ This bank account belongs to another employee — two employees can't share one bank account",
   "جهازك غير مربوط بمنطقة — تواصل مع المالك": "Your device isn't linked to a region — contact the owner", "اختر الشخص من القائمة أولاً": "Choose the person from the list first",
@@ -1212,8 +1238,8 @@ form.addEventListener("submit", async (ev) => {
   let geo = prev?.geo || null;
   if (!prev) {
     toast(t("📍 جاري تحديد موقعك…"));
-    geo = await getGeo();
-    if (!geo) return showReject([MISSING.location_gps]);
+    geo = await ensureGeo();
+    if (!geo) return;   // the person closed the location helper: nothing is saved
   }
   const { id_image: _i, bank_image: _b, ...prevFields } = prev || {};
   const rec = {
@@ -1263,12 +1289,62 @@ function normPhone(v) {
   const m = digits.match(/^(?:00966|966|0)?(5\d{8})$/);
   return m ? "0" + m[1] : "";
 }
-function getGeo() {
+// One try at the device's location: { geo } or { code } (1 = not allowed, 2 = location off / unavailable, 3 = too slow, 0 = not supported).
+function geoOnce(high) {
   return new Promise(res => {
-    if (!navigator.geolocation) return res(null);
+    if (!navigator.geolocation) return res({ code: 0 });
     navigator.geolocation.getCurrentPosition(
-      p => res({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
-      () => res(null), { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+      p => res({ geo: { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy } }),
+      e => res({ code: e.code || 2 }), { enableHighAccuracy: high, timeout: high ? 15000 : 20000, maximumAge: 60000 });
+  });
+}
+async function getGeo() {
+  let r = await geoOnce(true);
+  if (!r.geo && r.code !== 1 && r.code !== 0) r = await geoOnce(false);   // GPS slow or weak: try network location
+  return r;
+}
+// Step-by-step help for this kind of device, so the person can turn the location on and carry on.
+function geoHelp(code) {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
+  const why = code === 1 ? "المتصفح ممنوع من الوصول للموقع على هذا الجهاز."
+    : code === 0 ? "هذا المتصفح ما يدعم تحديد الموقع — افتح التطبيق من Chrome أو Safari."
+    : "خدمة الموقع (GPS) مقفلة أو الإشارة ضعيفة.";
+  const steps = ios ? [
+    "افتح «الإعدادات» ← «الخصوصية والأمان» ← «خدمات الموقع» وشغّلها.",
+    "في نفس الصفحة اختر «Safari» (أو Chrome) ← «أثناء استخدام التطبيق».",
+    "ارجع للتطبيق واضغط «فعّل الموقع وحاول مرة ثانية» ← ثم «السماح».",
+  ] : android ? [
+    "اسحب الشريط من أعلى الشاشة وشغّل «الموقع / Location».",
+    "في Chrome اضغط 🔒 جنب العنوان ← «الأذونات» ← «الموقع» ← «سماح».",
+    "ارجع واضغط «فعّل الموقع وحاول مرة ثانية» ← ثم «السماح».",
+  ] : [
+    "اضغط 🔒 جنب عنوان الموقع في المتصفح ← «الموقع / Location» ← «سماح».",
+    "في Windows: الإعدادات ← الخصوصية والأمان ← الموقع ← شغّل «خدمات الموقع» و«السماح للتطبيقات بالوصول».",
+    "اضغط «فعّل الموقع وحاول مرة ثانية» ← ثم «السماح».",
+  ];
+  return { why, steps };
+}
+// Asks for the location; if it fails, shows the helper and keeps trying until it works or the person cancels.
+async function ensureGeo() {
+  let r = await getGeo();
+  if (r.geo) return r.geo;
+  const dlg = $("#dlgGeo");
+  return new Promise(done => {
+    const show = (code) => {
+      const h = geoHelp(code);
+      $("#geoWhy").textContent = t(h.why);
+      $("#geoSteps").innerHTML = h.steps.map(x => `<li>${escapeHtml(t(x))}</li>`).join("");
+    };
+    show(r.code);
+    $("#geoTry").onclick = async () => {
+      const b = $("#geoTry"); b.disabled = true; b.textContent = t("📍 جاري تحديد موقعك…");
+      r = await getGeo();
+      b.disabled = false; b.textContent = t("📍 فعّل الموقع وحاول مرة ثانية");
+      if (r.geo) { dlg.onclose = null; dlg.close(); toast(t("✓ تم تحديد موقعك")); done(r.geo); }
+      else { show(r.code); toast(t("لسه الموقع مقفل — اتبع الخطوات")); }
+    };
+    dlg.onclose = () => done(null);
+    dlg.showModal();
   });
 }
 function rejectReasons(res) {
