@@ -274,7 +274,7 @@
           <label class="full">رقم جوال الموظف<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
           <label>تاريخ المباشرة<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>باشر مع (اسم الشخص)<select name="staff_id" id="staffSel"></select></label>
-          <label>تاريخ الإيقاف (اختياري)<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
+          <label id="stopRow" hidden>تاريخ الإيقاف<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
           <label>المدينة<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
           <label>الموقع / الفرع (اختياري)<input type="text" name="location"></label>
           <label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label>
@@ -1173,6 +1173,7 @@ function resetForm() {
   document.querySelectorAll(".hijri, .age").forEach(e => e.textContent = "");
   $("#gridId").hidden = $("#gridBank").hidden = true;
   form.elements.stop_date.min = "2026-12-01";
+  $("#stopRow").hidden = true;   // a new hire has no stop date: stopping is done from the records ("⛔ إيقاف الموظف")
   defaultStartDate();
   $("#ibanHint").textContent = ""; $("#btnSave").textContent = t("✔ تأكيد وحفظ");
 }
@@ -1337,6 +1338,7 @@ async function editRecord(id) {
   $("#staffSel").value = rosterById(r.staff_id) ? r.staff_id : "";
   fillDistricts(true); if (r.district) $("#district").value = r.district;
   refreshHijri();
+  $("#stopRow").hidden = false;   // an existing hire: its stop date can be set or changed here
   if (r.id_image) { $("#imgId").src = r.id_image; $("#imgId").hidden = false; }
   if (r.bank_image) { $("#imgBank").src = r.bank_image; $("#imgBank").hidden = false; }
   showReview("id", true); showReview("bank", true);
