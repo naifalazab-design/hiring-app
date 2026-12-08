@@ -241,12 +241,23 @@ Deno.serve(async (req) => {
         if (error) throw error;
         return json({ ok: true });
       }
-      // Approval needs the user's details (employee no., company e-mail, mobile) and a person on the roster (which sets the region).
-      const { data: d0, error: eD } = await db.from("devices").select("employee_no,email,phone").eq("id", body.id).maybeSingle();
+      // Approval needs the user's details (employee no., company e-mail, mobile) and a region:
+      // the owner picks the region and the level directly (linking to a person on the roster is optional).
+      const { data: d0, error: eD } = await db.from("devices").select("employee_no,email,phone,region").eq("id", body.id).maybeSingle();
       if (eD) throw eD;
       if (!d0) return json({ ok: false, error: "bad_request" });
       if (!hasProfile(d0)) return json({ ok: false, error: "profile_missing" });
-      if (!UUID.test(body.staff_id ?? "")) return json({ ok: false, error: "need_staff" });
+      const REGIONS = ["central", "west", "east", "south"];
+      if (!UUID.test(body.staff_id ?? "")) {
+        const region = REGIONS.includes(body.region) ? body.region : d0.region;
+        if (!region) return json({ ok: false, error: "need_region" });
+        const patch: Record<string, unknown> = { status: "approved", decided_at: new Date().toISOString(), staff_id: null, region };
+        if (region !== d0.region) patch.district = null;
+        if (["supervisor", "manager"].includes(body.role)) patch.role = body.role;
+        const { error } = await db.from("devices").update(patch).eq("id", body.id);
+        if (error) throw error;
+        return json({ ok: true });
+      }
       const { data: s, error: e0 } = await db.from("staff").select("id,name,role,region,district").eq("id", body.staff_id).maybeSingle();
       if (e0) throw e0;
       if (!s) return json({ ok: false, error: "bad_request" });

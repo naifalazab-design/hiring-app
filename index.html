@@ -522,7 +522,7 @@ const EN = {
   "✓ تم الحفظ — أرسل العقد للموظف": "✓ Saved — send the contract to the employee", "📲 إرسال العقد على واتساب": "📲 Send contract on WhatsApp", "لاحقاً": "Later",
   "الرقم الوظيفي": "Employee No.", "إيميل الشركة": "Company e-mail", "رقم الجوال": "Mobile", "أكمل بياناتك": "Complete your details",
   "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق.": "Your employee number, company e-mail and mobile are required before using the app.",
-  "جهازك غير مربوط بمنطقة": "Your device isn't linked to a region", "بانتظار المالك يربط جهازك بشخص من فريق الإدارة (المنطقة). لا تظهر أي بيانات قبل الربط.": "Waiting for the owner to link your device to a person on the team (region). No data is shown until then.",
+  "جهازك غير مربوط بمنطقة": "Your device isn't linked to a region", "اختر المنطقة أولاً": "Choose the region first", "📍 المنطقة": "📍 Region", "بدون منطقة": "No region", "✓ تم تغيير المنطقة": "✓ Region changed", "بانتظار المالك يحدد منطقة جهازك. لا تظهر أي بيانات قبل ذلك.": "Waiting for the owner to set your device's region. No data is shown until then.", "بانتظار المالك يربط جهازك بشخص من فريق الإدارة (المنطقة). لا تظهر أي بيانات قبل الربط.": "Waiting for the owner to link your device to a person on the team (region). No data is shown until then.",
   "إرسال البيانات": "Send details", "✓ تم حفظ بياناتك": "✓ Your details were saved", "الرقم الوظيفي غير صحيح": "Employee number is not valid", "إيميل الشركة غير صحيح": "Company e-mail is not valid",
   "✓ تم الحفظ — ملف الموظف PDF": "✓ Saved — employee PDF", "📄 حفظ / مشاركة PDF": "📄 Save / share PDF", "إغلاق": "Close",
   "ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.": "Summary of the employee's details with the ID and IBAN photos (Arabic / English) — save it on your phone or send it to your own number. Never sent to the employee.",
@@ -617,7 +617,7 @@ const GATE = {
   rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
   offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
   profile: ["🪪", "أكمل بياناتك", "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق."],
-  unlinked: ["📍", "جهازك غير مربوط بمنطقة", "بانتظار المالك يربط جهازك بشخص من فريق الإدارة (المنطقة). لا تظهر أي بيانات قبل الربط."],
+  unlinked: ["📍", "جهازك غير مربوط بمنطقة", "بانتظار المالك يحدد منطقة جهازك. لا تظهر أي بيانات قبل ذلك."],
 };
 // Rules: the user gives their employee no., company e-mail and mobile; only the owner sees more than one region,
 // so an approved phone opens only once it is linked to a person (region).
@@ -796,7 +796,7 @@ function renderDevices(devs) {
       <div>
         <div class="name">${escapeHtml(d.name)} <span class="pill ${label[d.status][1]}">${t(label[d.status][0])}</span>
           ${d.status === "approved" ? `<span class="pill ${roleOf(d) === "manager" ? "gold" : ""}">${t(ROLE_LABEL[roleOf(d)])}</span>` : ""}
-          ${d.region ? `<span class="pill">📍 ${escapeHtml(placeName(d.region, d.district))}</span>` : d.status === "approved" ? `<span class="pill warn">${t("غير مربوط بشخص")}</span>` : ""}</div>
+          ${d.region ? `<span class="pill">📍 ${escapeHtml(placeName(d.region, d.district))}</span>` : d.status === "approved" ? `<span class="pill warn">${t("بدون منطقة")}</span>` : ""}</div>
         <div class="meta">
           ${d.employee_no ? `<span>🪪 ${escapeHtml(d.employee_no)}</span>` : `<span class="pill warn">${t("المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد")}</span>`}
           ${d.email ? `<span dir="ltr">✉ ${escapeHtml(d.email)}</span>` : ""}
@@ -807,7 +807,7 @@ function renderDevices(devs) {
         </div>
       </div>
       <div class="actions">
-        <select class="region-sel" style="max-width:100%" data-staff="${d.id}" data-status="${d.status}" aria-label="${t("👤 اختر الشخص من القائمة")}">${staffOptions(d.staff_id || (d.status === "approved" ? "" : guessStaff(d.name)))}</select>
+        <select class="region-sel" data-reg="${d.id}" data-status="${d.status}" aria-label="${t("المنطقة")}">${regionOptions(d.region || "", "📍 المنطقة")}</select>
         ${d.status !== "approved" ? `
           <button class="btn sm primary" data-dec="approved" data-role="supervisor" data-id="${d.id}">${t("✓ موافقة — مستخدم عادي")}</button>
           <button class="btn sm gold" data-dec="approved" data-role="manager" data-id="${d.id}">${t("★ موافقة — إدارة")}</button>`
@@ -818,23 +818,20 @@ function renderDevices(devs) {
       </div>
     </div>`).join("");
   // The access level is the owner's choice only (not the job title): normal user or management.
-  // Choosing the person is optional: it names the phone and ties it to that person's region.
+  // The owner approves with a level and a region (no person to pick). Only the owner sees more than one region.
   const MGR_WARN = "مستوى الإدارة: يشوف ويعدّل وينزّل بيانات موظفي منطقته فقط. متأكد؟";
-  const link = async (id, staffId, role) => {
-    const s = (staffList || []).find(x => x.id === staffId);
-    if (!s) { toast(t("اختر الشخص من القائمة أولاً")); return false; }
+  const link = async (id, region, role) => {
+    if (!region) { toast(t("اختر المنطقة أولاً")); return false; }
     if (role === "manager" && !confirm(t(MGR_WARN))) return false;
     try {
-      await callFunction("device", { action: "decide", id, status: "approved", role, ...(s ? { staff_id: s.id } : {}) });
-      toast(s ? t("✓ تم الربط بـ {name}", { name: s.name }) : t("✓ تمت الموافقة")); dashCache.at = 0; return true;
+      await callFunction("device", { action: "decide", id, status: "approved", role, region });
+      toast(t("✓ تمت الموافقة")); dashCache.at = 0; return true;
     } catch (e) { toast(e.message); return false; }
   };
-  // On an approved phone, picking another person re-links it at once (keeping its level); on a pending one it waits for "Approve".
-  box.querySelectorAll("select[data-staff]").forEach(s => s.onchange = async () => {
+  // On an approved phone, picking another region moves it at once (keeping its level); on a pending one it waits for "Approve".
+  box.querySelectorAll("select[data-reg]").forEach(s => s.onchange = async () => {
     if (s.dataset.status !== "approved" || !s.value) return;
-    const d = devs.find(x => x.id === s.dataset.staff);
-    const s2 = (staffList || []).find(x => x.id === s.value);
-    try { await callFunction("device", { action: "decide", id: d.id, status: "approved", staff_id: s.value }); toast(t("✓ تم الربط بـ {name}", { name: s2?.name || "" })); dashCache.at = 0; }
+    try { await callFunction("device", { action: "decide", id: s.dataset.reg, status: "approved", region: s.value }); toast(t("✓ تم تغيير المنطقة")); dashCache.at = 0; }
     catch (e) { toast(e.message); }
     loadDevices();
   });
@@ -852,7 +849,7 @@ function renderDevices(devs) {
       return loadDevices();
     }
     b.disabled = true;
-    await link(b.dataset.id, box.querySelector(`select[data-staff="${b.dataset.id}"]`)?.value, b.dataset.role);
+    await link(b.dataset.id, box.querySelector(`select[data-reg="${b.dataset.id}"]`)?.value, b.dataset.role);
     b.disabled = false; loadDevices();
   });
 }
@@ -1074,6 +1071,7 @@ const SERVER_ERRORS = {
   bank_taken: "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي",
   no_region: "جهازك غير مربوط بمنطقة — تواصل مع المالك",
   need_staff: "اختر الشخص من القائمة أولاً",
+  need_region: "اختر المنطقة أولاً",
   profile_missing: "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد",
 };
 async function callFunction(name, body) {
