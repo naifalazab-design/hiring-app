@@ -759,6 +759,10 @@ const EN = {
   "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
   "تاريخ البدء المتوقع": "Expected start date", "بدأ": "started", "المشرف:": "Supervisor:", "الجوال": "Mobile",
   "موسم رمضان 2027": "Ramadan 2027 season",
+  "مستندات الموظف": "Employee documents", "جاري التحميل…": "Loading…", "لا توجد صورة مرفوعة": "No photo uploaded",
+  "صورة الإقامة / الهوية": "Iqama / ID photo", "صورة الحساب البنكي (الآيبان)": "Bank account (IBAN) photo",
+  "الروابط صالحة لمدة 10 دقائق. لا تُرسل للموظف.": "Links are valid for 10 minutes. Never sent to the employee.",
+  "لم يُعثر على هذا الموظف في النظام": "This employee wasn't found in the system",
   "البطاقة": "Card", "بطاقة الموظف": "Employee card", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
   "تعذر تجهيز بطاقة الموظف": "Couldn't prepare the employee card",
   "✓ تم الحفظ — بطاقة الموظف": "✓ Saved — employee card",
@@ -1526,6 +1530,7 @@ const SERVER_ERRORS = {
   need_staff: "اختر الشخص من القائمة أولاً",
   need_region: "اختر المنطقة أولاً",
   no_permission: "هذه الخدمة غير مفعّلة لك — تواصل مع المالك",
+  not_found: "لم يُعثر على هذا الموظف في النظام",
   profile_missing: "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد",
 };
 async function callFunction(name, body) {
@@ -2108,14 +2113,13 @@ async function cardImage(r) {
   const days = r.start_date ? isoDays(r.start_date, r.stop_date || todayISO()) + 1 : null;
   const no = String(r.id || "").replace(/-/g, "").slice(0, 8).toUpperCase() || "—";
   const ch = r.channel ? `${r.channel}${CHANNELS[r.channel] ? " — " + CHANNELS[r.channel][1] : ""}` : "—";
-  // QR: the employee's own details, readable by any phone camera.
+  // QR: a link to this hire's uploaded Iqama and bank photos in the app. The photos open only on an approved
+  // phone allowed to see this hire (the owner, the phone that entered it, or management of its region).
   let qr = "";
-  if (window.qrcode) {
+  if (window.qrcode && r.id) {
     try {
-      if (qrcode.stringToBytesFuncs?.["UTF-8"]) qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
       const q = qrcode(0, "M");
-      q.addData([`Ramadan 2027 — Employee Card #${no}`, `${r.name_ar || ""}${r.name_en ? " / " + r.name_en : ""}`, `Iqama/ID: ${r.id_number || "—"}`,
-        `Mobile: ${r.phone || "—"}`, `Start: ${r.start_date || "—"}`, stopped ? `Stopped: ${r.stop_date}` : "Status: Active"].join("\n"));
+      q.addData(`${location.origin}${location.pathname}?doc=${r.id}`);
       q.make(); qr = q.createDataURL(5, 0);
     } catch (e) { console.warn(e); }
   }
@@ -2162,7 +2166,7 @@ async function cardImage(r) {
       </div>
       <div style="width:230px;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:6px">
         ${qr ? `<div style="background:#fff;border:1px solid #e3e8f1;border-radius:18px;padding:14px"><img src="${qr}" style="width:196px;height:196px;image-rendering:pixelated;display:block"></div>
-        <div style="font-size:14px;color:#6b7388;text-align:center">امسح الرمز لقراءة البيانات<br><span dir="ltr">Scan for details</span></div>` : ""}
+        <div style="font-size:14px;color:#6b7388;text-align:center;line-height:1.6">امسح الرمز لعرض صورة الإقامة والحساب البنكي<br><span dir="ltr">Scan for the Iqama &amp; bank photos</span><br><span style="font-size:12px;color:#9aa1b2">من جهاز مخوّل فقط · Authorized devices only</span></div>` : ""}
         <div style="margin-top:auto;text-align:center;border-top:1px dashed #d7dce7;padding-top:10px;width:100%">
           <div style="font-size:13px;color:#6b7388">رقم البطاقة · Card No.</div>
           <div dir="ltr" style="font-size:22px;font-weight:700;letter-spacing:2px;color:#9a7434;font-family:'Segoe UI',Arial,sans-serif">#${no}</div>
@@ -2181,6 +2185,32 @@ async function cardImage(r) {
     const fname = `${String(r.name_en || r.name_ar || "Employee").replace(/[\\/:*?"<>|]+/g, " ").trim()} - ${r.id_number || ""}${stopped ? " - Stopped" : ""}.png`;
     return new File([blob], fname, { type: "image/png" });
   } finally { card.remove(); }
+}
+// Opened from the card's QR code (?doc=<hire id>): shows the uploaded Iqama and bank photos, if this phone may see them.
+async function openDocs(id) {
+  history.replaceState(null, "", location.pathname);
+  let dlg = $("#dlgDocs");
+  if (!dlg) {
+    dlg = document.createElement("dialog"); dlg.id = "dlgDocs";
+    dlg.innerHTML = `<form method="dialog"><h3>${t("مستندات الموظف")}</h3><p id="docsWho" style="margin:0 0 8px;font-weight:700" dir="auto"></p>
+      <div id="docsBody" class="small">${t("جاري التحميل…")}</div>
+      <div class="actions" style="margin-top:12px"><button class="btn" value="close">${t("إغلاق")}</button></div></form>`;
+    document.body.appendChild(dlg);
+  }
+  $("#docsWho").textContent = ""; $("#docsBody").textContent = t("جاري التحميل…");
+  dlg.showModal();
+  try {
+    const d = await callFunction("device", { action: "docs", id });
+    $("#docsWho").textContent = whoLine(d);
+    const fig = (url, label) => `<figure style="margin:0 0 12px;border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center">
+      <figcaption style="font-weight:700;margin-bottom:6px">${label}</figcaption>
+      ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"><img src="${escapeHtml(url)}" alt="" style="max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px"></a>`
+        : `<div style="color:var(--danger);padding:20px 0">${t("لا توجد صورة مرفوعة")}</div>`}</figure>`;
+    $("#docsBody").innerHTML = fig(d.id_url, t("صورة الإقامة / الهوية")) + fig(d.bank_url, t("صورة الحساب البنكي (الآيبان)")) +
+      `<p class="small" style="margin:0">${t("الروابط صالحة لمدة 10 دقائق. لا تُرسل للموظف.")}</p>`;
+  } catch (e) {
+    $("#docsBody").textContent = e.code === "not_found" ? t("لم يُعثر على هذا الموظف في النظام") : e.message;
+  }
 }
 async function offerCard(r, title, note) {
   let file;
@@ -2811,15 +2841,17 @@ async function pdfEmployees(list) {
 
 /* ---------------- export ---------------- */
 // Exports are always in English, left to right. [key, header, width, type]
+// The owner's layout (All Hires, 2026-12-08): IDNumber, Code (employee no.), Change = OnDuty / Terminate, DateofJoin, DateofResi.
+// Left out on purpose: document type, occupation, birth date, employer, religion, place of issue, start/stop date (replaced),
+// status, location, account in another name, supervisor, started with, notes, entered at.
+const XL_LEAD = [["id_number", "IDNumber", 14, "text"], ["emp_code", "Code", 10, "code"]];
 const XL = [
   ["name_en", "Employee Name (English)", 30], ["name_ar", "Employee Name (Arabic)", 30], ["id_number", "ID / Iqama No.", 16, "text"], ["phone", "Mobile", 14, "text"],
-  ["doc_type", "Document Type", 14], ["nationality", "Nationality", 14], ["occupation", "Occupation", 22], ["birth_date", "Date of Birth", 14, "date"],
-  ["employer", "Employer (Iqama)", 32], ["religion", "Religion", 12], ["issue_place", "Place of Issue", 18],
+  ["nationality", "Nationality", 14], ["start_date", "DateofJoin", 13, "date"],
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
-  ["start_date", "Start Date", 13, "date"], ["channel", "Channel", 9], ["started_with", "Started With", 20], ["stop_date", "Stop Date", 13, "date"],
-  ["status", "Status", 12], ["location", "Location / Branch", 18], ["bank_holder_differs", "Account in Another Name", 14, "yesno"],
-  ["supervisor", "Supervisor", 20], ["region", "Region", 12, "region"], ["district", "City", 14, "district"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"],
+  ["stop_date", "DateofResi", 13, "date"], ["region", "Region", 12, "region"], ["district", "City", 14, "district"],
 ];
+const duty = (r) => r.stop_date ? "Terminate" : "OnDuty";   // any hire with a stop date counts as Terminate
 const todayISO = () => new Date().toLocaleDateString("en-CA");
 const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
 // The manager exports everyone on the server; a supervisor exports this phone's records.
@@ -2831,6 +2863,7 @@ async function exportRecords() {
 function xlValue(r, [k, , , type]) {
   if (k === "status") return isActive(r) ? "Active" : "Stopped";
   const v = r[k];
+  if (type === "code") return v != null && v !== "" ? Number(v) : "";
   if (type === "yesno") return v === true || v === "yes" ? "Yes" : "No";
   if (type === "region") return regionName(v, true);
   if (type === "district") return districtName(v, true);
@@ -2854,9 +2887,11 @@ async function exportXlsx(day, daily) {
     const NAVY = "FF0B2545", GOLD = "FFC9A227", LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
     const wb = new ExcelJS.Workbook(); wb.creator = "Ramadan Season"; wb.created = new Date();
     const addSheet = (title, rows) => {
-      const ws = wb.addWorksheet(title, { views: [{ state: "frozen", xSplit: 3, ySplit: 1, rightToLeft: false, showGridLines: false }] });
-      ws.columns = [{ header: "No.", key: "no", width: 6 }, { header: `Change (${day})`, key: "change", width: 16 }, ...XL.map(([k, h, w]) => ({ header: h, key: k, width: w }))];
-      rows.forEach((r, i) => ws.addRow({ no: i + 1, change: CHANGE[changeOn(r, day)]?.[0] || "", ...Object.fromEntries(XL.map(c => [c[0], xlValue(r, c)])) }));
+      const ws = wb.addWorksheet(title, { views: [{ state: "frozen", xSplit: 4, ySplit: 1, rightToLeft: false, showGridLines: false }] });
+      // Columns: IDNumber, Code, Change, then XL. (id_number appears twice, so the lead columns get their own keys.)
+      ws.columns = [{ header: "IDNumber", key: "lead_id", width: 14 }, { header: "Code", key: "lead_code", width: 10 }, { header: `Change (${day})`, key: "change", width: 16 },
+        ...XL.map(([k, h, w]) => ({ header: h, key: k, width: w }))];
+      rows.forEach(r => ws.addRow({ lead_id: xlValue(r, XL_LEAD[0]), lead_code: xlValue(r, XL_LEAD[1]), change: duty(r), ...Object.fromEntries(XL.map(c => [c[0], xlValue(r, c)])) }));
       // Header: navy band, white bold titles, gold underline.
       const head = ws.getRow(1); head.height = 32;
       head.eachCell(c => {
@@ -2871,15 +2906,13 @@ async function exportXlsx(day, daily) {
         for (let c = 1; c <= ws.columnCount; c++) {
           const cell = row.getCell(c);
           cell.font = { name: "Calibri", size: 11, color: { argb: "FF0F1B2D" } };
-          cell.alignment = { vertical: "middle", horizontal: c <= 2 ? "center" : "left", indent: c <= 2 ? 0 : 1 };
+          cell.alignment = { vertical: "middle", horizontal: c <= 3 ? "center" : "left", indent: c <= 3 ? 0 : 1 };
           cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
           if (ch) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ch[1] } };
           else if (i % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F5FA" } };
         }
-        if (ch) row.getCell("change").font = { name: "Calibri", size: 11, bold: true, color: { argb: ch[2] } };
-        const st = row.getCell("status");
-        st.font = { name: "Calibri", size: 11, bold: true, color: { argb: st.value === "Active" ? "FF15803D" : "FFB91C1C" } };
-        if (row.getCell("bank_holder_differs").value === "Yes") row.getCell("bank_holder_differs").font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFB45309" } };
+        const st = row.getCell("change");
+        st.font = { name: "Calibri", size: 11, bold: true, color: { argb: st.value === "OnDuty" ? "FF15803D" : "FFB91C1C" } };
         row.getCell("name_en").font = { name: "Calibri", size: 11, bold: true, color: { argb: NAVY } };
       }
       for (const [k, , , type] of XL) {
@@ -2906,7 +2939,8 @@ $("#btnCsv").onclick = async () => {
   try {
     const recs = await exportRecords();
     const esc = v => `"${String(v instanceof Date ? v.toISOString().slice(0, 10) : v).replace(/"/g, '""')}"`;
-    const csv = [["No.", ...XL.map(c => c[1])].map(esc).join(","), ...recs.map((r, i) => [i + 1, ...XL.map(c => xlValue(r, c))].map(esc).join(","))].join("\r\n");
+    const csv = [["IDNumber", "Code", "Change", ...XL.map(c => c[1])].map(esc).join(","),
+      ...recs.map(r => [xlValue(r, XL_LEAD[0]), xlValue(r, XL_LEAD[1]), duty(r), ...XL.map(c => xlValue(r, c))].map(esc).join(","))].join("\r\n");
     download(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }), `Ramadan-Season-Hires-${stamp()}.csv`);
   } catch (e) { toast(e.message); }
 };
@@ -2934,6 +2968,8 @@ if (!isAdmin() && getSetting("role") !== "manager") await slimLocal();   // norm
 updateCount();
 renderGate();
 checkAccess();
+// Opened from an employee card's QR code: show that hire's Iqama and bank photos.
+{ const d = new URLSearchParams(location.search).get("doc"); if (d && /^[0-9a-f-]{36}$/i.test(d)) setTimeout(() => openDocs(d), 400); }
 </script>
 </body>
 </html>

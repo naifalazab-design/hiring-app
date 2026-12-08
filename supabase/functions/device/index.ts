@@ -135,6 +135,31 @@ Deno.serve(async (req) => {
       return json({ ok: true, employees: data });
     }
 
+    // ----- the employee card's QR code: the uploaded Iqama and bank photos (10-minute links) -----
+    // Only for the owner, the phone that entered the hire, or management of the hire's region. Never for the employee.
+    if (action === "docs") {
+      if (!UUID.test(body.id ?? "")) return json({ ok: false, error: "bad_request" });
+      const { data: e, error } = await db.from("employees").select("id,name_ar,name_en,id_number,region,device_id,id_image_path,bank_image_path").eq("id", body.id).maybeSingle();
+      if (error) throw error;
+      if (!e) return json({ ok: false, error: "not_found" });
+      if (!owner) {
+        const dev = await deviceByToken(body.device_token);
+        if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
+        const enteredIt = e.device_id === dev.id;
+        const regionManager = dev.role === "manager" && !!dev.region && dev.region === e.region;
+        if (!enteredIt && !regionManager) return json({ ok: false, error: "no_permission" });
+      }
+      const paths = [e.id_image_path, e.bank_image_path].filter(Boolean) as string[];
+      const urls: Record<string, string> = {};
+      if (paths.length) {
+        const { data: signed, error: e2 } = await db.storage.from("onboarding").createSignedUrls(paths, 600);
+        if (e2) throw e2;
+        for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+      }
+      return json({ ok: true, name_ar: e.name_ar, name_en: e.name_en, id_number: e.id_number,
+        id_url: urls[e.id_image_path ?? ""] ?? "", bank_url: urls[e.bank_image_path ?? ""] ?? "" });
+    }
+
     // ----- who is calling -----
     // Rule: only the owner sees more than one region. A management phone sees its own region only,
     // and a phone not linked to a person (no region) sees nothing.
@@ -152,7 +177,7 @@ Deno.serve(async (req) => {
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at")
+        .select("id,emp_code,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       const { data, error } = await q;
