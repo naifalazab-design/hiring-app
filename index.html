@@ -1395,6 +1395,14 @@ async function renderMine() {
 
 async function renderList() {
   if (!canSeeAll()) return renderMine();
+  // Copies on this device follow the server: a sent hire that was deleted there is removed here too
+  // (unsent ones stay until they're sent). Offline: nothing is removed.
+  try {
+    const live = new Set((await dashRecords()).recs.map(r => r.id));
+    let gone = 0;
+    for (const r of await allRecords()) if (r.sent && !live.has(r.id)) { await delRecord(r.id); gone++; }
+    if (gone) updateCount();
+  } catch (e) { console.warn(e); }
   const q = $("#search").value.trim().toLowerCase();
   const recs = (await allRecords()).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
     .filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.started_with].join(" ").toLowerCase().includes(q));
