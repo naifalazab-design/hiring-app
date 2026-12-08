@@ -33,10 +33,10 @@ const DISTRICT_REGION: Record<string, string> = {
 };
 const MANAGER_TITLES = ["area manager", "field manager"];
 // What a user may see or do (yes/no), set by the owner per device. Unset items follow the user's level.
-const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export"];
+const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export", "target"];
 const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
-  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false },
-  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true },
+  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false, target: false },
+  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true, target: false },
 };
 const permsOf = (d: { role?: string | null; perms?: Record<string, boolean> | null } | null) =>
   ({ ...PERM_DEFAULTS[d?.role === "manager" ? "manager" : "supervisor"], ...(d?.perms ?? {}) });
@@ -169,11 +169,13 @@ Deno.serve(async (req) => {
       return json({ ok: true, targets: data });
     }
     if (action === "target_save") {
-      // Owner only: set one target number.
-      if (!owner) return json({ ok: false, error: "unauthorized" });
+      // The owner, or management the owner allowed ("target"), for its own region only.
+      if (!can.target) return json({ ok: false, error: "no_permission" });
       const n = Number(body.target);
       if (typeof body.key !== "string" || !Number.isInteger(n) || n < 0 || n > 100000) return json({ ok: false, error: "bad_request" });
-      const { data, error } = await db.from("targets").update({ target: n, updated_at: new Date().toISOString() }).eq("key", body.key).select("key").maybeSingle();
+      let q = db.from("targets").update({ target: n, updated_at: new Date().toISOString() }).eq("key", body.key);
+      if (region) q = q.eq("region", region);
+      const { data, error } = await q.select("key").maybeSingle();
       if (error) throw error;
       if (!data) return json({ ok: false, error: "bad_request" });
       return json({ ok: true });

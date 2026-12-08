@@ -22,10 +22,10 @@ const DISTRICT_REGION: Record<string, string> = {
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
 // What a user may see or do (yes/no), set by the owner per device. Unset items follow the user's level.
-const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export"];
+const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export", "target"];
 const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
-  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false },
-  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true },
+  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false, target: false },
+  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true, target: false },
 };
 const permsOf = (d: { role?: string | null; perms?: Record<string, boolean> | null } | null) =>
   ({ ...PERM_DEFAULTS[d?.role === "manager" ? "manager" : "supervisor"], ...(d?.perms ?? {}) });

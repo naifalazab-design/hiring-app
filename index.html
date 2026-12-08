@@ -933,6 +933,7 @@ const PERM_ITEMS = [
   ["dash", "📊 لوحة المتابعة (موظفي منطقته)", true],
   ["edit", "✏ تعديل بيانات الموظفين", true],
   ["export", "⬇ تنزيل Excel والتقرير اليومي", true],
+  ["target", "🎯 تعديل أهداف التعيين (منطقته)", true],
 ];
 function openPerms(d) {
   if (!d) return;
@@ -1696,7 +1697,7 @@ function targetsPanel(targets, recs) {
   const act = recs.filter(isActive);
   const rows = targets.map(x => ({ ...x, actual: act.filter(r => r.region === x.region && (!x.district || r.district === x.district)).length }));
   const over = rows.filter(x => x.actual > x.target), under = rows.filter(x => x.actual < x.target);
-  const edit = isAdmin();
+  const edit = isAdmin() || can("target");
   const line = (x) => { const s = targetState(x.actual, x.target), pct = x.target ? Math.min(100, (x.actual / x.target) * 100) : 100;
     return `<tr><td>${escapeHtml(targetName(x))}</td>
       <td>${edit ? `<input type="number" min="0" class="ltr" data-tkey="${escapeHtml(x.key)}" value="${x.target}">` : `<b>${x.target}</b>`}</td>
