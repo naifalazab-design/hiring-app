@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
     if (action === "mine") {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("employees").select("id,name_ar,name_en,start_date,stop_date,started_with,district,created_at")
+      const { data, error } = await db.from("employees").select("id,name_ar,name_en,start_date,stop_date,started_with,district,channel,created_at")
         .eq("device_id", dev.id).order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       const { data, error } = await q;

@@ -501,6 +501,7 @@
           <label class="full">رقم جوال الموظف<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
           <label>تاريخ المباشرة<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>باشر مع (اسم الشخص)<select name="staff_id" id="staffSel"></select></label>
+          <label>القناة<select name="channel" id="channelSel"><option value="">— اختر القناة —</option><option value="MT">MT — أسواق حديثة</option><option value="TT">TT — بقالات</option><option value="WH">WH — جملة</option></select></label>
           <label id="stopRow" hidden>تاريخ الإيقاف<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
           <label>المدينة<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
           <label>الموقع / الفرع (اختياري)<input type="text" name="location"></label>
@@ -708,6 +709,7 @@ const EN = {
   "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
   "تاريخ البدء المتوقع": "Expected start date", "بدأ": "started", "المشرف:": "Supervisor:", "الجوال": "Mobile",
   "موسم رمضان 2027": "Ramadan 2027 season",
+  "القناة": "Channel", "— اختر القناة —": "— Choose channel —", "MT — أسواق حديثة": "MT — Modern trade", "TT — بقالات": "TT — Traditional trade", "WH — جملة": "WH — Wholesale", "لم يتم اختيار القناة (MT / TT / WH)": "No channel chosen (MT / TT / WH)",
   "تنزيل الخطة مع الفعلي (Excel)": "Download plan vs actual (Excel)", "جاري تجهيز الملف…": "Preparing the file…",
   "بيانات التعيين — موسم رمضان 2027": "Hiring Records — Ramadan 2027 Season", "سري — للاستخدام الداخلي فقط": "Confidential — internal use only",
   "⛔ تم الإيقاف — أرسل الإشعار للمشرف": "⛔ Stopped — send the notice to the supervisor",
@@ -1550,7 +1552,7 @@ function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":
 // Supervisors: once a hire is saved, only its stop date can change.
 function lockForStopOnly(on) {
   form.querySelectorAll("input:not([type=hidden]), textarea").forEach(el => { if (el.name !== "stop_date") el.readOnly = on; });
-  $("#staffSel").disabled = on;   // the city stays editable (within the region)
+  $("#staffSel").disabled = on; $("#channelSel").disabled = on;   // the city stays editable (within the region)
   if (on) document.querySelectorAll("[data-unlock]").forEach(b => b.hidden = true);
   document.querySelectorAll(".drop input[type=file]").forEach(i => i.disabled = on);
   $("#stopOnlyNote").hidden = !on;
@@ -1592,6 +1594,7 @@ form.addEventListener("submit", async (ev) => {
     else d.phone = ph;
     if (!staff) why.push(MISSING.started_with);
     if (!d.start_date) why.push(MISSING.start_date);
+    if (!d.channel && !prev?.channel && !prev?.sent) why.push(MISSING.channel);
     const age = ageOn(d.birth_date, d.start_date);
     if (age != null && age < MIN_AGE) why.push(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
     if (d.stop_date && d.start_date && d.stop_date < d.start_date) why.push("تاريخ الإيقاف قبل تاريخ المباشرة");
@@ -1651,6 +1654,7 @@ const MISSING = {
   bad_phone: "رقم الجوال غير صحيح — لازم يكون رقم سعودي مثل 05XXXXXXXX",
   started_with: "لم يتم اختيار «باشر مع» من القائمة",
   start_date: "تاريخ المباشرة غير موجود",
+  channel: "لم يتم اختيار القناة (MT / TT / WH)",
   location_gps: "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة",
 };
 // Saudi mobile, kept as 05XXXXXXXX (accepts +9665…, 009665…, 9665…, 5…, Arabic digits). "" if not valid.
@@ -1892,6 +1896,7 @@ async function renderList() {
           ${r.nationality ? `<span>${escapeHtml(r.nationality)}</span>` : ""}
           ${r.bank_name ? `<span>🏦 ${escapeHtml(r.bank_name)}</span>` : ""}
           <span>📅 ${t("مباشرة:")} ${escapeHtml(r.start_date || "—")}</span>
+          ${r.channel ? `<span>${escapeHtml(chName(r.channel))}</span>` : ""}
           ${r.phone ? `<span dir="ltr">📱 ${escapeHtml(r.phone)}</span>` : ""}
           ${placeName(r.region, r.district) ? `<span>📍 ${escapeHtml(placeName(r.region, r.district))}</span>` : ""}
           ${r.stop_date ? `<span>⛔ ${t("إيقاف:")} ${escapeHtml(r.stop_date)}</span>` : ""}
@@ -2340,21 +2345,21 @@ async function exportPlanXlsx(plan, recs, targets) {
   const AREA_EN = { central: "CENTRAL REGION", west: "WEST REGION", haram: "WEST HARAM", east: "EAST REGION", south: "SOUTH REGION" };
   const AREA_ORDER = ["central", "west", "haram", "east", "south"];
   const rows = [...plan].sort((a, b) => AREA_ORDER.indexOf(a.area) - AREA_ORDER.indexOf(b.area) || (a.district || "").localeCompare(b.district || "") || a.start_date.localeCompare(b.start_date) || a.channel.localeCompare(b.channel));
-  // Pools of people at work: per city, and per area for what isn't taken by that area's city waves.
-  const byCity = new Map(), byArea = new Map();
-  for (const r of act) { byCity.set(r.district, (byCity.get(r.district) || 0) + 1); }
-  const status = new Map();
-  for (const p of [...rows].filter(p => p.district).sort((a, b) => a.start_date.localeCompare(b.start_date))) {
-    const have = byCity.get(p.district) || 0, take = Math.min(have, p.new_hire);
-    status.set(p, take); byCity.set(p.district, have - take);
+  // People at work, pooled by the plan's own key (the city, or the whole area for area-wide waves) and by channel.
+  // Each wave first takes hires of its own channel, then hires with no channel recorded, in launch order.
+  const cityRows = new Set(rows.filter(p => p.district).map(p => p.district));
+  const keyOfHire = (r) => cityRows.has(r.district) ? r.district : "area:" + areaOfHire(r);
+  const keyOfRow = (p) => p.district || "area:" + p.area;
+  const pools = new Map();
+  for (const r of act) { const k = keyOfHire(r), c = ["MT", "TT", "WH"].includes(r.channel) ? r.channel : "none"; const p = pools.get(k) || { MT: 0, TT: 0, WH: 0, none: 0 }; p[c]++; pools.set(k, p); }
+  const status = new Map(), byDate = [...rows].sort((a, b) => a.start_date.localeCompare(b.start_date));
+  for (const pass of ["own", "none"]) for (const p of byDate) {
+    const pool = pools.get(keyOfRow(p)); if (!pool) continue;
+    const c = pass === "own" ? p.channel : "none", room = p.new_hire - (status.get(p) || 0), take = Math.min(pool[c] || 0, room);
+    if (take > 0) { status.set(p, (status.get(p) || 0) + take); pool[c] -= take; }
   }
-  for (const r of act) { const a = areaOfHire(r); if (!rows.some(p => p.district && p.district === r.district)) byArea.set(a, (byArea.get(a) || 0) + 1); }
-  for (const [c, left] of byCity) if (left > 0 && rows.some(p => p.district === c)) { const a = DISTRICTS.find(d => d[0] === c)?.[1]; const area = c?.startsWith("haram_") ? "haram" : a; byArea.set(area, (byArea.get(area) || 0) + left); }
-  for (const p of [...rows].filter(p => !p.district).sort((a, b) => a.start_date.localeCompare(b.start_date))) {
-    const have = byArea.get(p.area) || 0, take = Math.min(have, p.new_hire);
-    status.set(p, take); byArea.set(p.area, have - take);
-  }
-  const extra = [...byArea.values()].reduce((n, v) => n + Math.max(0, v), 0);
+  const extra = [...pools.values()].reduce((n, p) => n + p.MT + p.TT + p.WH + p.none, 0);
+  const noChannel = act.filter(r => !["MT", "TT", "WH"].includes(r.channel)).length;
 
   const wb = new ExcelJS.Workbook(); wb.creator = "Hiring app"; wb.created = new Date();
   const NAVY = "FF0B1D38", GOLD = "FFB0915A", WHITE = "FFFFFFFF";
@@ -2403,7 +2408,8 @@ async function exportPlanXlsx(plan, recs, targets) {
   tr.font = { bold: true, color: { argb: WHITE } }; tr.getCell(13).numFmt = "0%"; tr.eachCell(c => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; c.border = box; });
   r0++;
   for (const n of [
-    "Status = hires at work today in that city (or area for ALL rows), assigned to waves in launch order up to each wave's New Hire. الموجود فعلياً = الموظفين على رأس العمل اليوم في المدينة، يُوزَّعون على الموجات حسب تاريخ الانطلاق.",
+    "Status = hires at work today in that city (or area for ALL rows) with the wave's channel, up to its New Hire; hires with no channel fill the rest in launch order. الموجود فعلياً = الموظفين على رأس العمل اليوم بنفس القناة، ومن ما له قناة يُوزَّع حسب تاريخ الانطلاق.",
+    noChannel ? `Hires with no channel recorded: ${noChannel}. موظفين بدون قناة: ${noChannel}.` : "",
     "DIFF = Status + Moved In − Staff requirement. الفرق = الموجود فعلياً + المنقول إليها − العدد المطلوب.",
     extra ? `Hires beyond the plan's new-hire count: ${extra}. تعيين زائد عن خطة التوظيف الجديد: ${extra}.` : "",
   ].filter(Boolean)) { ws.mergeCells(r0, 1, r0, cols.length); const c = ws.getCell(r0++, 1); c.value = n; c.font = { size: 10, italic: true, color: { argb: "FF6B7385" } }; c.alignment = { wrapText: true }; ws.getRow(r0 - 1).height = 28; }
@@ -2605,7 +2611,7 @@ const PDF_FIELDS = [
   ["name_ar", "الاسم (عربي)"], ["name_en", "الاسم (إنجليزي)"], ["id_number", "رقم الهوية / الإقامة"], ["doc_type", "نوع الوثيقة"],
   ["phone", "رقم الجوال"], ["nationality", "الجنسية"], ["occupation", "المهنة"], ["birth_date", "تاريخ الميلاد"], ["employer", "صاحب العمل (الإقامة)"],
   ["religion", "الديانة"], ["issue_place", "مكان الإصدار"], ["bank_holder", "اسم صاحب الحساب"], ["bank_name", "البنك"],
-  ["account_number", "رقم الحساب"], ["iban", "الآيبان"], ["start_date", "تاريخ المباشرة"], ["started_with", "باشر مع"],
+  ["account_number", "رقم الحساب"], ["iban", "الآيبان"], ["start_date", "تاريخ المباشرة"], ["channel", "القناة"], ["started_with", "باشر مع"],
   ["stop_date", "تاريخ الإيقاف"], ["region", "المنطقة"], ["district", "المدينة"], ["location", "الموقع / الفرع"],
   ["supervisor", "أدخله"], ["notes", "ملاحظات"],
 ];
@@ -2654,7 +2660,7 @@ const XL = [
   ["doc_type", "Document Type", 14], ["nationality", "Nationality", 14], ["occupation", "Occupation", 22], ["birth_date", "Date of Birth", 14, "date"],
   ["employer", "Employer (Iqama)", 32], ["religion", "Religion", 12], ["issue_place", "Place of Issue", 18],
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
-  ["start_date", "Start Date", 13, "date"], ["started_with", "Started With", 20], ["stop_date", "Stop Date", 13, "date"],
+  ["start_date", "Start Date", 13, "date"], ["channel", "Channel", 9], ["started_with", "Started With", 20], ["stop_date", "Stop Date", 13, "date"],
   ["status", "Status", 12], ["location", "Location / Branch", 18], ["bank_holder_differs", "Account in Another Name", 14, "yesno"],
   ["supervisor", "Supervisor", 20], ["region", "Region", 12, "region"], ["district", "City", 14, "district"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"],
 ];

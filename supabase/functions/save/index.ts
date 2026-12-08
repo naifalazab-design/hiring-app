@@ -128,6 +128,9 @@ Deno.serve(async (req) => {
     for (const k of TEXT) row[k] = String(record[k] ?? "").trim() || null;
     for (const k of DATES) row[k] = /^\d{4}-\d{2}-\d{2}$/.test(record[k] ?? "") ? record[k] : null;
     (row as Record<string, unknown>).bank_holder_differs = record.bank_holder_differs === "yes";
+    // Channel (MT / TT / WH): needed for a new hire; an older hire without one keeps what it has.
+    const channel = ["MT", "TT", "WH"].includes(String(record.channel ?? "").toUpperCase()) ? String(record.channel).toUpperCase() : null;
+    if (channel) row.channel = channel;
     // "Started with" is picked from the staff roster (the people who add employees).
     // The hire's region always follows that person; its city defaults to theirs.
     // "supervisor" stays the name of the approved phone that entered the hire.
@@ -153,6 +156,7 @@ Deno.serve(async (req) => {
     if (!digits) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
     if (!row.start_date) missing.push("start_date");
+    if (!had && !channel) missing.push("channel");
     // Location: required for a new hire only when the owner turned "GPS" on for this user; otherwise kept if sent.
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
