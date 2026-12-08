@@ -1,4 +1,12 @@
-// Saves (insert or update) one employee and their photos.
+// Saves one employee and their photos.
+// Integrity rules (enforced here and by the database):
+//  - Nothing is deleted. Every change is kept in audit_log with the old values and who made it.
+//  - After a hire is saved, only the owner may change its core facts (names, ID, dates, bank, photos).
+//    Management may correct the mobile, channel, city (same region), location and notes; everyone else may only stop it.
+//  - A stop is set once; only the owner may change or undo it.
+//  - Non-owners can't backdate: start and stop dates may be at most BACK_DAYS before today (Saudi time).
+//  - Photos are never overwritten; each upload gets its own file.
+//  - What was typed is compared with what the photo reader found; differences are flagged for the owner.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
 
@@ -12,7 +20,12 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
   "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor"];
 const DATES = ["birth_date", "start_date", "stop_date"];
-// City (district) -> business region. A hire's region always follows its city.
+// Core facts: once saved, only the owner may change them.
+const LOCKED = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
+  "bank_holder", "bank_name", "account_number", "iban", "birth_date", "start_date", "staff_id"];
+const BACK_DAYS = 7;          // how far back a non-owner may date a start or a stop
+const AHEAD_START = 60;       // how far ahead a start may be
+const AHEAD_STOP = 30;        // how far ahead a stop may be
 const DISTRICT_REGION: Record<string, string> = {
   riyadh: "central", kharj: "central", buraidah: "central", hail: "central", dawadmi: "central",
   jeddah: "west", makkah: "west", madinah: "west", tabuk: "west", taif: "west", yanbu: "west", rabigh: "west", umluj: "west",
@@ -21,8 +34,6 @@ const DISTRICT_REGION: Record<string, string> = {
   rafha: "east", sakaka: "east", tabarjal: "east", turaif: "east",
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
-// What a user may see or do (yes/no), set by the owner per device. Unset items follow the user's level.
-const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export", "target"];
 const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
   supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false, target: false },
   manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true, target: false },
@@ -30,25 +41,46 @@ const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
 const permsOf = (d: { role?: string | null; perms?: Record<string, boolean> | null } | null) =>
   ({ ...PERM_DEFAULTS[d?.role === "manager" ? "manager" : "supervisor"], ...(d?.perms ?? {}) });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-// Allowed callers: the manager (APP_PASSCODE) or a phone the manager approved.
-async function authorize(body: { passcode?: string; device_token?: string }) {
-  if (body.passcode && body.passcode === Deno.env.get("APP_PASSCODE")) return { admin: true, device: null };
+async function sha256(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+// Saudi date (UTC+3), shifted by n days.
+const saDay = (n = 0) => new Date(Date.now() + 3 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+
+// Owner passcode, with a limit on wrong tries per address (8 per 15 minutes).
+async function ownerCheck(req: Request, passcode: unknown): Promise<boolean | "locked"> {
+  if (typeof passcode !== "string" || !passcode) return false;
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+  const { count } = await db.from("auth_fail").select("id", { count: "exact", head: true }).eq("ip", ip).gte("at", new Date(Date.now() - 15 * 60e3).toISOString());
+  if ((count ?? 0) >= 8) return "locked";
+  if ((await sha256(passcode)) === (await sha256(Deno.env.get("APP_PASSCODE") ?? "\u0000"))) return true;
+  await db.from("auth_fail").insert({ ip });
+  return false;
+}
+
+// Allowed callers: the owner (APP_PASSCODE) or a phone the owner approved.
+async function authorize(req: Request, body: { passcode?: string; device_token?: string }) {
+  const o = await ownerCheck(req, body.passcode);
+  if (o === "locked") return "locked" as const;
+  if (o) return { admin: true, device: null, actor: "owner" };
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
-  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
-  const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const { data } = await db.from("devices").select("id,name,status,region,role,perms").eq("token_hash", hash).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region,role,perms").eq("token_hash", await sha256(body.device_token)).maybeSingle();
   if (data?.status !== "approved") return null;
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
-  return { admin: false, device: data };
+  return { admin: false, device: data, actor: `${data.name} [${String(data.id).slice(0, 8)}]` };
 }
 
 // Same person = same ID number, or the same full name (Arabic or English, spelling variants evened out).
 const norm = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFKC")
   .replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const digits = (s: unknown) => String(s ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
+const ibanOf = (s: unknown) => String(s ?? "").replace(/\s/g, "").toUpperCase();
 const FAR = "9999-12-31";
 // Rule: one person can't be hired twice anywhere at the same time. A re-hire is allowed only
 // for a period that doesn't overlap an earlier one (it must start after that one's stop date).
@@ -56,12 +88,14 @@ async function findOverlap(row: Record<string, string | null>) {
   const { data, error } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,supervisor").neq("id", row.id!);
   if (error) throw error;
   const id = norm(row.id_number), ar = norm(row.name_ar), en = norm(row.name_en);
-  const start = row.start_date || new Date().toISOString().slice(0, 10), stop = row.stop_date || FAR;
+  const start = row.start_date || saDay(), stop = row.stop_date || FAR;
   return (data ?? []).find((m) => {
     const same = (id && norm(m.id_number) === id) || (ar && norm(m.name_ar) === ar) || (en && norm(m.name_en) === en);
     return same && start <= (m.stop_date || FAR) && (m.start_date || "0000-01-01") <= stop;
   });
 }
+const dupError = (dup: Record<string, string | null>) => json({ ok: false, error: "duplicate", existing: {
+  name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
 
 // Hiring target: the city's own, else the whole region's. Actual = hires at work today (not stopped).
 async function targetFor(region: string, district: string | null) {
@@ -69,7 +103,7 @@ async function targetFor(region: string, district: string | null) {
   if (error) throw error;
   const t = (rows ?? []).find((x) => district && x.district === district) ?? (rows ?? []).find((x) => !x.district);
   if (!t) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = saDay();
   let q = db.from("employees").select("id", { count: "exact", head: true }).eq("region", region).or(`stop_date.is.null,stop_date.gt.${today}`);
   if (t.district) q = q.eq("district", t.district);
   const { count, error: e2 } = await q;
@@ -77,11 +111,31 @@ async function targetFor(region: string, district: string | null) {
   return { key: t.key, region, district: t.district, target: t.target, actual: count ?? 0 };
 }
 
-async function upload(path: string, dataUrl: string) {
+// Each upload is a new file: an earlier photo is never replaced.
+async function upload(id: string, kind: string, dataUrl: string) {
   const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
-  const { error } = await db.storage.from("onboarding").upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+  const path = `${id}/${kind}-${Date.now()}.jpg`;
+  const { error } = await db.storage.from("onboarding").upload(path, bytes, { contentType: "image/jpeg", upsert: false });
   if (error) throw error;
   return path;
+}
+
+// Compare what was saved with what the photo reader found on that same photo.
+async function scanCheck(kind: "id" | "bank", dataUrl: string, row: Record<string, unknown>) {
+  const { data } = await db.from("scans").select("data").eq("image_sha", await sha256(dataUrl)).eq("kind", kind).order("at", { ascending: false }).limit(1).maybeSingle();
+  if (!data) return { status: "none", edited: [] as string[] };   // typed by hand, or the reader failed
+  const s = data.data as Record<string, string>;
+  const cmp: Record<string, (v: unknown) => string> = kind === "id"
+    ? { id_number: digits, name_ar: norm, name_en: norm, birth_date: (v) => String(v ?? "") }
+    : { iban: ibanOf, account_number: digits, bank_holder: norm };
+  const edited = Object.entries(cmp).filter(([f, fn]) => fn(s[f]) && fn(s[f]) !== fn(row[f])).map(([f]) => f);
+  return { status: edited.length ? "edited" : "match", edited };
+}
+// The account is in someone else's name when no word of the holder's name is in the employee's names.
+function holderDiffers(row: Record<string, unknown>) {
+  const names = new Set(norm(`${row.name_en ?? ""} ${row.name_ar ?? ""}`).split(" "));
+  const words = norm(row.bank_holder).split(" ").filter((w) => w.length > 2);
+  return words.length > 0 && names.size > 0 && !words.some((w) => names.has(w));
 }
 
 Deno.serve(async (req) => {
@@ -89,128 +143,158 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const { record, id_image, bank_image } = body;
-    const who = await authorize(body);
+    const who = await authorize(req, body);
+    if (who === "locked") return json({ ok: false, error: "too_many_tries" });
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
+    for (const img of [id_image, bank_image]) if (img != null && (typeof img !== "string" || !img.startsWith("data:image/jpeg;base64,"))) return json({ ok: false, error: "bad_request" });
     // Rule: only the owner works across regions. A phone must be linked to a person (and so to a region).
     if (who.device && !who.device.region) return json({ ok: false, error: "no_region" });
     const can = who.device ? permsOf(who.device) : null;   // null = the owner (everything)
+    const now = new Date().toISOString();
 
     // The city may change, but only to another city of the same region.
     const cityIn = (region: string | null, fallback: string | null) => region && DISTRICT_REGION[record.district] === region ? record.district : fallback;
 
-    // Normal users may change only the stop date (and the city, inside the hire's region) of a hire they entered;
-    // management-level phones may edit any hire (of their region, if linked); the owner may change anything.
-    let editing: { device_id: string | null; supervisor: string | null } | null = null;
-    if (who.device) {
-      const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,stopped_at,device_id,supervisor,region,district").eq("id", record.id).maybeSingle();
-      if (e0) throw e0;
-      if (cur && who.device.role === "manager" && can!.edit) {
-        if (cur.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
-        editing = cur;   // full edit below; the hire keeps the phone and name that entered it
-      } else if (cur) {
+    const { data: cur, error: e0 } = await db.from("employees").select("*").eq("id", record.id).maybeSingle();
+    if (e0) throw e0;
+
+    // ---------- an existing hire, changed by a phone: stop it, and (management) small corrections ----------
+    if (cur && who.device) {
+      const isMgr = who.device.role === "manager";
+      if (!(cur.device_id === who.device.id || (isMgr && cur.region === who.device.region))) return json({ ok: false, error: "unauthorized" });
+      const fix = isMgr && can!.edit;   // management may correct a few fields
+      if (!fix && !can!.stop) return json({ ok: false, error: "no_permission" });
+      const patch: Record<string, unknown> = { updated_at: now, updated_by: who.actor };
+
+      // Stop: set once. Changing or undoing it is for the owner only.
+      const stop = DATE.test(record.stop_date ?? "") ? record.stop_date : null;
+      if (stop !== (cur.stop_date ?? null)) {
+        if (cur.stop_date) return json({ ok: false, error: "stop_locked" });
         if (!can!.stop) return json({ ok: false, error: "no_permission" });
-        if (cur.device_id !== who.device.id && !(who.device.role === "manager" && cur.region === who.device.region)) return json({ ok: false, error: "unauthorized" });
-        const district = cityIn(cur.region, cur.district);
-        const stop = /^\d{4}-\d{2}-\d{2}$/.test(record.stop_date ?? "") ? record.stop_date : null;
-        if (stop && cur.start_date && stop < cur.start_date) return json({ ok: false, error: "bad_dates" });
-        const dup = await findOverlap({ ...cur, stop_date: stop } as Record<string, string | null>);
-        if (dup) return json({ ok: false, error: "duplicate", existing: { name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
-        const now = new Date().toISOString();
-        const stopped_at = stop === cur.stop_date ? cur.stopped_at : stop ? now : null;
-        const { error } = await db.from("employees").update({ stop_date: stop, stopped_at, district, updated_at: now }).eq("id", record.id);
-        if (error) throw error;
-        return json({ ok: true, stop_only: true });
+        if (cur.start_date && stop! < cur.start_date) return json({ ok: false, error: "bad_dates" });
+        if (stop! < saDay(-BACK_DAYS)) return json({ ok: false, error: "backdated", days: BACK_DAYS });
+        if (stop! > saDay(AHEAD_STOP)) return json({ ok: false, error: "too_far", days: AHEAD_STOP });
+        Object.assign(patch, { stop_date: stop, stopped_at: now });
       }
+      patch.district = cityIn(cur.region, cur.district);
+      if (fix) {
+        // Core facts are locked: tell management exactly which ones it tried to change.
+        if (id_image || bank_image) return json({ ok: false, error: "locked", fields: [id_image ? "id_image" : "", bank_image ? "bank_image" : ""].filter(Boolean) });
+        const tried = LOCKED.filter((k) => k in record && String(record[k] ?? "").trim() !== String(cur[k] ?? "").trim());
+        if (tried.length) return json({ ok: false, error: "locked", fields: tried });
+        if ("phone" in record) {
+          const m = digits(record.phone).match(/^(?:00966|966|0)?(5\d{8})$/);
+          if (!m) return json({ ok: false, error: "missing", missing: ["bad_phone"] });
+          patch.phone = "0" + m[1];
+        }
+        const ch = String(record.channel ?? "").toUpperCase();
+        if (["MT", "TT", "WH"].includes(ch)) patch.channel = ch;
+        for (const k of ["location", "notes"]) if (k in record) patch[k] = String(record[k] ?? "").trim() || null;
+      }
+      const { error } = await db.from("employees").update(patch).eq("id", record.id);
+      if (error) throw error;
+      return json({ ok: true, stop_only: !fix });
     }
 
-    const row: Record<string, string | null> = { id: record.id, updated_at: new Date().toISOString() };
+    // ---------- a new hire (any approved phone), or any change by the owner ----------
+    const row: Record<string, unknown> = { id: record.id, updated_at: now, updated_by: who.actor };
     for (const k of TEXT) row[k] = String(record[k] ?? "").trim() || null;
-    for (const k of DATES) row[k] = /^\d{4}-\d{2}-\d{2}$/.test(record[k] ?? "") ? record[k] : null;
-    (row as Record<string, unknown>).bank_holder_differs = record.bank_holder_differs === "yes";
+    for (const k of DATES) row[k] = DATE.test(record[k] ?? "") ? record[k] : null;
     // Channel (MT / TT / WH): needed for a new hire; an older hire without one keeps what it has.
     const channel = ["MT", "TT", "WH"].includes(String(record.channel ?? "").toUpperCase()) ? String(record.channel).toUpperCase() : null;
     if (channel) row.channel = channel;
-    // "Started with" is picked from the staff roster (the people who add employees).
-    // The hire's region always follows that person; its city defaults to theirs.
-    // "supervisor" stays the name of the approved phone that entered the hire.
     let staff: { id: string; name: string; region: string; district: string } | null = null;
     if (UUID.test(record.staff_id ?? "")) {
-      const { data, error: e1 } = await db.from("staff").select("id,name,region,district").eq("id", record.staff_id).maybeSingle();
+      const { data, error: e1 } = await db.from("staff").select("id,name,region,district,removed_at").eq("id", record.staff_id).maybeSingle();
       if (e1) throw e1;
-      staff = data;
+      if (data && (!data.removed_at || cur?.staff_id === data.id)) staff = data;
     }
     // Hiring rule: nothing is saved unless the hire is complete. Every missing item is reported back.
-    const { data: had, error: e2 } = await db.from("employees").select("id_image_path,bank_image_path,stop_date,stopped_at").eq("id", record.id).maybeSingle();
-    if (e2) throw e2;
     const missing: string[] = [];
     if (!row.name_ar && !row.name_en) missing.push("name");
     if (!row.id_number) missing.push("id_number");
-    if (!id_image && !had?.id_image_path) missing.push("id_image");
-    if (!bank_image && !had?.bank_image_path) missing.push("bank_image");
+    if (!id_image && !cur?.id_image_path) missing.push("id_image");
+    if (!bank_image && !cur?.bank_image_path) missing.push("bank_image");
     if (!row.iban) missing.push("iban");
-    // Saudi mobile: kept as 05XXXXXXXX (also accepts +9665..., 9665..., 5...).
-    const digits = String(record.phone ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
-    const m = digits.match(/^(?:00966|966|0)?(5\d{8})$/);
+    const ph = digits(record.phone), m = ph.match(/^(?:00966|966|0)?(5\d{8})$/);
     row.phone = m ? "0" + m[1] : null;
-    if (!digits) missing.push("phone"); else if (!m) missing.push("bad_phone");
+    if (!ph) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
     if (!row.start_date) missing.push("start_date");
-    if (!had && !channel) missing.push("channel");
-    // Location: required for a new hire only when the owner turned "GPS" on for this user; otherwise kept if sent.
+    if (!cur && !channel) missing.push("channel");
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
-    if (!had && can?.gps && !geoOk) missing.push("location_gps");
+    if (!cur && can?.gps && !geoOk) missing.push("location_gps");
     if (missing.length) return json({ ok: false, error: "missing", missing });
 
+    // Dates: a phone can't backdate a new hire or date it too far ahead; a new hire by a phone isn't entered as already stopped long ago.
+    if (who.device) {
+      if ((row.start_date as string) < saDay(-BACK_DAYS)) return json({ ok: false, error: "backdated", days: BACK_DAYS });
+      if ((row.start_date as string) > saDay(AHEAD_START)) return json({ ok: false, error: "too_far", days: AHEAD_START });
+      if (row.stop_date && ((row.stop_date as string) < saDay(-BACK_DAYS) || (row.stop_date as string) > saDay(AHEAD_STOP))) return json({ ok: false, error: "backdated", days: BACK_DAYS });
+    }
+
     // Rule: one bank account belongs to one person. The same account may come back only for the same person (a re-hire).
-    const ibanN = row.iban!.replace(/\s/g, "").toUpperCase(), acctN = String(row.account_number ?? "").replace(/\D/g, "");
+    const ibanN = ibanOf(row.iban), acctN = digits(row.account_number);
     const sameBank: { id_number: string | null }[] = [];
     for (const [col, v] of [["iban_norm", ibanN], ["account_norm", acctN]]) {
       if (!v) continue;
-      const { data, error: e3 } = await db.from("employees").select("id_number").neq("id", row.id!).eq(col, v);
+      const { data, error: e3 } = await db.from("employees").select("id_number").neq("id", row.id as string).eq(col, v);
       if (e3) throw e3;
       sameBank.push(...(data ?? []));
     }
-    if (sameBank.some((m) => norm(m.id_number) !== norm(row.id_number))) return json({ ok: false, error: "bank_taken" });
+    if (sameBank.some((x) => norm(x.id_number) !== norm(row.id_number))) return json({ ok: false, error: "bank_taken" });
+    // A phone can't put a hire's pay into the account of someone on the roster or a user of the app (holder name).
+    if (who.device) {
+      const { data: st } = await db.from("staff").select("name");
+      const { data: dv } = await db.from("devices").select("name").eq("status", "approved");
+      const holder = norm(row.bank_holder);
+      const emp = new Set([norm(row.name_ar), norm(row.name_en)]);
+      if (holder && !emp.has(holder) && [...(st ?? []), ...(dv ?? [])].some((p) => norm(p.name) === holder)) return json({ ok: false, error: "bank_staff" });
+    }
 
     const s = staff!;
-    if (!had && geoOk) Object.assign(row, {
+    if (!cur && geoOk) Object.assign(row, {
       geo_lat: g.lat, geo_lng: g.lng, geo_accuracy: typeof g.accuracy === "number" && Number.isFinite(g.accuracy) ? Math.round(g.accuracy) : null,
-      geo_at: new Date().toISOString(),
+      geo_at: now,
     });
     if (who.device) {
-      // A phone hires only inside its own person's region.
       if (s.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
-      if (editing) { row.device_id = editing.device_id; row.supervisor = editing.supervisor; }
-      else { row.device_id = who.device.id; row.supervisor = who.device.name; }
-    } else row.supervisor = row.supervisor || "المدير";
+      row.device_id = who.device.id; row.supervisor = who.device.name;
+    } else row.supervisor = cur?.supervisor || row.supervisor || "المدير";
     row.staff_id = s.id; row.started_with = s.name; row.region = s.region;
     row.district = cityIn(s.region, s.district);
 
-    if (row.stop_date && row.start_date && row.stop_date < row.start_date) return json({ ok: false, error: "bad_dates" });
+    if (row.stop_date && row.start_date && (row.stop_date as string) < (row.start_date as string)) return json({ ok: false, error: "bad_dates" });
     // Hiring rule: 18 or older on the start date (checked when both dates are known).
     if (row.birth_date && row.start_date) {
-      const b = new Date(row.birth_date), s = new Date(row.start_date);
+      const b = new Date(row.birth_date as string), st = new Date(row.start_date as string);
       const eighteenth = new Date(Date.UTC(b.getUTCFullYear() + 18, b.getUTCMonth(), b.getUTCDate()));
-      if (s < eighteenth) return json({ ok: false, error: "under_age" });
+      if (st < eighteenth) return json({ ok: false, error: "under_age" });
     }
-    const dup = await findOverlap(row);
-    if (dup) {
-      return json({ ok: false, error: "duplicate", existing: {
-        name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor,
-      } });
-    }
-    // When the hire was stopped (the daily report shows stops in red).
-    (row as Record<string, unknown>).stopped_at = row.stop_date === (had?.stop_date ?? null) ? (had?.stopped_at ?? null) : row.stop_date ? row.updated_at : null;
-    if (id_image) row.id_image_path = await upload(`${record.id}/id.jpg`, id_image);
-    if (bank_image) row.bank_image_path = await upload(`${record.id}/bank.jpg`, bank_image);
+    const dup = await findOverlap(row as Record<string, string | null>);
+    if (dup) return dupError(dup);
+    row.stopped_at = row.stop_date === (cur?.stop_date ?? null) ? (cur?.stopped_at ?? null) : row.stop_date ? now : null;
 
-    const { error } = await db.from("employees").upsert(row);
+    // Warning flags for the owner: typed data that differs from the photo, an account in another name, a late entry.
+    const flags: Record<string, unknown> = { ...(cur?.flags ?? {}) };
+    if (id_image) { const c = await scanCheck("id", id_image, row); flags.id_scan = c.status; flags.id_edited = c.edited; }
+    if (bank_image) { const c = await scanCheck("bank", bank_image, row); flags.bank_scan = c.status; flags.bank_edited = c.edited; }
+    flags.holder_differs = holderDiffers(row);
+    row.bank_holder_differs = flags.holder_differs;
+    const entered = (cur?.created_at ?? now).slice(0, 10);
+    const late = Math.round((Date.parse(entered) - Date.parse(row.start_date as string)) / 864e5);
+    flags.entered_late_days = late > 0 ? late : 0;
+    row.flags = flags;
+
+    if (id_image) row.id_image_path = await upload(record.id, "id", id_image);
+    if (bank_image) row.bank_image_path = await upload(record.id, "bank", bank_image);
+
+    const { error } = cur ? await db.from("employees").update(row).eq("id", record.id) : await db.from("employees").insert(row);
     if (error) throw error;
-    // Target vs actual for the hire's city (or whole region), for the owner and management with the dashboard.
     const showTarget = !who.device || (who.device.role === "manager" && can!.dash);
-    return json({ ok: true, target: showTarget ? await targetFor(row.region!, row.district) : null });
+    return json({ ok: true, target: showTarget ? await targetFor(row.region as string, row.district as string | null) : null });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: "server_error" });

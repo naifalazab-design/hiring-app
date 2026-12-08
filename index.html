@@ -915,6 +915,13 @@ const EN = {
   " حتى {stop}.": " to {stop}.", " ولم يُسجَّل إيقافه.": " and has no stop date.",
   "يُسمح بإعادة تعيين نفس الشخص فقط بعد تاريخ إيقافه، وبفترة لا تتداخل مع تعيينه السابق.": "The same person can be re-hired only after their stop date, for a period that doesn't overlap the earlier one.",
   "🔒 يمكنك تعديل تاريخ الإيقاف فقط": "🔒 You can change the stop date only", "✔ حفظ تاريخ الإيقاف": "✔ Save stop date", "تاريخ الإيقاف": "Stop date",
+  "🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط": "🔒 Already stopped — only the owner can change or undo a stop",
+  "🔒 لا يمكن وضع تاريخ أقدم من 7 أيام — تواصل مع المالك": "🔒 Dates more than 7 days back aren't allowed — contact the owner",
+  "التاريخ بعيد جداً في المستقبل — اختر تاريخاً أقرب": "That date is too far ahead — pick a closer one",
+  "🔒 البيانات الأساسية (الاسم، الهوية، الحساب البنكي، تاريخ المباشرة، الصور) مقفلة بعد الحفظ — التعديل للمالك فقط": "🔒 Core data (name, ID, bank account, start date, photos) is locked after saving — only the owner can change it",
+  "⛔ الحساب البنكي باسم أحد المشرفين أو المستخدمين — لا يمكن تسجيله لموظف": "⛔ This bank account is in the name of a supervisor or app user — it can't be used for a hire",
+  "محاولات خاطئة كثيرة — انتظر 15 دقيقة": "Too many wrong tries — wait 15 minutes",
+  "🛡 سجل التدقيق": "🛡 Audit log", "تنبيه تدقيق": "Audit warning",
   "⛔ إيقاف الموظف": "⛔ Stop employee", "⛔ تأكيد الإيقاف": "⛔ Confirm stop", "✓ تم إيقاف {name}": "✓ {name} stopped", "كل التعيينات": "All hires",
   "✏ تعديل الاسم": "✏ Rename", "اسم المشرف الجديد:": "New supervisor name:", "✓ تم تعديل الاسم": "✓ Name updated",
   "آخر التعيينات": "Latest hires", "الاسم": "Name", "الحالة": "Status", "غير محدد": "Not set", "لا توجد بيانات بعد": "No data yet",
@@ -1532,6 +1539,12 @@ const SERVER_ERRORS = {
   no_permission: "هذه الخدمة غير مفعّلة لك — تواصل مع المالك",
   not_found: "لم يُعثر على هذا الموظف في النظام",
   profile_missing: "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد",
+  stop_locked: "🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط",
+  backdated: "🔒 لا يمكن وضع تاريخ أقدم من 7 أيام — تواصل مع المالك",
+  too_far: "التاريخ بعيد جداً في المستقبل — اختر تاريخاً أقرب",
+  locked: "🔒 البيانات الأساسية (الاسم، الهوية، الحساب البنكي، تاريخ المباشرة، الصور) مقفلة بعد الحفظ — التعديل للمالك فقط",
+  bank_staff: "⛔ الحساب البنكي باسم أحد المشرفين أو المستخدمين — لا يمكن تسجيله لموظف",
+  too_many_tries: "محاولات خاطئة كثيرة — انتظر 15 دقيقة",
 };
 async function callFunction(name, body) {
   if (!supabase) throw new Error(t("الخادم غير مُعدّ بعد"));
@@ -1814,7 +1827,8 @@ function duplicateMessage(m) {
 }
 
 /* ---------------- send to Supabase ---------------- */
-const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing"];
+const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -2713,6 +2727,7 @@ async function renderDash() {
   box.innerHTML = `
     <div class="dash-head"><h2>${t("لوحة المتابعة")}</h2>${all && isAdmin()
       ? `<span><button class="btn sm gold" id="btnPdfAll" ${recs.length ? "" : "disabled"}>${t("📄 PDF للكل")} (${recs.length})</button>
+         <button class="btn sm" id="btnAudit">${t("🛡 سجل التدقيق")}</button>
          <select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select></span>`
       : all ? `<span class="pill gold">📍 ${escapeHtml(regionName(getSetting("region")))}</span>`
       : `<span class="pill">${t("هذا الجهاز")}</span>`}</div>
@@ -2738,7 +2753,7 @@ async function renderDash() {
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
       ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("الجوال")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b>${isAdmin() && flagText(r).length ? ` <span class="pill warn" title="${escapeHtml(flagText(r).join(" · "))}">⚠ ${t("تنبيه تدقيق")}</span>` : ""}</td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
@@ -2765,6 +2780,8 @@ async function renderDash() {
       toast(t("✓ تم تحديث الهدف")); renderDash();
     } catch (e) { toast(e.message); }
   });
+  const audit = box.querySelector("#btnAudit");
+  if (audit) audit.onclick = () => { toast(t("جاري تجهيز الملف…")); exportAudit().catch(e => toast(e.message)); };
   const pdfAll = box.querySelector("#btnPdfAll");
   if (pdfAll) pdfAll.onclick = () => pdfEmployees(recs);
   box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => pdfEmployees(recs.filter(x => x.id === b.dataset.pdf)));
@@ -2787,6 +2804,56 @@ async function renderDash() {
       offerStopNotice({ ...r, stop_date: date });
     } catch (e) { toast(e.message); }
   });
+}
+
+/* ---------------- owner only: audit workbook (warnings on hires + full change log) ---------------- */
+const FLAG_FIELDS = { id_number: "رقم الهوية", name_ar: "الاسم عربي", name_en: "الاسم إنجليزي", birth_date: "الميلاد", iban: "الآيبان", account_number: "رقم الحساب", bank_holder: "صاحب الحساب" };
+function flagText(r) {
+  const f = r.flags || {}, out = [];
+  if (f.id_scan === "edited") out.push("بيانات الهوية تختلف عن الصورة: " + (f.id_edited || []).map(k => FLAG_FIELDS[k] || k).join("، "));
+  if (f.id_scan === "none") out.push("الهوية أُدخلت يدوياً (بدون قراءة الصورة)");
+  if (f.bank_scan === "edited") out.push("بيانات البنك تختلف عن الصورة: " + (f.bank_edited || []).map(k => FLAG_FIELDS[k] || k).join("، "));
+  if (f.bank_scan === "none") out.push("البنك أُدخل يدوياً (بدون قراءة الصورة)");
+  if (f.holder_differs) out.push("الحساب باسم شخص آخر");
+  if (f.entered_late_days > 0) out.push(`أُدخل بعد المباشرة بـ ${f.entered_late_days} يوم`);
+  return out;
+}
+async function exportAudit() {
+  const d = await callFunction("device", { action: "audit" });
+  if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  const wb = new ExcelJS.Workbook(); wb.creator = "Hiring app"; wb.created = new Date();
+  const head = (ws) => { ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } }; ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E2A4A" } }; };
+  const riyadh = (iso) => iso ? new Date(Date.parse(iso) + 3 * 36e5).toISOString().slice(0, 16).replace("T", " ") : "";
+  const emp = new Map((d.employees || []).map(e => [e.id, e]));
+  const who = (e) => e ? `${e.emp_code || ""} ${e.name_ar || e.name_en || ""}`.trim() : "";
+
+  const w1 = wb.addWorksheet("Warnings", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+  w1.columns = [["Code", 10], ["الاسم", 28], ["رقم الهوية", 14], ["المنطقة", 12], ["المدينة", 14], ["أدخله", 20], ["المباشرة", 12], ["وقت الإدخال", 17], ["الإيقاف", 12], ["وقت الإيقاف", 17], ["التنبيهات", 90]]
+    .map(([header, width]) => ({ header, width }));
+  head(w1);
+  for (const e of d.employees || []) {
+    const f = flagText(e); if (!f.length) continue;
+    w1.addRow([e.emp_code, e.name_ar || e.name_en, e.id_number, regionName(e.region), districtName(e.district), e.supervisor, e.start_date, riyadh(e.created_at), e.stop_date || "", riyadh(e.stopped_at), f.join(" · ")]);
+  }
+
+  const w2 = wb.addWorksheet("Change log", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+  w2.columns = [["الوقت (الرياض)", 17], ["الجدول", 10], ["السجل", 28], ["العملية", 10], ["بواسطة", 26], ["الحقول", 30], ["القيمة السابقة", 50], ["القيمة الجديدة", 50]].map(([header, width]) => ({ header, width }));
+  head(w2);
+  const OPS = { INSERT: "إضافة", UPDATE: "تعديل", VIEW: "اطلاع على المستندات" };
+  const TBL = { employees: "موظف", staff: "فريق الإدارة", devices: "جهاز", targets: "هدف" };
+  const SKIP = ["updated_at", "updated_by", "last_seen", "token_hash", "flags"];
+  const show = (o, keys) => keys.filter(k => !SKIP.includes(k)).map(k => `${k}: ${o?.[k] ?? "—"}`).join("\n");
+  for (const x of d.log || []) {
+    const rec = x.tbl === "employees" ? who(emp.get(x.row_id)) : (x.new?.name || x.row_id);
+    const keys = x.op === "UPDATE" ? (x.changed || []) : [];
+    const row = w2.addRow([riyadh(x.at), TBL[x.tbl] || x.tbl, rec, OPS[x.op] || x.op, x.actor || (x.tbl === "devices" || x.tbl === "staff" ? "owner" : ""),
+      (x.changed || []).filter(k => !SKIP.includes(k)).join(", "), show(x.old, keys), x.op === "UPDATE" ? show(x.new, keys) : ""]);
+    row.alignment = { wrapText: true, vertical: "top" };
+    if (x.op === "UPDATE" && x.tbl === "employees") row.getCell(4).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } };
+  }
+  w2.addRow([]);
+  w2.addRow(["محاولات دخول خاطئة برمز المالك (آخر 7 أيام)", "", d.passcode_fails_7d]).font = { bold: true };
+  download(new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `Audit-${todayISO()}.xlsx`);
 }
 
 /* ---------------- owner only: PDF files with the data and both photos ---------------- */

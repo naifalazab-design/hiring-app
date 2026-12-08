@@ -53,6 +53,22 @@ async function sha256(s: string) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 const validToken = (t: unknown): t is string => typeof t === "string" && /^[0-9a-f]{64}$/.test(t);
+// Saudi date (UTC+3), shifted by n days.
+const saDay = (n = 0) => new Date(Date.now() + 3 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+const BACK_DAYS = 7, AHEAD_STOP = 30;   // a non-owner may date a stop at most 7 days back and 30 ahead
+// Owner passcode, with a limit on wrong tries per address (8 per 15 minutes).
+async function ownerCheck(req: Request, passcode: unknown): Promise<boolean | "locked"> {
+  if (typeof passcode !== "string" || !passcode) return false;
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+  const { count } = await db.from("auth_fail").select("id", { count: "exact", head: true }).eq("ip", ip).gte("at", new Date(Date.now() - 15 * 60e3).toISOString());
+  if ((count ?? 0) >= 8) return "locked";
+  if ((await sha256(passcode)) === (await sha256(Deno.env.get("APP_PASSCODE") ?? "\u0000"))) return true;
+  await db.from("auth_fail").insert({ ip });
+  return false;
+}
+// Who looked at personal documents is kept in the change log.
+const logView = (row_id: string, actor: string, what: string) =>
+  db.from("audit_log").insert({ tbl: "employees", row_id, op: "VIEW", actor, changed: [what] });
 // The person using a phone gives their employee number, company e-mail and mobile when asking for access.
 function profileOf(b: Record<string, unknown>) {
   const employee_no = String(b.employee_no ?? "").trim().slice(0, 30);
@@ -100,6 +116,8 @@ Deno.serve(async (req) => {
     if (action === "profile") {
       const dev = await deviceByToken(body.device_token);
       if (!dev || dev.status === "rejected") return json({ ok: false, error: "unauthorized" });
+      // Filled in once: an approved user can't swap their employee no., e-mail or mobile afterwards.
+      if (dev.status === "approved" && hasProfile(dev)) return json({ ok: false, error: "no_permission" });
       const p = profileOf(body);
       if (p.missing.length) return json({ ok: false, error: "missing", missing: p.missing });
       const { error } = await db.from("devices").update(p.row).eq("id", dev.id);
@@ -107,7 +125,9 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
-    const owner = !!body.passcode && body.passcode === Deno.env.get("APP_PASSCODE");
+    const oc = await ownerCheck(req, body.passcode);
+    if (oc === "locked") return json({ ok: false, error: "too_many_tries" });
+    const owner = oc === true;
 
     // ----- owner or any approved phone: the staff roster, for the "supervisor" list on the form -----
     if (action === "roster") {
@@ -118,7 +138,7 @@ Deno.serve(async (req) => {
         if (!dev.region) return json({ ok: true, staff: [] });   // not linked to a person yet: no region, no names
         mine = dev.region;
       }
-      let q = db.from("staff").select("id,name,job_title,region,district,role").order("region").order("name");
+      let q = db.from("staff").select("id,name,job_title,region,district,role").is("removed_at", null).order("region").order("name");
       if (mine) q = q.eq("region", mine);
       const { data, error } = await q;
       if (error) throw error;
@@ -142,13 +162,16 @@ Deno.serve(async (req) => {
       const { data: e, error } = await db.from("employees").select("id,name_ar,name_en,id_number,region,device_id,id_image_path,bank_image_path").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!e) return json({ ok: false, error: "not_found" });
+      let viewer = "owner";
       if (!owner) {
         const dev = await deviceByToken(body.device_token);
         if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
         const enteredIt = e.device_id === dev.id;
         const regionManager = dev.role === "manager" && !!dev.region && dev.region === e.region;
         if (!enteredIt && !regionManager) return json({ ok: false, error: "no_permission" });
+        viewer = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
       }
+      await logView(e.id, viewer, "docs");
       const paths = [e.id_image_path, e.bank_image_path].filter(Boolean) as string[];
       const urls: Record<string, string> = {};
       if (paths.length) {
@@ -165,19 +188,21 @@ Deno.serve(async (req) => {
     // and a phone not linked to a person (no region) sees nothing.
     let region: string | null = null;
     let can: Record<string, boolean> = Object.fromEntries(PERM_KEYS.map((k) => [k, true]));   // the owner can do everything
+    let actor = "owner";
     if (!owner) {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved" || dev.role !== "manager") return json({ ok: false, error: "unauthorized" });
       if (!dev.region) return json({ ok: false, error: "no_region" });
       region = dev.region;
       can = permsOf(dev);
+      actor = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
     }
 
     // ----- owner (all) or manager (own region): hires -----
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,emp_code,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at")
+        .select("id,emp_code,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       const { data, error } = await q;
@@ -207,7 +232,7 @@ Deno.serve(async (req) => {
       if (!can.target) return json({ ok: false, error: "no_permission" });
       const n = Number(body.target);
       if (typeof body.key !== "string" || !Number.isInteger(n) || n < 0 || n > 100000) return json({ ok: false, error: "bad_request" });
-      let q = db.from("targets").update({ target: n, updated_at: new Date().toISOString() }).eq("key", body.key);
+      let q = db.from("targets").update({ target: n, updated_at: new Date().toISOString(), updated_by: actor }).eq("key", body.key);
       if (region) q = q.eq("region", region);
       const { data, error } = await q.select("key").maybeSingle();
       if (error) throw error;
@@ -225,7 +250,7 @@ Deno.serve(async (req) => {
         if (!Number.isInteger(n) || n < 0 || n > 100000) continue;
         const reg = key.startsWith("region:") ? key.slice(7) : DISTRICT_REGION[key];
         if (!reg || !REGS.includes(reg) || (region && reg !== region)) continue;
-        rows.push({ key, region: reg, district: key.startsWith("region:") ? null : key, target: n, updated_at: new Date().toISOString() });
+        rows.push({ key, region: reg, district: key.startsWith("region:") ? null : key, target: n, updated_at: new Date().toISOString(), updated_by: actor });
       }
       if (!rows.length) return json({ ok: false, error: "bad_request" });
       const { error } = await db.from("targets").upsert(rows, { onConflict: "key" });
@@ -235,13 +260,19 @@ Deno.serve(async (req) => {
     if (action === "stop") {
       if (!UUID.test(body.id) || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
       if (!can.stop) return json({ ok: false, error: "no_permission" });
-      const { data: cur, error } = await db.from("employees").select("start_date,region").eq("id", body.id).maybeSingle();
+      const { data: cur, error } = await db.from("employees").select("start_date,stop_date,region").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!cur) return json({ ok: false, error: "bad_request" });
       if (region && cur.region !== region) return json({ ok: false, error: "unauthorized" });
       if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
+      // A stop is set once; changing it, and dating it far back or ahead, is for the owner only.
+      if (!owner) {
+        if (cur.stop_date) return json({ ok: false, error: "stop_locked" });
+        if (body.stop_date < saDay(-BACK_DAYS)) return json({ ok: false, error: "backdated", days: BACK_DAYS });
+        if (body.stop_date > saDay(AHEAD_STOP)) return json({ ok: false, error: "too_far", days: AHEAD_STOP });
+      }
       const now = new Date().toISOString();
-      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, updated_at: now }).eq("id", body.id);
+      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, updated_at: now, updated_by: actor }).eq("id", body.id);
       if (e2) throw e2;
       return json({ ok: true });
     }
@@ -249,7 +280,7 @@ Deno.serve(async (req) => {
     // ----- owner only: roster, phones -----
     if (!owner) return json({ ok: false, error: "unauthorized" });
     if (action === "staff") {
-      const { data, error } = await db.from("staff").select("id,name,job_title,line_manager,region,district,role,phone").order("region").order("name");
+      const { data, error } = await db.from("staff").select("id,name,job_title,line_manager,region,district,role,phone").is("removed_at", null).order("region").order("name");
       if (error) throw error;
       return json({ ok: true, staff: data });
     }
@@ -286,11 +317,22 @@ Deno.serve(async (req) => {
     }
     if (action === "staff_delete") {
       if (!UUID.test(body.id)) return json({ ok: false, error: "bad_request" });
-      // Hires keep the person's name; linked phones are unlinked (staff_id set to null by the database).
-      await db.from("devices").update({ region: null, district: null }).eq("staff_id", body.id);
-      const { error } = await db.from("staff").delete().eq("id", body.id);
+      // Nothing is deleted: the person is marked as removed (kept for the record and the change log);
+      // hires keep the person; linked phones lose their region (so they stop working until re-linked).
+      const { error: e1 } = await db.from("devices").update({ region: null, district: null, staff_id: null }).eq("staff_id", body.id);
+      if (e1) throw e1;
+      const { error } = await db.from("staff").update({ removed_at: new Date().toISOString() }).eq("id", body.id);
       if (error) throw error;
       return json({ ok: true });
+    }
+    if (action === "audit") {
+      // Owner only: the change log (who changed what, old and new values, who viewed documents) and warnings on hires.
+      const { data: log, error } = await db.from("audit_log").select("id,at,tbl,row_id,op,actor,changed,old,new").neq("op", "BASELINE").order("at", { ascending: false }).limit(3000);
+      if (error) throw error;
+      const { data: emps, error: e2 } = await db.from("employees").select("id,emp_code,name_ar,name_en,id_number,region,district,supervisor,start_date,stop_date,created_at,stopped_at,flags");
+      if (e2) throw e2;
+      const { count: fails } = await db.from("auth_fail").select("id", { count: "exact", head: true }).gte("at", new Date(Date.now() - 7 * 864e5).toISOString());
+      return json({ ok: true, log, employees: emps, passcode_fails_7d: fails ?? 0 });
     }
     if (action === "photos") {
       // Owner only: short-lived links to the ID and bank card photos, for the PDF files.
@@ -298,6 +340,7 @@ Deno.serve(async (req) => {
       if (!ids.length) return json({ ok: false, error: "bad_request" });
       const { data, error } = await db.from("employees").select("id,id_image_path,bank_image_path").in("id", ids);
       if (error) throw error;
+      for (const r of data ?? []) await logView(r.id, "owner", "photos_pdf");
       const paths = (data ?? []).flatMap((r) => [r.id_image_path, r.bank_image_path]).filter(Boolean) as string[];
       const urls: Record<string, string> = {};
       if (paths.length) {
@@ -354,9 +397,9 @@ Deno.serve(async (req) => {
         if (error) throw error;
         return json({ ok: true });
       }
-      const { data: s, error: e0 } = await db.from("staff").select("id,name,role,region,district").eq("id", body.staff_id).maybeSingle();
+      const { data: s, error: e0 } = await db.from("staff").select("id,name,role,region,district,removed_at").eq("id", body.staff_id).maybeSingle();
       if (e0) throw e0;
-      if (!s) return json({ ok: false, error: "bad_request" });
+      if (!s || s.removed_at) return json({ ok: false, error: "bad_request" });
       // Linking sets the name, region and city; the access level comes only from the owner's choice.
       const patch: Record<string, unknown> = {
         status: "approved", decided_at: new Date().toISOString(),
@@ -366,7 +409,7 @@ Deno.serve(async (req) => {
       const { error } = await db.from("devices").update(patch).eq("id", body.id);
       if (error) throw error;
       // Old hires from this phone that have no supervisor from the list yet take this person.
-      const { error: e3 } = await db.from("employees").update({ staff_id: s.id, supervisor: s.name, region: s.region, district: s.district })
+      const { error: e3 } = await db.from("employees").update({ staff_id: s.id, supervisor: s.name, region: s.region, district: s.district, updated_by: "owner" })
         .eq("device_id", body.id).is("staff_id", null);
       if (e3) throw e3;
       return json({ ok: true });

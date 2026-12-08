@@ -1,17 +1,28 @@
 // Reads an ID / Iqama or bank card photo with Claude and returns the fields as JSON.
+// Each reading is kept (scans) under the photo's fingerprint, so the save can flag data typed differently from the photo.
 // Secrets (set once in Supabase): ANTHROPIC_API_KEY, APP_PASSCODE.
 import Anthropic from "npm:@anthropic-ai/sdk@1.10.0";
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-// Allowed callers: the manager (APP_PASSCODE) or a phone the manager approved.
-async function authorized(body: { passcode?: string; device_token?: string }) {
-  if (body.passcode && body.passcode === Deno.env.get("APP_PASSCODE")) return true;
+async function sha256(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+// Allowed callers: the owner (APP_PASSCODE, with a limit on wrong tries) or a phone the owner approved.
+// Returns the caller (device id, or "" for the owner), false, or "locked".
+async function authorized(req: Request, body: { passcode?: string; device_token?: string }): Promise<string | false | "locked"> {
+  if (typeof body.passcode === "string" && body.passcode) {
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+    const { count } = await db.from("auth_fail").select("id", { count: "exact", head: true }).eq("ip", ip).gte("at", new Date(Date.now() - 15 * 60e3).toISOString());
+    if ((count ?? 0) >= 8) return "locked";
+    if ((await sha256(body.passcode)) === (await sha256(Deno.env.get("APP_PASSCODE") ?? "\u0000"))) return "";
+    await db.from("auth_fail").insert({ ip });
+    return false;
+  }
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return false;
-  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
-  const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const { data } = await db.from("devices").select("status").eq("token_hash", hash).maybeSingle();
-  return data?.status === "approved";
+  const { data } = await db.from("devices").select("id,status").eq("token_hash", await sha256(body.device_token)).maybeSingle();
+  return data?.status === "approved" ? data.id : false;
 }
 
 const cors = {
@@ -57,7 +68,14 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const { kind, image } = body;
-    if (!(await authorized(body))) return json({ ok: false, error: "unauthorized" });
+    const who = await authorized(req, body);
+    if (who === "locked") return json({ ok: false, error: "too_many_tries" });
+    if (who === false) return json({ ok: false, error: "unauthorized" });
+    // A phone may read at most 150 photos a day (stops abuse of the paid reader).
+    if (who) {
+      const { count } = await db.from("scans").select("id", { count: "exact", head: true }).eq("device_id", who).gte("at", new Date(Date.now() - 864e5).toISOString());
+      if ((count ?? 0) >= 150) return json({ ok: false, error: "busy" });
+    }
     const spec = SPECS[kind];
     if (!spec || typeof image !== "string" || !image.startsWith("data:image/jpeg;base64,")) return json({ ok: false, error: "bad_request" });
 
@@ -89,7 +107,9 @@ Deno.serve(async (req) => {
     }
     if (response.stop_reason === "refusal") return json({ ok: false, error: "refusal" });
     const text = response.content.filter((b: { type: string }) => b.type === "text").map((b: { text?: string }) => b.text ?? "").join("");
-    return json({ ok: true, data: JSON.parse(text) });
+    const data = JSON.parse(text);
+    await db.from("scans").insert({ device_id: who || null, kind, image_sha: await sha256(image), data });
+    return json({ ok: true, data });
   } catch (e) {
     console.error(e);
     if (e instanceof Anthropic.AuthenticationError) return json({ ok: false, error: "server_key" });
