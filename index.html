@@ -691,11 +691,11 @@
 
 <dialog id="dlgPdf">
   <form method="dialog">
-    <h3 id="pdfTitle">✓ تم الحفظ — ملف الموظف PDF</h3>
+    <h3 id="pdfTitle">✓ تم الحفظ — بطاقة الموظف</h3>
     <p id="pdfWho" style="margin:0 0 6px;font-weight:700" dir="auto"></p>
-    <p class="small" id="pdfNote" style="margin:0 0 14px">ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.</p>
+    <p class="small" id="pdfNote" style="margin:0 0 14px">بطاقة الموظف (صورة) — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف.</p>
     <div class="actions">
-      <button class="btn primary" type="button" id="pdfGo">📄 حفظ / مشاركة PDF</button>
+      <button class="btn primary" type="button" id="pdfGo">حفظ / مشاركة الصورة</button>
       <button class="btn" value="later">إغلاق</button>
     </div>
   </form>
@@ -759,6 +759,13 @@ const EN = {
   "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
   "تاريخ البدء المتوقع": "Expected start date", "بدأ": "started", "المشرف:": "Supervisor:", "الجوال": "Mobile",
   "موسم رمضان 2027": "Ramadan 2027 season",
+  "البطاقة": "Card", "بطاقة الموظف": "Employee card", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
+  "تعذر تجهيز بطاقة الموظف": "Couldn't prepare the employee card",
+  "✓ تم الحفظ — بطاقة الموظف": "✓ Saved — employee card",
+  "⛔ تم الإيقاف — أرسل البطاقة للمشرف": "⛔ Stopped — send the card to the supervisor",
+  "بطاقة الموظف (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف.": "The employee card (image) with the Iqama no., mobile and start date — save it on your phone or send it to your number. Never sent to the employee.",
+  "بطاقة الموظف بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.": "The employee card after the stop (image) with the start and stop dates — send it to the responsible supervisor {sup}. Never sent to the employee.",
+  "صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.": "The card image — save it or send it to the responsible supervisor. Never sent to the employee.",
   "القناة": "Channel", "— اختر القناة —": "— Choose channel —", "MT — أسواق حديثة": "MT — Modern trade", "TT — بقالات": "TT — Traditional trade", "WH — جملة": "WH — Wholesale", "لم يتم اختيار القناة (MT / TT / WH)": "No channel chosen (MT / TT / WH)",
   "تنزيل الخطة مع الفعلي (Excel)": "Download plan vs actual (Excel)", "جاري تجهيز الملف…": "Preparing the file…",
   "بيانات التعيين — موسم رمضان 2027": "Hiring Records — Ramadan 2027 Season", "سري — للاستخدام الداخلي فقط": "Confidential — internal use only",
@@ -1690,7 +1697,7 @@ form.addEventListener("submit", async (ev) => {
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
-  if (res.ok && !prev && can("pdf")) offerPdf(rec);   // new hire: the summary PDF for the person who entered it (never sent to the employee)
+  if (res.ok && !prev) offerPdf(rec);   // new hire: the employee card image for the person who entered it (never sent to the employee)
 });
 
 /* ---------------- refusals: shown in red, with every reason ---------------- */
@@ -1897,7 +1904,8 @@ async function renderMine() {
   const q = normName($("#search").value);
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
   // Saved on the phone with no connection: shown too, until it's sent.
-  const recs = [...(mineCache || local.filter(r => r.sent)), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))]
+  const locById = new Map(local.map(r => [r.id, r]));
+  const recs = [...(mineCache || local.filter(r => r.sent)).map(r => ({ ...(locById.get(r.id) || {}), ...r })), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))]
     .filter(r => !q || normName([r.name_ar, r.name_en].join(" ")).includes(q))
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
@@ -1911,8 +1919,12 @@ async function renderMine() {
         <div class="meta"><span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t("، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions">${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
+      <div class="actions"><button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
     </div>`).join("");
+  box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
+    const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
+    offerCard(r, t("بطاقة الموظف"), t("صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف."));
+  });
   box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
     const r = recs.find(x => x.id === b.dataset.mstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -1954,6 +1966,7 @@ async function renderList() {
       </div>
       <div class="actions">
         ${!r._local && can("edit") ? `<button class="btn sm" data-ledit="${r.id}">${t("✏ تعديل")}</button>` : ""}
+        <button class="btn sm" data-lcard="${r.id}">${t("البطاقة")}</button>
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
         ${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${r._local && isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
@@ -1985,6 +1998,7 @@ async function renderList() {
     await putRecord({ ...loc, ...r, bank_holder_differs: (r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true });
     editRecord(r.id);
   });
+  box.querySelectorAll("[data-lcard]").forEach(b => b.onclick = () => offerCard(find(b.dataset.lcard), t("بطاقة الموظف"), t("صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.")));
   box.querySelectorAll("[data-lpdf]").forEach(b => b.onclick = () => pdfEmployees([find(b.dataset.lpdf)]));
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
@@ -2057,6 +2071,7 @@ function offerFile(file, who, title, note) {
   $("#pdfTitle").textContent = title;
   $("#pdfNote").textContent = note;
   $("#pdfWho").textContent = who;
+  $("#pdfGo").textContent = t(file.type === "image/png" ? "حفظ / مشاركة الصورة" : "حفظ / مشاركة PDF");
   $("#pdfGo").onclick = async () => {
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: file.name }); $("#dlgPdf").close(); return; }
@@ -2067,19 +2082,110 @@ function offerFile(file, who, title, note) {
   $("#dlgPdf").showModal();
 }
 const whoLine = (r) => (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
-// Right after saving a new hire: the summary PDF for the person who entered it.
-async function offerPdf(r) {
-  let file;
-  try { file = await summaryPdf(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز ملف PDF")); }
-  offerFile(file, whoLine(r), t("✓ تم الحفظ — ملف الموظف PDF"),
-    t("ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف."));
+// Right after saving a new hire: the employee card image for the person who entered it (never sent to the employee).
+function offerPdf(r) {
+  return offerCard(r, t("✓ تم الحفظ — بطاقة الموظف"),
+    t("بطاقة الموظف (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف."));
 }
-// Right after a stop: the notice to send to the responsible supervisor.
-async function offerStopNotice(r) {
+// Right after a stop: the card with the stop date, to send to the responsible supervisor.
+function offerStopNotice(r) {
+  return offerCard(r, t("⛔ تم الإيقاف — أرسل البطاقة للمشرف"),
+    t("بطاقة الموظف بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.", { sup: supName(r) }));
+}
+/* ---------------- employee card: a PNG image (not a PDF) ---------------- */
+// Rule: the card never shows who entered the hire, the user, the supervisor or "started with".
+// It shows the employee's own details (name, Iqama no., mobile…), status, dates and a QR code with the same details.
+const CARD_FONT = "'Noto Kufi Arabic','IBM Plex Sans Arabic',Tahoma,sans-serif";
+async function cardImage(r) {
+  await Promise.all([
+    window.html2canvas || loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"),
+    window.qrcode || loadScript("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js").catch(() => null),
+  ]);
+  try { await document.fonts?.ready; } catch {}
+  const stopped = !!r.stop_date;
+  const region = r.region || DISTRICTS.find(x => x[0] === r.district)?.[1];
+  const place = placeName(region, r.district) || "—";
+  const days = r.start_date ? isoDays(r.start_date, r.stop_date || todayISO()) + 1 : null;
+  const no = String(r.id || "").replace(/-/g, "").slice(0, 8).toUpperCase() || "—";
+  const ch = r.channel ? `${r.channel}${CHANNELS[r.channel] ? " — " + CHANNELS[r.channel][1] : ""}` : "—";
+  // QR: the employee's own details, readable by any phone camera.
+  let qr = "";
+  if (window.qrcode) {
+    try {
+      if (qrcode.stringToBytesFuncs?.["UTF-8"]) qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+      const q = qrcode(0, "M");
+      q.addData([`Ramadan 2027 — Employee Card #${no}`, `${r.name_ar || ""}${r.name_en ? " / " + r.name_en : ""}`, `Iqama/ID: ${r.id_number || "—"}`,
+        `Mobile: ${r.phone || "—"}`, `Start: ${r.start_date || "—"}`, stopped ? `Stopped: ${r.stop_date}` : "Status: Active"].join("\n"));
+      q.make(); qr = q.createDataURL(5, 0);
+    } catch (e) { console.warn(e); }
+  }
+  const sky = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='130'><g fill='#f3e2b8'><circle cx='20' cy='24' r='1.3'/><circle cx='80' cy='70' r='1' opacity='.7'/><circle cx='140' cy='18' r='1.5'/><circle cx='186' cy='92' r='1' opacity='.6'/><circle cx='50' cy='110' r='1.1' opacity='.8'/><circle cx='222' cy='44' r='1.2' opacity='.8'/><circle cx='112' cy='104' r='.9' opacity='.6'/></g></svg>`);
+  const moon = `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e6c98d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg>`;
+  const field = (ar, en, v, ltr) => `<div style="background:#f6f8fc;border:1px solid #e3e8f1;border-radius:14px;padding:12px 16px">
+      <div style="font-size:14px;color:#6b7388;display:flex;justify-content:space-between"><span>${ar}</span><span dir="ltr">${en}</span></div>
+      <div style="font-size:${ltr ? 24 : 21}px;font-weight:700;color:#1b2540;margin-top:4px;${ltr ? "font-family:'Segoe UI',Arial,sans-serif;" : ""}" dir="${ltr ? "ltr" : "auto"}">${escapeHtml(v || "—")}</div></div>`;
+  const status = stopped
+    ? `<span style="background:#fbecec;color:#b0383e;border:1px solid #efc7c9;border-radius:999px;padding:6px 18px;font-size:16px;font-weight:700">موقوف · Stopped</span>`
+    : `<span style="background:#e7f3ec;color:#2f7a55;border:1px solid #c5e3d2;border-radius:999px;padding:6px 18px;font-size:16px;font-weight:700">على رأس العمل · Active</span>`;
+  const card = document.createElement("div");
+  card.dir = "rtl";
+  card.className = "emp-card";
+  card.style.cssText = `position:fixed;left:-12000px;top:0;width:1080px;background:#fff;border-radius:28px;overflow:hidden;font-family:${CARD_FONT};color:#1b2540;box-shadow:0 0 0 1px #e3e8f1`;
+  card.innerHTML = `
+    <div style="position:relative;height:150px;background:url(&quot;${sky}&quot;),linear-gradient(160deg,#18213b 0%,#22305a 60%,#2b3d6b 100%);background-size:240px 130px,auto;display:flex;align-items:center;justify-content:space-between;padding:0 44px;color:#fff">
+      <div style="display:flex;align-items:center;gap:18px">
+        <div style="width:66px;height:66px;border-radius:50%;border:1.5px solid rgba(195,154,82,.7);display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06)">${moon}</div>
+        <div><div style="font-size:32px;font-weight:700">بطاقة موظف</div><div dir="ltr" style="font-size:16px;color:#e6c98d;text-align:right">EMPLOYEE CARD</div></div>
+      </div>
+      <div style="text-align:left"><div style="font-size:20px;font-weight:700;color:#e6c98d">موسم رمضان 2027</div><div dir="ltr" style="font-size:15px;color:rgba(255,255,255,.75)">Ramadan Season 2027</div></div>
+      <div style="position:absolute;inset-inline:0;bottom:0;height:4px;background:linear-gradient(90deg,transparent,#c39a52 15%,#c39a52 85%,transparent)"></div>
+    </div>
+    <div style="display:flex;gap:34px;padding:34px 44px 26px">
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:18px;margin-bottom:22px">
+          <div style="width:84px;height:84px;flex:none;border-radius:50%;background:#eef1f8;border:2px solid #c39a52;color:#1e2a4a;font-size:38px;font-weight:700;display:flex;align-items:center;justify-content:center">${escapeHtml((r.name_ar || r.name_en || "?").trim().charAt(0))}</div>
+          <div style="min-width:0">
+            <div style="font-size:31px;font-weight:700;line-height:1.35">${escapeHtml(r.name_ar || r.name_en || "—")}</div>
+            ${r.name_en && r.name_ar ? `<div dir="ltr" style="font-size:19px;color:#4b5571;text-align:right;font-family:'Segoe UI',Arial,sans-serif">${escapeHtml(r.name_en)}</div>` : ""}
+            <div style="margin-top:10px">${status}</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          ${field("رقم الإقامة / الهوية", "Iqama / ID No.", r.id_number, true)}
+          ${field("رقم الجوال", "Mobile No.", r.phone, true)}
+          ${field("الجنسية", "Nationality", r.nationality)}
+          ${field("المنطقة / المدينة", "Region / City", place)}
+          ${field("القناة", "Channel", ch)}
+          ${field("تاريخ المباشرة", "Start Date", r.start_date, true)}
+          ${stopped ? field("تاريخ الإيقاف", "Stop Date", r.stop_date, true) + field("مدة العمل", "Days Worked", days != null ? `${days} يوم` : "—") : ""}
+        </div>
+      </div>
+      <div style="width:230px;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:6px">
+        ${qr ? `<div style="background:#fff;border:1px solid #e3e8f1;border-radius:18px;padding:14px"><img src="${qr}" style="width:196px;height:196px;image-rendering:pixelated;display:block"></div>
+        <div style="font-size:14px;color:#6b7388;text-align:center">امسح الرمز لقراءة البيانات<br><span dir="ltr">Scan for details</span></div>` : ""}
+        <div style="margin-top:auto;text-align:center;border-top:1px dashed #d7dce7;padding-top:10px;width:100%">
+          <div style="font-size:13px;color:#6b7388">رقم البطاقة · Card No.</div>
+          <div dir="ltr" style="font-size:22px;font-weight:700;letter-spacing:2px;color:#9a7434;font-family:'Segoe UI',Arial,sans-serif">#${no}</div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 44px;background:#f6f8fc;border-top:1px solid #e3e8f1;font-size:13px;color:#8a91a3">
+      <span>بيانات التعيين — سري للاستخدام الداخلي</span>
+      <span dir="ltr" style="font-family:'Segoe UI',Arial,sans-serif">Issued ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</span>
+    </div>`;
+  document.body.appendChild(card);
+  try {
+    await Promise.all([...card.querySelectorAll("img")].map(i => i.complete ? 1 : new Promise(res => { i.onload = i.onerror = res; })));
+    const canvas = await window.html2canvas(card, { scale: 2, backgroundColor: null });
+    const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+    const fname = `${String(r.name_en || r.name_ar || "Employee").replace(/[\\/:*?"<>|]+/g, " ").trim()} - ${r.id_number || ""}${stopped ? " - Stopped" : ""}.png`;
+    return new File([blob], fname, { type: "image/png" });
+  } finally { card.remove(); }
+}
+async function offerCard(r, title, note) {
   let file;
-  try { file = await stopPdf(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز ملف PDF")); }
-  offerFile(file, whoLine(r), t("⛔ تم الإيقاف — أرسل الإشعار للمشرف"),
-    t("إشعار إيقاف (عربي / English) فيه تاريخ المباشرة وتاريخ الإيقاف — أرسله للمشرف المسؤول {sup}. لا يُرسل للموظف.", { sup: supName(r) }));
+  try { file = await cardImage(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز بطاقة الموظف")); }
+  offerFile(file, whoLine(r), title, note);
 }
 /* ---------------- stop an employee ---------------- */
 // Opens the stop dialog; resolves with the chosen date, or null if closed.

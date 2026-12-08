@@ -5,7 +5,7 @@
 //  - A linked phone takes its name, region and city from its person.
 //    The access level is set by the owner only (not by job title):
 //    "manager" (management): sees, edits, exports and stops the hires of their own region only.
-//    "supervisor" (normal user): adds hires, sees only the ones they entered (name, date, at work / stopped), and stops them.
+//    "supervisor" (normal user): adds hires, sees only the ones they entered (name, Iqama no., mobile, dates, at work / stopped, for the employee card), and stops them.
 //    Only the owner sees more than one region; a phone must be linked to a person (region) to work.
 // A phone asks once with its own random token (with the user's employee no., company e-mail and mobile); only the token's hash is stored.
 // Contracts and personal data are never sent to the hired employee.
@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
     if (action === "mine") {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("employees").select("id,name_ar,name_en,start_date,stop_date,started_with,district,channel,created_at")
+      const { data, error } = await db.from("employees").select("id,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at")
         .eq("device_id", dev.id).order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });
