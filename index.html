@@ -1757,8 +1757,6 @@ async function renderList() {
           <span>🏦 ${escapeHtml(r.bank_name)}</span>
           <span>📅 ${t("مباشرة:")} ${escapeHtml(r.start_date)}</span>
           ${r.phone ? `<span dir="ltr">📱 ${escapeHtml(r.phone)}</span>` : ""}
-          <span>🧑‍💼 ${t("المشرف:")} ${escapeHtml(r.supervisor || "—")}</span>
-          <span>👤 ${t("مع:")} ${escapeHtml(r.started_with)}</span>
           ${r.stop_date ? `<span>⛔ ${t("إيقاف:")} ${escapeHtml(r.stop_date)}</span>` : ""}
         </div>
       </div>
