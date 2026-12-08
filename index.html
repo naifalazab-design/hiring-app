@@ -708,6 +708,7 @@ const EN = {
   "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
   "تاريخ البدء المتوقع": "Expected start date", "بدأ": "started", "المشرف:": "Supervisor:", "الجوال": "Mobile",
   "موسم رمضان 2027": "Ramadan 2027 season",
+  "تنزيل الخطة مع الفعلي (Excel)": "Download plan vs actual (Excel)", "جاري تجهيز الملف…": "Preparing the file…",
   "بيانات التعيين — موسم رمضان 2027": "Hiring Records — Ramadan 2027 Season", "سري — للاستخدام الداخلي فقط": "Confidential — internal use only",
   "⛔ تم الإيقاف — أرسل الإشعار للمشرف": "⛔ Stopped — send the notice to the supervisor",
   "إشعار إيقاف (عربي / English) فيه تاريخ المباشرة وتاريخ الإيقاف — أرسله للمشرف المسؤول {sup}. لا يُرسل للموظف.": "Stop notice (Arabic / English) with the start and stop dates — send it to the responsible supervisor {sup}. Not sent to the employee.",
@@ -2138,7 +2139,7 @@ function planPanel(plan, recs) {
   }).join("");
   const legend = Object.keys(CHANNELS).map(c => `<span><i style="background:${CHANNELS[c][3]}"></i>${escapeHtml(chName(c))}</span>`).join("");
   return `<section class="panel tg pl">
-    <div class="tg-head"><h3>📅 ${t("خطة الانطلاق — موسم رمضان 2027")}</h3><span class="tg-sub">${t("{w} موجة · من {s} إلى {e}", { w: plan.length, s: fmtDay(start), e: fmtDay(end) })}</span></div>
+    <div class="tg-head"><h3>📅 ${t("خطة الانطلاق — موسم رمضان 2027")}</h3><span class="tg-sub">${t("{w} موجة · من {s} إلى {e}", { w: plan.length, s: fmtDay(start), e: fmtDay(end) })}</span><button type="button" class="btn sm gold" id="plXlsx">⬇ ${t("تنزيل الخطة مع الفعلي (Excel)")}</button></div>
     <div class="tg-tiles pl-tiles">
       <div class="tg-tile brand"><div class="v">${tot.req}</div><div class="l">${t("إجمالي الموظفين المطلوبين")}</div></div>
       <div class="tg-tile ok"><div class="v">${tot.nh}</div><div class="l">${t("تعيين جديد")}</div></div>
@@ -2330,6 +2331,141 @@ async function uploadTargets(file) {
   };
   $("#dlgTargets").showModal();
 }
+// ----- Plan vs actual workbook: the HC plan's fixed columns, filled with the hires actually on board -----
+// Status (on board) per wave: hires at work in that city (or area, for area-wide waves), given to the
+// waves in launch order up to each wave's new-hire count. Moved-in people come from an earlier wave.
+async function exportPlanXlsx(plan, recs, targets) {
+  if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  const today = todayISO(), act = recs.filter(isActive);
+  const AREA_EN = { central: "CENTRAL REGION", west: "WEST REGION", haram: "WEST HARAM", east: "EAST REGION", south: "SOUTH REGION" };
+  const AREA_ORDER = ["central", "west", "haram", "east", "south"];
+  const rows = [...plan].sort((a, b) => AREA_ORDER.indexOf(a.area) - AREA_ORDER.indexOf(b.area) || (a.district || "").localeCompare(b.district || "") || a.start_date.localeCompare(b.start_date) || a.channel.localeCompare(b.channel));
+  // Pools of people at work: per city, and per area for what isn't taken by that area's city waves.
+  const byCity = new Map(), byArea = new Map();
+  for (const r of act) { byCity.set(r.district, (byCity.get(r.district) || 0) + 1); }
+  const status = new Map();
+  for (const p of [...rows].filter(p => p.district).sort((a, b) => a.start_date.localeCompare(b.start_date))) {
+    const have = byCity.get(p.district) || 0, take = Math.min(have, p.new_hire);
+    status.set(p, take); byCity.set(p.district, have - take);
+  }
+  for (const r of act) { const a = areaOfHire(r); if (!rows.some(p => p.district && p.district === r.district)) byArea.set(a, (byArea.get(a) || 0) + 1); }
+  for (const [c, left] of byCity) if (left > 0 && rows.some(p => p.district === c)) { const a = DISTRICTS.find(d => d[0] === c)?.[1]; const area = c?.startsWith("haram_") ? "haram" : a; byArea.set(area, (byArea.get(area) || 0) + left); }
+  for (const p of [...rows].filter(p => !p.district).sort((a, b) => a.start_date.localeCompare(b.start_date))) {
+    const have = byArea.get(p.area) || 0, take = Math.min(have, p.new_hire);
+    status.set(p, take); byArea.set(p.area, have - take);
+  }
+  const extra = [...byArea.values()].reduce((n, v) => n + Math.max(0, v), 0);
+
+  const wb = new ExcelJS.Workbook(); wb.creator = "Hiring app"; wb.created = new Date();
+  const NAVY = "FF0B1D38", GOLD = "FFB0915A", WHITE = "FFFFFFFF";
+  const BAND = { central: "FFEAF1FB", west: "FFFBF2E2", haram: "FFF6F0E3", east: "FFE8F2ED", south: "FFF3EEF8" };
+  const thin = { style: "thin", color: { argb: "FFD8D3C6" } }, box = { top: thin, left: thin, bottom: thin, right: thin };
+  const head = (ws, row) => { const r = ws.getRow(row); r.height = 34; r.eachCell(c => { c.font = { bold: true, color: { argb: WHITE } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = { ...box, bottom: { style: "medium", color: { argb: GOLD } } }; }); };
+  const title = (ws, text, cols) => {
+    ws.mergeCells(1, 1, 1, cols); const c = ws.getCell(1, 1); c.value = text; c.font = { bold: true, size: 15, color: { argb: NAVY } }; c.alignment = { vertical: "middle" }; ws.getRow(1).height = 26;
+    ws.mergeCells(2, 1, 2, cols); const s = ws.getCell(2, 1); s.value = `Generated ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh" })} (Riyadh) · تاريخ التقرير ${today}`; s.font = { size: 10, color: { argb: "FF6B7385" } };
+  };
+  const D = (iso) => iso ? new Date(iso + "T00:00:00Z") : null;
+  const pct = (a, b) => b ? a / b : null;
+
+  // 1) HC Plan by City — the plan's fixed columns plus what has been reached
+  const ws = wb.addWorksheet("HC Plan by City", { views: [{ state: "frozen", ySplit: 4, xSplit: 3 }] });
+  const cols = [["Region", "المنطقة", 17], ["Channel", "القناة", 10], ["City", "المدينة", 14], ["Start Date", "تاريخ البداية", 13], ["End Date", "تاريخ النهاية", 13], ["Actual Days", "الأيام الفعلية", 10],
+    ["Staff requirement", "العدد المطلوب", 12], ["New Hire", "توظيف جديد", 10], ["Moved Out", "منقول منها", 10], ["Moved In", "منقول إليها", 10],
+    ["Status", "الموجود فعلياً", 11], ["DIFF", "الفرق", 9], ["Achieved %", "نسبة التحقيق", 11], ["Days to start", "أيام للانطلاق", 11], ["Readiness", "الجاهزية", 22]];
+  title(ws, "Ramadan 2027 — HC Plan vs Actual · خطة التعيين مقابل الفعلي", cols.length);
+  ws.columns = cols.map(c => ({ width: c[2] }));
+  ws.getRow(4).values = cols.map(c => `${c[0]}\n${c[1]}`); head(ws, 4);
+  let r0 = 5;
+  const sub = new Map();
+  for (const p of rows) {
+    const st = status.get(p) || 0, have = st + (p.moved_in || 0), diff = have - p.required, days = isoDays(today, p.start_date);
+    const ready = diff >= 0 ? "Ready ✓ جاهز" : days > 0 ? `Short ${-diff} · ناقص ${-diff}` : `Started — short ${-diff} · بدأ وناقص ${-diff}`;
+    const row = ws.getRow(r0++);
+    row.values = [AREA_EN[p.area] || p.area, [p.channel, p.batch].filter(Boolean).join(" "), p.district ? districtName(p.district, true) : "ALL", D(p.start_date), D(p.end_date), isoDays(p.start_date, p.end_date) + 1,
+      p.required, p.new_hire, p.moved_out || null, p.moved_in || null, st, diff, pct(have, p.required), days > 0 ? days : 0, ready];
+    row.eachCell({ includeEmpty: true }, (c, i) => { c.border = box; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BAND[p.area] || WHITE } }; c.alignment = { horizontal: i <= 3 ? "left" : "center", vertical: "middle" }; });
+    row.getCell(4).numFmt = row.getCell(5).numFmt = "d-mmm-yyyy"; row.getCell(13).numFmt = "0%";
+    row.getCell(11).font = { bold: true, color: { argb: NAVY } };
+    row.getCell(12).font = { bold: true, color: { argb: diff < 0 ? "FFA3242B" : "FF1F6F50" } };
+    row.getCell(15).font = { color: { argb: diff < 0 ? (days > 0 ? "FF9A5B0B" : "FFA3242B") : "FF1F6F50" }, bold: diff < 0 && days <= 0 };
+    const s = sub.get(p.area) || { req: 0, nh: 0, mo: 0, mi: 0, st: 0 }; s.req += p.required; s.nh += p.new_hire; s.mo += p.moved_out || 0; s.mi += p.moved_in || 0; s.st += st; sub.set(p.area, s);
+  }
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: r0 - 1, column: cols.length } };
+  r0++;
+  const tot = { req: 0, nh: 0, mo: 0, mi: 0, st: 0 };
+  for (const a of AREA_ORDER.filter(a => sub.has(a))) {
+    const s = sub.get(a); for (const k in tot) tot[k] += s[k];
+    const row = ws.getRow(r0++); row.values = [`${AREA_EN[a]} TOTAL`, "", "", null, null, null, s.req, s.nh, s.mo, s.mi, s.st, s.st + s.mi - s.req, pct(s.st + s.mi, s.req)];
+    row.font = { bold: true }; row.getCell(13).numFmt = "0%"; row.eachCell(c => { c.border = box; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1EFE9" } }; });
+  }
+  const tr = ws.getRow(r0++); tr.values = ["GRAND TOTAL · الإجمالي", "", "", null, null, null, tot.req, tot.nh, tot.mo, tot.mi, tot.st, tot.st + tot.mi - tot.req, pct(tot.st + tot.mi, tot.req)];
+  tr.font = { bold: true, color: { argb: WHITE } }; tr.getCell(13).numFmt = "0%"; tr.eachCell(c => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; c.border = box; });
+  r0++;
+  for (const n of [
+    "Status = hires at work today in that city (or area for ALL rows), assigned to waves in launch order up to each wave's New Hire. الموجود فعلياً = الموظفين على رأس العمل اليوم في المدينة، يُوزَّعون على الموجات حسب تاريخ الانطلاق.",
+    "DIFF = Status + Moved In − Staff requirement. الفرق = الموجود فعلياً + المنقول إليها − العدد المطلوب.",
+    extra ? `Hires beyond the plan's new-hire count: ${extra}. تعيين زائد عن خطة التوظيف الجديد: ${extra}.` : "",
+  ].filter(Boolean)) { ws.mergeCells(r0, 1, r0, cols.length); const c = ws.getCell(r0++, 1); c.value = n; c.font = { size: 10, italic: true, color: { argb: "FF6B7385" } }; c.alignment = { wrapText: true }; ws.getRow(r0 - 1).height = 28; }
+
+  // 2) Summary by region
+  const sm = wb.addWorksheet("Summary by Region", { views: [{ state: "frozen", ySplit: 4 }] });
+  const scol = [["Region", "المنطقة", 18], ["Plan HC", "المطلوب في الخطة", 12], ["New Hire", "توظيف جديد", 11], ["Moved In", "منقول", 10], ["Target", "الهدف", 10], ["At work", "على رأس العمل", 12],
+    ["Stopped", "موقوف", 10], ["Total hired", "إجمالي المعيَّنين", 12], ["Remaining", "المتبقي للهدف", 12], ["% of target", "نسبة التحقيق", 11], ["First launch", "أول انطلاقة", 13], ["Next launch", "الانطلاقة القادمة", 13], ["Days to next", "أيام للقادمة", 11]];
+  title(sm, "Ramadan 2027 — Summary by Region · ملخص المناطق", scol.length);
+  sm.columns = scol.map(c => ({ width: c[2] })); sm.getRow(4).values = scol.map(c => `${c[0]}\n${c[1]}`); head(sm, 4);
+  let s0 = 5; const S = { p: 0, n: 0, m: 0, T: 0, a: 0, s: 0 };
+  for (const a of AREA_ORDER) {
+    const ps = rows.filter(p => p.area === a); if (!ps.length) continue;
+    const inA = recs.filter(r => areaOfHire(r) === a), on = inA.filter(isActive).length, off = inA.length - on;
+    const T = targets.filter(x => areaOfKey(x) === a).reduce((n, x) => n + x.target, 0);
+    const req = ps.reduce((n, p) => n + p.required, 0), nh = ps.reduce((n, p) => n + p.new_hire, 0), mi = ps.reduce((n, p) => n + (p.moved_in || 0), 0);
+    const first = ps.map(p => p.start_date).sort()[0], next = ps.map(p => p.start_date).filter(d => d > today).sort()[0];
+    S.p += req; S.n += nh; S.m += mi; S.T += T; S.a += on; S.s += off;
+    const row = sm.getRow(s0++); row.values = [`${areaName(a)} · ${AREA_EN[a]}`, req, nh, mi, T || null, on, off, inA.length, T ? Math.max(0, T - on) : null, pct(on, T), D(first), D(next), next ? isoDays(today, next) : null];
+    row.getCell(10).numFmt = "0%"; row.getCell(11).numFmt = row.getCell(12).numFmt = "d-mmm-yyyy";
+    row.eachCell({ includeEmpty: true }, (c, i) => { c.border = box; c.alignment = { horizontal: i === 1 ? "left" : "center" }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BAND[a] } }; });
+  }
+  const st = sm.getRow(s0); st.values = ["TOTAL · الإجمالي", S.p, S.n, S.m, S.T, S.a, S.s, S.a + S.s, Math.max(0, S.T - S.a), pct(S.a, S.T)];
+  st.getCell(10).numFmt = "0%"; st.font = { bold: true, color: { argb: WHITE } }; st.eachCell(c => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; c.border = box; c.alignment = { horizontal: "center" }; });
+
+  // 3) Cities: target, plan and what has been reached
+  const cs = wb.addWorksheet("Cities", { views: [{ state: "frozen", ySplit: 4 }] });
+  const ccol = [["Region", "المنطقة", 16], ["City", "المدينة", 16], ["المدينة", "عربي", 16], ["Target", "الهدف", 10], ["Plan HC", "المطلوب في الخطة", 12], ["At work", "على رأس العمل", 12], ["Stopped", "موقوف", 10],
+    ["DIFF vs target", "الفرق عن الهدف", 12], ["% of target", "نسبة التحقيق", 11], ["Expected start", "تاريخ البدء المتوقع", 14], ["Status", "الحالة", 18]];
+  title(cs, "Ramadan 2027 — Cities · المدن", ccol.length);
+  cs.columns = ccol.map(c => ({ width: c[2] })); cs.getRow(4).values = ccol.map(c => `${c[0]}\n${c[1]}`); head(cs, 4);
+  let c0 = 5;
+  for (const x of [...targets].sort((a, b) => AREA_ORDER.indexOf(areaOfKey(a)) - AREA_ORDER.indexOf(areaOfKey(b)) || b.target - a.target)) {
+    const a = areaOfKey(x), mine = recs.filter(r => r.region === x.region && (!x.district || r.district === x.district)), on = mine.filter(isActive).length;
+    const ps = rows.filter(p => x.district ? p.district === x.district || (!p.district && p.area === a) : p.region === x.region);
+    const req = rows.filter(p => x.district ? p.district === x.district : p.region === x.region).reduce((n, p) => n + p.required, 0);
+    const start = ps.map(p => p.start_date).sort()[0], diff = on - x.target;
+    const row = cs.getRow(c0++); row.values = [AREA_EN[a], x.district ? districtName(x.district, true) : "ALL", x.district ? districtName(x.district, false) : "كل المنطقة", x.target, req || null, on, mine.length - on, diff, pct(on, x.target), D(start),
+      diff > 0 ? `Over target +${diff} · تجاوز` : diff === 0 ? "Target reached · مكتمل" : `Short ${-diff} · ناقص`];
+    row.getCell(9).numFmt = "0%"; row.getCell(10).numFmt = "d-mmm-yyyy";
+    row.getCell(8).font = { bold: true, color: { argb: diff > 0 ? "FFA3242B" : diff < 0 ? "FF9A5B0B" : "FF1F6F50" } };
+    row.eachCell({ includeEmpty: true }, (c, i) => { c.border = box; c.alignment = { horizontal: i <= 3 ? "left" : "center" }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: BAND[a] || WHITE } }; });
+  }
+  cs.autoFilter = { from: { row: 4, column: 1 }, to: { row: c0 - 1, column: ccol.length } };
+
+  // 4) Hires by start date, per region, with the running total
+  const dl = wb.addWorksheet("Daily Hires", { views: [{ state: "frozen", ySplit: 4 }] });
+  const areas = AREA_ORDER.filter(a => rows.some(p => p.area === a) || recs.some(r => areaOfHire(r) === a));
+  const dcol = [["Start date", "تاريخ المباشرة", 14], ...areas.map(a => [AREA_EN[a], areaName(a), 13]), ["Total", "المجموع", 10], ["Running total", "التراكمي", 12]];
+  title(dl, "Ramadan 2027 — Hires by Start Date · التعيين حسب تاريخ المباشرة", dcol.length);
+  dl.columns = dcol.map(c => ({ width: c[2] })); dl.getRow(4).values = dcol.map(c => `${c[0]}\n${c[1]}`); head(dl, 4);
+  const dates = [...new Set(recs.map(r => r.start_date).filter(Boolean))].sort();
+  let run = 0, d0 = 5;
+  for (const d of dates) {
+    const per = areas.map(a => recs.filter(r => r.start_date === d && areaOfHire(r) === a).length), n = per.reduce((x, y) => x + y, 0); run += n;
+    const row = dl.getRow(d0++); row.values = [D(d), ...per.map(v => v || null), n, run]; row.getCell(1).numFmt = "d-mmm-yyyy";
+    row.eachCell({ includeEmpty: true }, c => { c.border = box; c.alignment = { horizontal: "center" }; });
+  }
+  if (!dates.length) dl.getCell(5, 1).value = "No hires yet · لا يوجد تعيين بعد";
+
+  download(new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `Ramadan 2027 HC Plan vs Actual ${today}.xlsx`);
+}
 async function downloadTargets() {
   if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Targets", { views: [{ rightToLeft: false, state: "frozen", ySplit: 1 }] });
@@ -2424,6 +2560,8 @@ async function renderDash() {
   if (tgEdit) tgEdit.onclick = () => { tgEditOpen = !tgEditOpen; renderDash(); };
   const tgUp = box.querySelector("#tgUpload");
   if (tgUp) tgUp.onclick = () => { const f = $("#tgFile"); f.value = ""; f.onchange = () => f.files[0] && uploadTargets(f.files[0]); f.click(); };
+  const plX = box.querySelector("#plXlsx");
+  if (plX) plX.onclick = () => { const inReg = (x) => !dashRegion || !isAdmin() || x.region === dashRegion; toast(t("جاري تجهيز الملف…")); exportPlanXlsx((d.plan || []).filter(inReg), recs, (d.targets || []).filter(inReg)).catch(e => toast(e.message)); };
   const tgTpl = box.querySelector("#tgTemplate");
   if (tgTpl) tgTpl.onclick = () => downloadTargets().catch(e => toast(e.message));
   box.querySelectorAll("[data-tkey]").forEach(inp => inp.onchange = async () => {
