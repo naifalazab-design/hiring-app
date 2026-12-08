@@ -4,9 +4,11 @@
 //    each hire's region and city follow the supervisor chosen there.
 //  - A linked phone takes its name, region and city from its person.
 //    The access level is set by the owner only (not by job title):
-//    "manager" (management): sees, edits, exports and stops the hires (of their region, if linked to a person).
+//    "manager" (management): sees, edits, exports and stops the hires of their own region only.
 //    "supervisor" (normal user): adds hires, sees only the ones they entered (name, date, at work / stopped), and stops them.
-// A phone asks once with its own random token; only the token's hash is stored.
+//    Only the owner sees more than one region; a phone must be linked to a person (region) to work.
+// A phone asks once with its own random token (with the user's employee no., company e-mail and mobile); only the token's hash is stored.
+// Contracts and personal data are never sent to the hired employee.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
 
@@ -41,10 +43,22 @@ async function sha256(s: string) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 const validToken = (t: unknown): t is string => typeof t === "string" && /^[0-9a-f]{64}$/.test(t);
+// The person using a phone gives their employee number, company e-mail and mobile when asking for access.
+function profileOf(b: Record<string, unknown>) {
+  const employee_no = String(b.employee_no ?? "").trim().slice(0, 30);
+  const email = String(b.email ?? "").trim().toLowerCase().slice(0, 120);
+  const phone = saPhone(b.phone);
+  const missing: string[] = [];
+  if (!/^[A-Za-z0-9\-\/]{1,30}$/.test(employee_no)) missing.push("employee_no");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) missing.push("email");
+  if (!phone) missing.push("phone");
+  return { missing, row: { employee_no, email, phone } };
+}
+const hasProfile = (d: { employee_no?: string | null; email?: string | null; phone?: string | null } | null) => !!(d?.employee_no && d?.email && d?.phone);
 
 async function deviceByToken(token: unknown) {
   if (!validToken(token)) return null;
-  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id,employee_no,email,phone").eq("token_hash", await sha256(token)).maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -60,44 +74,45 @@ Deno.serve(async (req) => {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
       if (dev || action === "status") {
-        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "" });
+        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev) });
       }
       const name = String(body.name ?? "").trim().slice(0, 60);
-      if (name.length < 2) return json({ ok: false, error: "bad_request" });
+      const p = profileOf(body);
+      if (name.length < 2) p.missing.unshift("name");
+      if (p.missing.length) return json({ ok: false, error: "missing", missing: p.missing });
       const { count } = await db.from("devices").select("id", { count: "exact", head: true }).eq("status", "pending");
       if ((count ?? 0) >= MAX_PENDING) return json({ ok: false, error: "busy" });
-      const { error } = await db.from("devices").insert({ token_hash: await sha256(body.device_token), name, info: String(body.info ?? "").slice(0, 160) });
+      const { error } = await db.from("devices").insert({ token_hash: await sha256(body.device_token), name, info: String(body.info ?? "").slice(0, 160), ...p.row });
       if (error) throw error;
-      return json({ ok: true, status: "pending", name, role: "" });
+      return json({ ok: true, status: "pending", name, role: "", profile: true });
+    }
+    // ----- a phone that asked before these details were required fills them in -----
+    if (action === "profile") {
+      const dev = await deviceByToken(body.device_token);
+      if (!dev || dev.status === "rejected") return json({ ok: false, error: "unauthorized" });
+      const p = profileOf(body);
+      if (p.missing.length) return json({ ok: false, error: "missing", missing: p.missing });
+      const { error } = await db.from("devices").update(p.row).eq("id", dev.id);
+      if (error) throw error;
+      return json({ ok: true });
     }
 
     const owner = !!body.passcode && body.passcode === Deno.env.get("APP_PASSCODE");
 
     // ----- owner or any approved phone: the staff roster, for the "supervisor" list on the form -----
     if (action === "roster") {
-      if (!owner && (await deviceByToken(body.device_token))?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("staff").select("id,name,job_title,region,district,role").order("region").order("name");
-      if (error) throw error;
-      return json({ ok: true, staff: data });
-    }
-
-    // ----- the WhatsApp contract: mark it sent, or record the employee's reply (agreed) -----
-    // Allowed for the owner or a management-level phone (of the hire's region, if linked). Normal users never see contracts.
-    if (action === "wa") {
-      if (!UUID.test(body.id) || !["sent", "agreed", "undo"].includes(body.event)) return json({ ok: false, error: "bad_request" });
-      const { data: emp, error } = await db.from("employees").select("id,device_id,region").eq("id", body.id).maybeSingle();
-      if (error) throw error;
-      if (!emp) return json({ ok: false, error: "bad_request" });
+      let mine: string | null = null;
       if (!owner) {
         const dev = await deviceByToken(body.device_token);
-        const mine = dev?.status === "approved" && dev.role === "manager" && (!dev.region || dev.region === emp.region);
-        if (!mine) return json({ ok: false, error: "unauthorized" });
+        if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
+        if (!dev.region) return json({ ok: true, staff: [] });   // not linked to a person yet: no region, no names
+        mine = dev.region;
       }
-      const now = new Date().toISOString();
-      const patch = body.event === "sent" ? { wa_sent_at: now } : body.event === "agreed" ? { agreed_at: now } : { agreed_at: null };
-      const { error: e2 } = await db.from("employees").update(patch).eq("id", body.id);
-      if (e2) throw e2;
-      return json({ ok: true, ...patch });
+      let q = db.from("staff").select("id,name,job_title,region,district,role").order("region").order("name");
+      if (mine) q = q.eq("region", mine);
+      const { data, error } = await q;
+      if (error) throw error;
+      return json({ ok: true, staff: data });
     }
 
     // ----- any approved phone: the hires it entered, with only what a normal user may see -----
@@ -111,17 +126,20 @@ Deno.serve(async (req) => {
     }
 
     // ----- who is calling -----
-    let region: string | null = null; // a manager linked to a person is limited to that person's region
+    // Rule: only the owner sees more than one region. A management phone sees its own region only,
+    // and a phone not linked to a person (no region) sees nothing.
+    let region: string | null = null;
     if (!owner) {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved" || dev.role !== "manager") return json({ ok: false, error: "unauthorized" });
-      region = dev.region ?? null;
+      if (!dev.region) return json({ ok: false, error: "no_region" });
+      region = dev.region;
     }
 
     // ----- owner (all) or manager (own region): hires -----
     if (action === "employees") {
       let q = db.from("employees")
-        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,wa_sent_at,agreed_at,created_at,updated_at,stopped_at")
+        .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       const { data, error } = await q;
@@ -204,7 +222,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, photos });
     }
     if (action === "list") {
-      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,created_at,decided_at,last_seen").order("created_at", { ascending: false });
+      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,created_at,decided_at,last_seen").order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, devices: data });
     }
@@ -223,14 +241,12 @@ Deno.serve(async (req) => {
         if (error) throw error;
         return json({ ok: true });
       }
-      if (!body.staff_id) {
-        // Approve without linking to a person: the role is chosen by the owner.
-        const role = ["supervisor", "manager"].includes(body.role) ? body.role : "supervisor";
-        const { error } = await db.from("devices").update({ status: "approved", decided_at: new Date().toISOString(), role }).eq("id", body.id);
-        if (error) throw error;
-        return json({ ok: true });
-      }
-      if (!UUID.test(body.staff_id)) return json({ ok: false, error: "bad_request" });
+      // Approval needs the user's details (employee no., company e-mail, mobile) and a person on the roster (which sets the region).
+      const { data: d0, error: eD } = await db.from("devices").select("employee_no,email,phone").eq("id", body.id).maybeSingle();
+      if (eD) throw eD;
+      if (!d0) return json({ ok: false, error: "bad_request" });
+      if (!hasProfile(d0)) return json({ ok: false, error: "profile_missing" });
+      if (!UUID.test(body.staff_id ?? "")) return json({ ok: false, error: "need_staff" });
       const { data: s, error: e0 } = await db.from("staff").select("id,name,role,region,district").eq("id", body.staff_id).maybeSingle();
       if (e0) throw e0;
       if (!s) return json({ ok: false, error: "bad_request" });

@@ -203,7 +203,10 @@
     <h2 id="gateTitle"></h2>
     <p class="small" id="gateText"></p>
     <div id="gateForm" hidden>
-      <label>اسمك (المشرف)<input type="text" id="gateName" maxlength="60"></label>
+      <label id="gateNameRow">اسمك (المشرف)<input type="text" id="gateName" maxlength="60"></label>
+      <label>الرقم الوظيفي<input type="text" id="gateEmpNo" maxlength="30" dir="ltr" autocomplete="off"></label>
+      <label>إيميل الشركة<input type="email" id="gateEmail" maxlength="120" dir="ltr" autocomplete="email"></label>
+      <label>رقم الجوال<input type="tel" id="gatePhone" maxlength="14" dir="ltr" placeholder="05XXXXXXXX" autocomplete="tel"></label>
       <button class="btn primary" type="button" id="btnRequest" style="margin-top:12px;width:100%;justify-content:center">إرسال طلب الدخول</button>
     </div>
     <button class="btn" type="button" id="btnGateRefresh" hidden>↻ تحديث</button>
@@ -371,18 +374,17 @@
   </form>
 </dialog>
 
-<dialog id="dlgWa">
+<dialog id="dlgPdf">
   <form method="dialog">
-    <h3>✓ تم الحفظ — أرسل العقد للموظف</h3>
-    <p id="waWho" style="margin:0 0 6px;font-weight:700" dir="auto"></p>
-    <p class="small" style="margin:0 0 14px">ينفتح واتساب ورسالة العقد جاهزة (عربي وإنجليزي)، اضغط إرسال. بعد ما يرد الموظف بالموافقة، سجّلها من السجلات بزر «✅ سجّل الموافقة».</p>
+    <h3>✓ تم الحفظ — ملف الموظف PDF</h3>
+    <p id="pdfWho" style="margin:0 0 6px;font-weight:700" dir="auto"></p>
+    <p class="small" style="margin:0 0 14px">ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.</p>
     <div class="actions">
-      <a class="btn primary" id="waGo" target="_blank" rel="noopener" style="background:#25d366;border-color:#25d366">📲 إرسال العقد على واتساب</a>
-      <button class="btn" value="later">لاحقاً</button>
+      <button class="btn primary" type="button" id="pdfGo">📄 حفظ / مشاركة PDF</button>
+      <button class="btn" value="later">إغلاق</button>
     </div>
   </form>
 </dialog>
-
 <dialog id="dlgStop">
   <form method="dialog">
     <h3>⛔ إيقاف الموظف</h3>
@@ -518,6 +520,17 @@ const EN = {
   "✅ سجّل الموافقة": "✅ Record acceptance", "هل رد {name} على واتساب بالموافقة وتأكيد صحة البيانات؟": "Did {name} reply on WhatsApp accepting and confirming their details?",
   "✅ تم تسجيل موافقة {name}": "✅ {name}'s acceptance recorded", "📤 تم فتح واتساب — اضغط إرسال": "📤 WhatsApp opened — tap Send", "العقد": "Contract",
   "✓ تم الحفظ — أرسل العقد للموظف": "✓ Saved — send the contract to the employee", "📲 إرسال العقد على واتساب": "📲 Send contract on WhatsApp", "لاحقاً": "Later",
+  "الرقم الوظيفي": "Employee No.", "إيميل الشركة": "Company e-mail", "رقم الجوال": "Mobile", "أكمل بياناتك": "Complete your details",
+  "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق.": "Your employee number, company e-mail and mobile are required before using the app.",
+  "جهازك غير مربوط بمنطقة": "Your device isn't linked to a region", "بانتظار المالك يربط جهازك بشخص من فريق الإدارة (المنطقة). لا تظهر أي بيانات قبل الربط.": "Waiting for the owner to link your device to a person on the team (region). No data is shown until then.",
+  "إرسال البيانات": "Send details", "✓ تم حفظ بياناتك": "✓ Your details were saved", "الرقم الوظيفي غير صحيح": "Employee number is not valid", "إيميل الشركة غير صحيح": "Company e-mail is not valid",
+  "✓ تم الحفظ — ملف الموظف PDF": "✓ Saved — employee PDF", "📄 حفظ / مشاركة PDF": "📄 Save / share PDF", "إغلاق": "Close",
+  "ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.": "Summary of the employee's details with the ID and IBAN photos (Arabic / English) — save it on your phone or send it to your own number. Never sent to the employee.",
+  "تعذر تجهيز ملف PDF": "Couldn't prepare the PDF", "📍 جاري تحديد موقعك…": "📍 Getting your location…",
+  "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة": "Your location couldn't be found — turn on Location (GPS), allow the app to use it, then try again",
+  "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي": "⛔ This bank account belongs to another employee — two employees can't share one bank account",
+  "جهازك غير مربوط بمنطقة — تواصل مع المالك": "Your device isn't linked to a region — contact the owner", "اختر الشخص من القائمة أولاً": "Choose the person from the list first",
+  "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد": "The user hasn't entered their employee no., e-mail and mobile yet", "موقع الإدخال": "Entry location",
   "ينفتح واتساب ورسالة العقد جاهزة (عربي وإنجليزي)، اضغط إرسال. بعد ما يرد الموظف بالموافقة، سجّلها من السجلات بزر «✅ سجّل الموافقة».": "WhatsApp opens with the contract message ready (Arabic and English) — tap Send. When the employee replies accepting, record it from Records with “✅ Record acceptance”.",
   "📄 PDF للكل": "📄 PDF of all", "اسمح بالنوافذ المنبثقة لتنزيل PDF": "Allow pop-ups to download the PDF", "جاري تجهيز الملف…": "Preparing the file…",
   "👤 اختر من القائمة": "👤 Choose from the list", "اختر «باشر مع» من القائمة": "Choose \"Started with\" from the list",
@@ -603,7 +616,13 @@ const GATE = {
   pending: ["⏳", "طلبك بانتظار موافقة المدير", "سيفتح التطبيق تلقائياً بعد الموافقة."],
   rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
   offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
+  profile: ["🪪", "أكمل بياناتك", "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق."],
+  unlinked: ["📍", "جهازك غير مربوط بمنطقة", "بانتظار المالك يربط جهازك بشخص من فريق الإدارة (المنطقة). لا تظهر أي بيانات قبل الربط."],
 };
+// Rules: the user gives their employee no., company e-mail and mobile; only the owner sees more than one region,
+// so an approved phone opens only once it is linked to a person (region).
+const needProfile = () => !isAdmin() && access !== "none" && access !== "rejected" && getSetting("profile") === "no";
+const unlinked = () => !isAdmin() && access === "approved" && !getSetting("region");
 // Roles: owner (holds the code; everything) · manager (Area/Field Manager: sees and exports their region's hires)
 // · supervisor (Supervisor/Team Leader: only their own). Role, region and city come from the staff roster.
 const getRole = () => isAdmin() ? "owner" : getSetting("role") === "manager" ? "manager" : "supervisor";
@@ -659,7 +678,7 @@ function fillDistricts(reset) {
 }
 $("#staffSel").addEventListener("change", () => fillDistricts(true));
 function renderGate() {
-  const open = isAdmin() || access === "approved";
+  const open = isAdmin() || (access === "approved" && !needProfile() && !unlinked());
   document.body.classList.toggle("locked", !open);
   document.body.dataset.role = getRole();
   $("#gate").hidden = open;
@@ -673,10 +692,12 @@ function renderGate() {
   const reg = isAdmin() ? "" : placeName(getSetting("region"), getSetting("district"));
   $("#roleChip").textContent = t(ROLE_LABEL[getRole()]) + (who ? " · " + who : "") + (reg ? " · 📍" + reg : "");
   fillStaff();
-  const g = GATE[access]; if (open || !g) return;
+  const g = needProfile() ? GATE.profile : unlinked() ? GATE.unlinked : GATE[access]; if (open || !g) return;
   $("#gateIcon").textContent = g[0]; $("#gateTitle").textContent = t(g[1]); $("#gateText").textContent = t(g[2]);
-  $("#gateForm").hidden = access !== "none";
-  $("#btnGateRefresh").hidden = access === "none";
+  $("#gateForm").hidden = access !== "none" && !needProfile();
+  $("#gateNameRow").hidden = needProfile();
+  $("#btnRequest").textContent = t(needProfile() ? "إرسال البيانات" : "إرسال طلب الدخول");
+  $("#btnGateRefresh").hidden = access === "none" || needProfile();
 }
 let pollTimer;
 async function checkAccess() {
@@ -690,20 +711,28 @@ async function checkAccess() {
     if (getSetting("role") !== (data.role || "")) { setSetting("role", data.role || ""); dashCache.at = 0; }
     if (getSetting("region") !== (data.region || "")) dashCache.at = 0;
     setSetting("region", data.region || ""); setSetting("district", data.district || ""); setSetting("staff_id", data.staff_id || "");
+    setSetting("profile", data.status === "none" || data.profile ? "" : "no");
   } catch { if (access !== "approved") access = "offline"; }   // approved phones keep working offline
   renderGate();
   if (access === "approved") loadRoster();
-  if (access === "pending" || access === "offline") pollTimer = setTimeout(checkAccess, 15000);
+  if (access === "pending" || access === "offline" || unlinked()) pollTimer = setTimeout(checkAccess, 15000);
 }
 $("#btnGateRefresh").onclick = checkAccess;
 $("#btnRequest").onclick = async () => {
-  const name = $("#gateName").value.trim();
-  if (name.length < 2) return toast(t("اكتب اسمك"));
+  const fix = needProfile(), name = $("#gateName").value.trim();
+  const details = { employee_no: $("#gateEmpNo").value.trim(), email: $("#gateEmail").value.trim(), phone: normPhone($("#gatePhone").value) };
+  const why = [];
+  if (!fix && name.length < 2) why.push(t("اكتب اسمك"));
+  if (!/^[A-Za-z0-9\-\/]{1,30}$/.test(details.employee_no)) why.push(t("الرقم الوظيفي غير صحيح"));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) why.push(t("إيميل الشركة غير صحيح"));
+  if (!details.phone) why.push(t(MISSING.bad_phone));
+  if (why.length) return toast(why.join(" · "));
   $("#btnRequest").disabled = true;
   try {
-    const { data, error } = await supabase.functions.invoke("device", { body: { action: "register", device_token: deviceToken(), name, info: deviceInfo() } });
-    if (error || !data?.ok) throw new Error();
-    toast(t("✓ تم إرسال الطلب للمدير"));
+    const { data, error } = await supabase.functions.invoke("device", { body: { action: fix ? "profile" : "register", device_token: deviceToken(), name, info: deviceInfo(), ...details } });
+    if (error) throw new Error();
+    if (!data?.ok) toast(t("حدث خطأ في الخادم، حاول مرة أخرى"));
+    else { if (fix) setSetting("profile", ""); toast(t(fix ? "✓ تم حفظ بياناتك" : "✓ تم إرسال الطلب للمدير")); }
   } catch { toast(t("لا يوجد اتصال بالخادم — تأكد من الإنترنت")); }
   $("#btnRequest").disabled = false;
   checkAccess();
@@ -769,6 +798,9 @@ function renderDevices(devs) {
           ${d.status === "approved" ? `<span class="pill ${roleOf(d) === "manager" ? "gold" : ""}">${t(ROLE_LABEL[roleOf(d)])}</span>` : ""}
           ${d.region ? `<span class="pill">📍 ${escapeHtml(placeName(d.region, d.district))}</span>` : d.status === "approved" ? `<span class="pill warn">${t("غير مربوط بشخص")}</span>` : ""}</div>
         <div class="meta">
+          ${d.employee_no ? `<span>🪪 ${escapeHtml(d.employee_no)}</span>` : `<span class="pill warn">${t("المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد")}</span>`}
+          ${d.email ? `<span dir="ltr">✉ ${escapeHtml(d.email)}</span>` : ""}
+          ${d.phone ? `<span dir="ltr">📞 ${escapeHtml(d.phone)}</span>` : ""}
           <span>📱 ${escapeHtml(d.info || "")}</span>
           <span>🕒 ${t("الطلب:")} ${when(d.created_at)}</span>
           ${d.last_seen ? `<span>${t("آخر استخدام:")} ${when(d.last_seen)}</span>` : ""}
@@ -787,9 +819,10 @@ function renderDevices(devs) {
     </div>`).join("");
   // The access level is the owner's choice only (not the job title): normal user or management.
   // Choosing the person is optional: it names the phone and ties it to that person's region.
-  const MGR_WARN = "مستوى الإدارة: يشوف ويعدّل وينزّل بيانات الموظفين (لمنطقته إذا كان مربوط بشخص). متأكد؟";
+  const MGR_WARN = "مستوى الإدارة: يشوف ويعدّل وينزّل بيانات موظفي منطقته فقط. متأكد؟";
   const link = async (id, staffId, role) => {
     const s = (staffList || []).find(x => x.id === staffId);
+    if (!s) { toast(t("اختر الشخص من القائمة أولاً")); return false; }
     if (role === "manager" && !confirm(t(MGR_WARN))) return false;
     try {
       await callFunction("device", { action: "decide", id, status: "approved", role, ...(s ? { staff_id: s.id } : {}) });
@@ -1038,6 +1071,10 @@ const SERVER_ERRORS = {
   refusal: "تعذّرت قراءة الصورة — جرّب صورة أوضح",
   busy: "ضغط على الخدمة، حاول بعد قليل",
   server_key: "خطأ في إعداد الخادم — أبلغ المدير",
+  bank_taken: "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي",
+  no_region: "جهازك غير مربوط بمنطقة — تواصل مع المالك",
+  need_staff: "اختر الشخص من القائمة أولاً",
+  profile_missing: "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد",
 };
 async function callFunction(name, body) {
   if (!supabase) throw new Error(t("الخادم غير مُعدّ بعد"));
@@ -1172,6 +1209,13 @@ form.addEventListener("submit", async (ev) => {
     if (age == null && !confirm(t("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟"))) return;
     if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
   } else if (d.stop_date && d.start_date && d.stop_date < d.start_date) return showReject(["تاريخ الإيقاف قبل تاريخ المباشرة"]);
+  // Rule: a new hire records where the person entering it is (GPS). Without it nothing is saved.
+  let geo = prev?.geo || null;
+  if (!prev) {
+    toast(t("📍 جاري تحديد موقعك…"));
+    geo = await getGeo();
+    if (!geo) return showReject([MISSING.location_gps]);
+  }
   const { id_image: _i, bank_image: _b, ...prevFields } = prev || {};
   const rec = {
     ...prevFields, ...d,   // fields locked on the form (e.g. "started with") keep their saved value
@@ -1183,6 +1227,7 @@ form.addEventListener("submit", async (ev) => {
     id_uploaded: images.id ? false : !!prev?.id_uploaded,
     bank_uploaded: images.bank ? false : !!prev?.bank_uploaded,
     supervisor: prev?.supervisor || getSetting("supervisor"),
+    geo,
     sent: false,
   };
   const name = rec.name_ar || rec.name_en;
@@ -1197,7 +1242,7 @@ form.addEventListener("submit", async (ev) => {
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
-  if (res.ok && !prev?.wa_sent_at && canSeeAll()) offerWa(rec);   // new hire: send the contract (management only; the owner also follows up)
+  if (res.ok && !prev) offerPdf(rec);   // new hire: the summary PDF for the person who entered it (never sent to the employee)
 });
 
 /* ---------------- refusals: shown in red, with every reason ---------------- */
@@ -1211,12 +1256,21 @@ const MISSING = {
   bad_phone: "رقم الجوال غير صحيح — لازم يكون رقم سعودي مثل 05XXXXXXXX",
   started_with: "لم يتم اختيار «باشر مع» من القائمة",
   start_date: "تاريخ المباشرة غير موجود",
+  location_gps: "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة",
 };
 // Saudi mobile, kept as 05XXXXXXXX (accepts +9665…, 009665…, 9665…, 5…, Arabic digits). "" if not valid.
 function normPhone(v) {
   const digits = String(v || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
   const m = digits.match(/^(?:00966|966|0)?(5\d{8})$/);
   return m ? "0" + m[1] : "";
+}
+function getGeo() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(
+      p => res({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+      () => res(null), { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+  });
 }
 function rejectReasons(res) {
   if (res.code === "duplicate") return [duplicateMessage(res.existing || {})];
@@ -1249,7 +1303,7 @@ function duplicateMessage(m) {
 }
 
 /* ---------------- send to Supabase ---------------- */
-const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region"];
+const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing"];
 async function sendRecord(rec) {
   const { id_image, bank_image, ...fields } = rec;
   try {
@@ -1347,7 +1401,7 @@ async function renderList() {
   box.innerHTML = recs.map(r => `
     <div class="rec">
       <div>
-        <div class="name">${escapeHtml(lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en)} ${r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill">${t("على رأس العمل")}</span>`} ${r.sent ? `<span class="pill">${t("✓ أُرسل")}</span>` : `<span class="pill off">${t("⏳ لم يُرسل")}</span>`} ${r.bank_holder_differs ? `<span class="pill" style="background:var(--warn-soft);color:var(--warn)">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""} ${r.sent ? waStatus(r) : ""}</div>
+        <div class="name">${escapeHtml(lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en)} ${r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill">${t("على رأس العمل")}</span>`} ${r.sent ? `<span class="pill">${t("✓ أُرسل")}</span>` : `<span class="pill off">${t("⏳ لم يُرسل")}</span>`} ${r.bank_holder_differs ? `<span class="pill" style="background:var(--warn-soft);color:var(--warn)">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number)}</span>
           <span>${escapeHtml(r.nationality)}</span>
@@ -1358,12 +1412,10 @@ async function renderList() {
         </div>
       </div>
       <div class="actions">
-        ${r.sent ? waButtons(r) : ""}
         ${r.stop_date ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
       </div>
     </div>`).join("");
-  bindWa(box, recs, renderList);
   box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
     const r = (await allRecords()).find(x => x.id === b.dataset.stop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -1379,94 +1431,56 @@ async function renderList() {
   });
 }
 
-/* ---------------- WhatsApp contract (Agora) ---------------- */
-// After a hire is saved, the contract goes to the employee's WhatsApp (Arabic + English, one message).
-// The employee replies on WhatsApp to confirm their details and accept; the supervisor then records it here.
-const CONTRACT = { company: "Agora", days: 7, hours: 8, salary: "2,800", seasonEndAr: "31 مارس 2027", seasonEndEn: "31 March 2027" };
-function contractMessage(r) {
-  const ar = r.name_ar || r.name_en || "", en = r.name_en || r.name_ar || "";
-  const at = r.created_at ? new Date(r.created_at) : new Date();
-  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" });
-  let hijri = "";
-  try { if (r.start_date) hijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" }).format(new Date(r.start_date + "T12:00:00Z")); } catch {}
-  const line = (labAr, labEn, v) => v ? `${labAr} | ${labEn}: ${v}` : null;   // missing details are left out
-  const city = [districtName(r.district, false), districtName(r.district, true)].filter(Boolean).join(" / ");
-  return [
-    `*${CONTRACT.company} | أجورا*`,
-    `*عقد عمل موسمي | Seasonal Employment Contract*`,
-    ``,
-    `مرحباً ${ar}،`,
-    `تم تعيينك عن طريق شركة *${CONTRACT.company}*، الشركة المشغلة للمشروع الموسمي.`,
-    `Hello ${en},`,
-    `You have been hired through *${CONTRACT.company}*, the operator of the seasonal project.`,
-    ``,
-    `*📋 بياناتك | Your details*`,
-    line("الاسم", "Name", ar === en ? ar : `${ar} / ${en}`),
-    line("رقم الهوية/الإقامة", "ID/Iqama", r.id_number),
-    line("الجنسية", "Nationality", r.nationality),
-    line("تاريخ الميلاد", "Date of birth", r.birth_date),
-    line("الجوال", "Mobile", r.phone),
-    line("البنك", "Bank", r.bank_name),
-    line("الآيبان", "IBAN", r.iban),
-    ``,
-    `*📅 التعيين | Hiring*`,
-    line("تاريخ التعيين والمباشرة", "Hiring & start date", r.start_date ? `${r.start_date}${hijri ? ` (${hijri})` : ""}` : ""),
-    line("وقت التعيين", "Hiring time", time),
-    line("المدينة", "City", city),
-    line("المشرف", "Supervisor", r.started_with),
-    `مدة العقد: حتى ${CONTRACT.seasonEndAr} | Contract period: until ${CONTRACT.seasonEndEn}`,
-    ``,
-    `*💼 شروط العمل | Terms*`,
-    `أيام العمل: ${CONTRACT.days} أيام | Working days: ${CONTRACT.days} days`,
-    `ساعات العمل: ${CONTRACT.hours} ساعات يومياً | Working hours: ${CONTRACT.hours} hours per day`,
-    `الراتب: ${CONTRACT.salary} ريال شامل جميع البدلات | Salary: SAR ${CONTRACT.salary}, all allowances included`,
-    ``,
-    `*✍️ المطلوب منك | Action required*`,
-    `راجع بياناتك أعلاه، وإذا كانت صحيحة وتوافق على العقد رد بـ:`,
-    `*موافق وأؤكد صحة البيانات*`,
-    `Please review your details above. If they are correct and you accept this contract, reply:`,
-    `*I agree and confirm my details*`,
-    ``,
-    `إذا في خطأ في بياناتك، رد بالتصحيح. | If anything is wrong, reply with the correction.`,
-  ].filter(l => l !== null).join("\n");
-}
-const waLink = (r) => { const p = normPhone(r.phone); return p ? `https://wa.me/966${p.slice(1)}?text=${encodeURIComponent(contractMessage(r))}` : ""; };
-// Records "sent" / "agreed" on the server and on this phone's copy.
-async function markWa(r, event) {
+/* ---------------- summary PDF for the person who entered the hire ---------------- */
+// Rule: the hired employee never receives the contract or their data. After saving, the person who entered
+// the hire gets a short PDF on their own phone: ID photo, IBAN photo, ID no., name, nationality,
+// account no., IBAN and bank name, in Arabic and English.
+const SUMMARY = [
+  ["id_number", "رقم الإقامة / الهوية", "ID / Iqama No."], ["name_ar", "الاسم (عربي)", "Name (Arabic)"], ["name_en", "الاسم (إنجليزي)", "Name (English)"],
+  ["nationality", "الجنسية", "Nationality"], ["account_number", "رقم الحساب", "Account No."], ["iban", "رقم الآيبان", "IBAN"], ["bank_name", "اسم البنك", "Bank Name"],
+];
+async function summaryPdf(r) {
+  await Promise.all([
+    window.html2canvas || loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"),
+    window.jspdf || loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"),
+  ]);
+  const page = document.createElement("div");
+  page.dir = "rtl";
+  page.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;padding:36px;background:#fff;color:#0b2545;font-family:Tahoma,'Segoe UI',Arial,sans-serif;box-sizing:border-box";
+  const cell = "border:1px solid #d6dde8;padding:8px 10px;text-align:start;vertical-align:middle";
+  const rows = SUMMARY.map(([k, ar, en]) => `<tr><th style="${cell};background:#f4f7fb;width:34%">${ar}<br><span style="font-weight:400;color:#5b6b82;font-size:13px">${en}</span></th>
+    <td style="${cell};font-size:16px" dir="${["id_number", "account_number", "iban", "name_en"].includes(k) ? "ltr" : "auto"}">${escapeHtml(r[k] || "—")}</td></tr>`).join("");
+  const img = (src, ar, en) => `<figure style="flex:1;margin:0;border:1px solid #d6dde8;border-radius:8px;padding:6px;text-align:center">
+    <figcaption style="font-weight:700;font-size:13px;margin-bottom:4px">${ar} / ${en}</figcaption>
+    ${src ? `<img src="${src}" style="max-width:100%;max-height:340px;object-fit:contain">` : `<div style="color:#c0262d;padding:30px 0">—</div>`}</figure>`;
+  page.innerHTML = `<div style="display:flex;justify-content:space-between;border-bottom:3px solid #c9a227;padding-bottom:8px;margin-bottom:14px;font-size:20px"><b>بيانات الموظف</b><b dir="ltr">Employee Details</b></div>
+    <table style="width:100%;border-collapse:collapse;font-size:15px">${rows}</table>
+    <div style="display:flex;gap:12px;margin-top:16px">${img(r.id_image, "صورة الهوية / الإقامة", "ID / Iqama photo")}${img(r.bank_image, "صورة الآيبان", "IBAN photo")}</div>`;
+  document.body.appendChild(page);
   try {
-    const res = await callFunction("device", { action: "wa", id: r.id, event });
-    const loc = (await allRecords()).find(x => x.id === r.id);
-    if (loc) await putRecord({ ...loc, ...(event === "sent" ? { wa_sent_at: res.wa_sent_at } : { agreed_at: res.agreed_at ?? null }) });
-    dashCache.at = 0;
-    return true;
-  } catch (e) { if (event !== "sent") toast(e.message); return false; }
+    await Promise.all([...page.querySelectorAll("img")].map(i => i.complete ? 1 : new Promise(res => { i.onload = i.onerror = res; })));
+    const canvas = await window.html2canvas(page, { scale: 2, backgroundColor: "#ffffff" });
+    const pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4" });
+    const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), k = Math.min(W / canvas.width, H / canvas.height);
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.85), "JPEG", (W - canvas.width * k) / 2, 0, canvas.width * k, canvas.height * k);
+    const fname = `${String(r.name_en || r.name_ar || "Employee").replace(/[\\/:*?"<>|]+/g, " ").trim()} - ${r.id_number || ""}.pdf`;
+    return new File([pdf.output("blob")], fname, { type: "application/pdf" });
+  } finally { page.remove(); }
 }
-// Status pills and buttons, used in the records list and the dashboard table.
-const waStatus = (r) => r.agreed_at ? `<span class="pill" style="background:var(--ok-soft);color:var(--ok)">${t("✅ معتمد — وافق على العقد")}</span>`
-  : r.wa_sent_at ? `<span class="pill gold">${t("⏳ غير معتمد — بانتظار موافقة الموظف")}</span>`
-  : normPhone(r.phone) ? `<span class="pill warn">${t("⏳ غير معتمد — لم يُرسل العقد")}</span>` : "";
-const waButtons = (r) => !normPhone(r.phone) ? "" :
-  `<a class="btn sm" style="background:#25d366;color:#fff;border-color:#25d366" href="${waLink(r)}" target="_blank" rel="noopener" data-wasend="${r.id}">📲 ${t(r.wa_sent_at ? "إعادة إرسال العقد" : "إرسال العقد واتساب")}</a>`
-  + (r.agreed_at ? "" : ` <button class="btn sm" data-waagree="${r.id}">${t("✅ سجّل الموافقة")}</button>`);
-function bindWa(box, recs, rerender) {
-  box.querySelectorAll("[data-wasend]").forEach(a => a.addEventListener("click", async () => {
-    const r = recs.find(x => x.id === a.dataset.wasend); if (r) { await markWa(r, "sent"); rerender(); }
-  }));
-  box.querySelectorAll("[data-waagree]").forEach(b => b.onclick = async () => {
-    const r = recs.find(x => x.id === b.dataset.waagree); if (!r) return;
-    if (!confirm(t("هل رد {name} على واتساب بالموافقة وتأكيد صحة البيانات؟", { name: r.name_ar || r.name_en }))) return;
-    if (await markWa(r, "agreed")) { toast(t("✅ تم تسجيل موافقة {name}", { name: r.name_ar || r.name_en })); rerender(); }
-  });
+// Right after saving a new hire: the PDF is made on this phone; the button shares it (WhatsApp, Files…) or downloads it.
+async function offerPdf(r) {
+  let file;
+  try { file = await summaryPdf(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز ملف PDF")); }
+  $("#pdfWho").textContent = (r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
+  $("#pdfGo").onclick = async () => {
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }); $("#dlgPdf").close(); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    download(file, file.name); $("#dlgPdf").close();
+  };
+  $("#dlgPdf").showModal();
 }
-// Right after saving: offer to send the contract.
-function offerWa(r) {
-  const link = waLink(r); if (!link) return;
-  $("#waWho").textContent = (r.name_ar || r.name_en) + " — " + normPhone(r.phone);
-  const go = $("#waGo"); go.href = link;
-  go.onclick = async () => { $("#dlgWa").close(); await markWa(r, "sent"); renderList(); toast(t("📤 تم فتح واتساب — اضغط إرسال")); };
-  $("#dlgWa").showModal();
-}
-
 /* ---------------- stop an employee ---------------- */
 // Opens the stop dialog; resolves with the chosen date, or null if closed.
 function askStopDate(r) {
@@ -1563,13 +1577,12 @@ async function renderDash() {
       ${barsPanel("حسب من باشر معه", countBy(recs, "started_with"))}
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
-      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? `<th>${t("العقد")}</th>` : ""}${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${waStatus(r)}<br>${waButtons(r)}</td>` : ""}${all ? `<td style="white-space:nowrap"><button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? `<th>${t("موقع الإدخال")}</th>` : ""}${all ? "<th></th>" : ""}</tr></thead><tbody>
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td>${r.geo_lat != null ? `<a href="https://www.google.com/maps?q=${r.geo_lat},${r.geo_lng}" target="_blank" rel="noopener">📍</a>` : "—"}</td>` : ""}${all ? `<td style="white-space:nowrap"><button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
-  bindWa(box, recs, renderDash);
   const pdfAll = box.querySelector("#btnPdfAll");
   if (pdfAll) pdfAll.onclick = () => pdfEmployees(recs);
   box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => pdfEmployees(recs.filter(x => x.id === b.dataset.pdf)));
@@ -1652,7 +1665,7 @@ const XL = [
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
   ["start_date", "Start Date", 13, "date"], ["started_with", "Started With", 20], ["stop_date", "Stop Date", 13, "date"],
   ["status", "Status", 12], ["location", "Location / Branch", 18], ["bank_holder_differs", "Account in Another Name", 14, "yesno"],
-  ["supervisor", "Supervisor", 20], ["region", "Region", 12, "region"], ["district", "City", 14, "district"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"],
+  ["supervisor", "Supervisor", 20], ["region", "Region", 12, "region"], ["district", "City", 14, "district"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"], ["geo", "Entry Location (GPS)", 24, "geo"],
 ];
 const todayISO = () => new Date().toLocaleDateString("en-CA");
 const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
@@ -1668,6 +1681,7 @@ function xlValue(r, [k, , , type]) {
   if (type === "yesno") return v === true || v === "yes" ? "Yes" : "No";
   if (type === "region") return regionName(v, true);
   if (type === "district") return districtName(v, true);
+  if (type === "geo") return r.geo_lat != null ? `${(+r.geo_lat).toFixed(6)},${(+r.geo_lng).toFixed(6)}` : "";
   if (!v) return "";
   if (type === "date") return new Date(String(v).slice(0, 10) + "T00:00:00Z");
   if (type === "datetime") return new Date(v);

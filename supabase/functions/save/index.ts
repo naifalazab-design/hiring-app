@@ -68,6 +68,8 @@ Deno.serve(async (req) => {
     const who = await authorize(body);
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
+    // Rule: only the owner works across regions. A phone must be linked to a person (and so to a region).
+    if (who.device && !who.device.region) return json({ ok: false, error: "no_region" });
 
     // The city may change, but only to another city of the same region.
     const cityIn = (region: string | null, fallback: string | null) => region && DISTRICT_REGION[record.district] === region ? record.district : fallback;
@@ -79,7 +81,7 @@ Deno.serve(async (req) => {
       const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,stopped_at,device_id,supervisor,region,district").eq("id", record.id).maybeSingle();
       if (e0) throw e0;
       if (cur && who.device.role === "manager") {
-        if (who.device.region && cur.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
+        if (cur.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
         editing = cur;   // full edit below; the hire keeps the phone and name that entered it
       } else if (cur) {
         if (cur.device_id !== who.device.id) return json({ ok: false, error: "unauthorized" });
@@ -125,12 +127,31 @@ Deno.serve(async (req) => {
     if (!digits) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
     if (!row.start_date) missing.push("start_date");
+    // Rule: a new hire records where the person entering it was (the phone's GPS). Edits keep the first location.
+    const g = record.geo ?? {};
+    const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
+    if (!had && !geoOk) missing.push("location_gps");
     if (missing.length) return json({ ok: false, error: "missing", missing });
 
+    // Rule: one bank account belongs to one person. The same account may come back only for the same person (a re-hire).
+    const ibanN = row.iban!.replace(/\s/g, "").toUpperCase(), acctN = String(row.account_number ?? "").replace(/\D/g, "");
+    const sameBank: { id_number: string | null }[] = [];
+    for (const [col, v] of [["iban_norm", ibanN], ["account_norm", acctN]]) {
+      if (!v) continue;
+      const { data, error: e3 } = await db.from("employees").select("id_number").neq("id", row.id!).eq(col, v);
+      if (e3) throw e3;
+      sameBank.push(...(data ?? []));
+    }
+    if (sameBank.some((m) => norm(m.id_number) !== norm(row.id_number))) return json({ ok: false, error: "bank_taken" });
+
     const s = staff!;
+    if (!had && geoOk) Object.assign(row, {
+      geo_lat: g.lat, geo_lng: g.lng, geo_accuracy: typeof g.accuracy === "number" && Number.isFinite(g.accuracy) ? Math.round(g.accuracy) : null,
+      geo_at: new Date().toISOString(),
+    });
     if (who.device) {
-      // A phone linked to a person hires only inside that person's region.
-      if (who.device.region && s.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
+      // A phone hires only inside its own person's region.
+      if (s.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
       if (editing) { row.device_id = editing.device_id; row.supervisor = editing.supervisor; }
       else { row.device_id = who.device.id; row.supervisor = who.device.name; }
     } else row.supervisor = row.supervisor || "المدير";
