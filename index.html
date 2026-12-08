@@ -1577,7 +1577,8 @@ async function renderList() {
 // account no., IBAN and bank name, in Arabic and English.
 const SUMMARY = [
   ["id_number", "رقم الإقامة / الهوية", "ID / Iqama No."], ["name_ar", "الاسم (عربي)", "Name (Arabic)"], ["name_en", "الاسم (إنجليزي)", "Name (English)"],
-  ["nationality", "الجنسية", "Nationality"], ["account_number", "رقم الحساب", "Account No."], ["iban", "رقم الآيبان", "IBAN"], ["bank_name", "اسم البنك", "Bank Name"],
+  ["nationality", "الجنسية", "Nationality"], ["phone", "رقم الجوال", "Mobile No."], ["started_with", "المشرف المعيِّن", "Hiring Supervisor"],
+  ["account_number", "رقم الحساب", "Account No."], ["iban", "رقم الآيبان", "IBAN"], ["bank_name", "اسم البنك", "Bank Name"],
 ];
 async function summaryPdf(r) {
   await Promise.all([
@@ -1588,8 +1589,8 @@ async function summaryPdf(r) {
   page.dir = "rtl";
   page.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;padding:36px;background:#fff;color:#0b2545;font-family:Tahoma,'Segoe UI',Arial,sans-serif;box-sizing:border-box";
   const cell = "border:1px solid #d6dde8;padding:8px 10px;text-align:start;vertical-align:middle";
-  const rows = SUMMARY.map(([k, ar, en]) => `<tr><th style="${cell};background:#f4f7fb;width:34%">${ar}<br><span style="font-weight:400;color:#5b6b82;font-size:13px">${en}</span></th>
-    <td style="${cell};font-size:16px" dir="${["id_number", "account_number", "iban", "name_en"].includes(k) ? "ltr" : "auto"}">${escapeHtml(r[k] || "—")}</td></tr>`).join("");
+  const rows = SUMMARY.map(([k, ar, en]) => `<tr><th style="${cell};background:#f4f7fb;width:34%">${ar}<br><span dir="ltr" style="font-weight:400;color:#5b6b82;font-size:13px">${en}</span></th>
+    <td style="${cell};font-size:16px" dir="${["id_number", "account_number", "iban", "name_en", "phone"].includes(k) ? "ltr" : "auto"}">${escapeHtml(r[k] || "—")}</td></tr>`).join("");
   const img = (src, ar, en) => `<figure style="flex:1;margin:0;border:1px solid #d6dde8;border-radius:8px;padding:6px;text-align:center">
     <figcaption style="font-weight:700;font-size:13px;margin-bottom:4px">${ar} / ${en}</figcaption>
     ${src ? `<img src="${src}" style="max-width:100%;max-height:340px;object-fit:contain">` : `<div style="color:#c0262d;padding:30px 0">—</div>`}</figure>`;
