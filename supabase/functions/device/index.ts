@@ -30,6 +30,14 @@ const DISTRICT_REGION: Record<string, string> = {
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
 const MANAGER_TITLES = ["area manager", "field manager"];
+// What a user may see or do (yes/no), set by the owner per device. Unset items follow the user's level.
+const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export"];
+const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
+  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false },
+  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true },
+};
+const permsOf = (d: { role?: string | null; perms?: Record<string, boolean> | null } | null) =>
+  ({ ...PERM_DEFAULTS[d?.role === "manager" ? "manager" : "supervisor"], ...(d?.perms ?? {}) });
 // Saudi mobile kept as 05XXXXXXXX ("" = none, null = invalid).
 function saPhone(v: unknown): string | null {
   const d = String(v ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
@@ -58,7 +66,7 @@ const hasProfile = (d: { employee_no?: string | null; email?: string | null; pho
 
 async function deviceByToken(token: unknown) {
   if (!validToken(token)) return null;
-  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id,employee_no,email,phone").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id,employee_no,email,phone,perms").eq("token_hash", await sha256(token)).maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -74,7 +82,7 @@ Deno.serve(async (req) => {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
       if (dev || action === "status") {
-        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev) });
+        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev) });
       }
       const name = String(body.name ?? "").trim().slice(0, 60);
       const p = profileOf(body);
@@ -129,15 +137,18 @@ Deno.serve(async (req) => {
     // Rule: only the owner sees more than one region. A management phone sees its own region only,
     // and a phone not linked to a person (no region) sees nothing.
     let region: string | null = null;
+    let can: Record<string, boolean> = Object.fromEntries(PERM_KEYS.map((k) => [k, true]));   // the owner can do everything
     if (!owner) {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved" || dev.role !== "manager") return json({ ok: false, error: "unauthorized" });
       if (!dev.region) return json({ ok: false, error: "no_region" });
       region = dev.region;
+      can = permsOf(dev);
     }
 
     // ----- owner (all) or manager (own region): hires -----
     if (action === "employees") {
+      if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
         .select("id,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at")
         .order("created_at", { ascending: false });
@@ -148,6 +159,7 @@ Deno.serve(async (req) => {
     }
     if (action === "stop") {
       if (!UUID.test(body.id) || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
+      if (!can.stop) return json({ ok: false, error: "no_permission" });
       const { data: cur, error } = await db.from("employees").select("start_date,region").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!cur) return json({ ok: false, error: "bad_request" });
@@ -222,14 +234,23 @@ Deno.serve(async (req) => {
       return json({ ok: true, photos });
     }
     if (action === "list") {
-      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,created_at,decided_at,last_seen").order("created_at", { ascending: false });
+      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,perms,created_at,decided_at,last_seen").order("created_at", { ascending: false });
       if (error) throw error;
-      return json({ ok: true, devices: data });
+      return json({ ok: true, devices: (data ?? []).map((d) => ({ ...d, perms: permsOf(d) })) });
     }
     if (action === "set_role") {
       // The access level is the owner's choice only: "supervisor" = normal user, "manager" = management.
       if (!UUID.test(body.id) || !["supervisor", "manager"].includes(body.role)) return json({ ok: false, error: "bad_request" });
-      const { error } = await db.from("devices").update({ role: body.role }).eq("id", body.id);
+      // A new level starts from that level's defaults.
+      const { error } = await db.from("devices").update({ role: body.role, perms: null }).eq("id", body.id);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+    if (action === "set_perms") {
+      // The owner turns each item on or off for one user.
+      if (!UUID.test(body.id) || typeof body.perms !== "object" || !body.perms) return json({ ok: false, error: "bad_request" });
+      const perms = Object.fromEntries(PERM_KEYS.filter((k) => typeof body.perms[k] === "boolean").map((k) => [k, body.perms[k]]));
+      const { error } = await db.from("devices").update({ perms }).eq("id", body.id);
       if (error) throw error;
       return json({ ok: true });
     }

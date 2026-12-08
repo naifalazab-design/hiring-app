@@ -374,6 +374,19 @@
   </form>
 </dialog>
 
+<dialog id="dlgPerms">
+  <form method="dialog">
+    <h3>⚙ صلاحيات <span id="permsWho" dir="auto"></span></h3>
+    <p class="small" style="margin:0 0 10px">اختر لكل بند: يظهر له (نعم) أو لا يظهر (لا).</p>
+    <div id="permsList"></div>
+    <p class="small" id="permsNote" style="margin:10px 0 0;color:var(--warn)"></p>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn primary" type="button" id="permsSave">✔ حفظ الصلاحيات</button>
+      <button class="btn" value="cancel">إلغاء</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgGeo">
   <form method="dialog">
     <h3>📍 لازم نحدد موقعك قبل الحفظ</h3>
@@ -534,7 +547,11 @@ const EN = {
   "✓ تم الحفظ — أرسل العقد للموظف": "✓ Saved — send the contract to the employee", "📲 إرسال العقد على واتساب": "📲 Send contract on WhatsApp", "لاحقاً": "Later",
   "الرقم الوظيفي": "Employee No.", "إيميل الشركة": "Company e-mail", "رقم الجوال": "Mobile", "أكمل بياناتك": "Complete your details",
   "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق.": "Your employee number, company e-mail and mobile are required before using the app.",
-  "جهازك غير مربوط بمنطقة": "Your device isn't linked to a region", "اختر المنطقة أولاً": "Choose the region first", "📍 المنطقة": "📍 Region", "بدون منطقة": "No region", "✓ تم تغيير المنطقة": "✓ Region changed", "بانتظار المالك يحدد منطقة جهازك. لا تظهر أي بيانات قبل ذلك.": "Waiting for the owner to set your device's region. No data is shown until then.", "بانتظار المالك يربط جهازك بشخص من فريق الإدارة (المنطقة). لا تظهر أي بيانات قبل الربط.": "Waiting for the owner to link your device to a person on the team (region). No data is shown until then.",
+  "جهازك غير مربوط بمنطقة": "Your device isn't linked to a region", "⚙ الصلاحيات": "⚙ Permissions", "نعم": "Yes", "لا": "No", "✔ حفظ الصلاحيات": "✔ Save permissions", "✓ تم حفظ الصلاحيات": "✓ Permissions saved",
+  "اختر لكل بند: يظهر له (نعم) أو لا يظهر (لا).": "For each item: shown to this user (Yes) or not (No).", "هذه الخدمة غير مفعّلة لك — تواصل مع المالك": "This isn't turned on for you — contact the owner",
+  "📍 تحديد الموقع (GPS) عند حفظ موظف جديد": "📍 Location (GPS) when saving a new hire", "📄 ملف PDF للموظف بعد الحفظ": "📄 Employee PDF after saving", "⛔ إيقاف الموظفين": "⛔ Stop employees",
+  "📊 لوحة المتابعة (موظفي منطقته)": "📊 Dashboard (their region's hires)", "✏ تعديل بيانات الموظفين": "✏ Edit employees", "⬇ تنزيل Excel والتقرير اليومي": "⬇ Excel download and daily report",
+  "لوحة المتابعة والتعديل والتنزيل لمستوى الإدارة فقط — غيّر المستوى إلى «إدارة» لتفعيلها.": "Dashboard, editing and downloads are for management level only — change the level to Management to turn them on.", "اختر المنطقة أولاً": "Choose the region first", "📍 المنطقة": "📍 Region", "بدون منطقة": "No region", "✓ تم تغيير المنطقة": "✓ Region changed", "بانتظار المالك يحدد منطقة جهازك. لا تظهر أي بيانات قبل ذلك.": "Waiting for the owner to set your device's region. No data is shown until then.", "بانتظار المالك يربط جهازك بشخص من فريق الإدارة (المنطقة). لا تظهر أي بيانات قبل الربط.": "Waiting for the owner to link your device to a person on the team (region). No data is shown until then.",
   "إرسال البيانات": "Send details", "✓ تم حفظ بياناتك": "✓ Your details were saved", "الرقم الوظيفي غير صحيح": "Employee number is not valid", "إيميل الشركة غير صحيح": "Company e-mail is not valid",
   "✓ تم الحفظ — ملف الموظف PDF": "✓ Saved — employee PDF", "📄 حفظ / مشاركة PDF": "📄 Save / share PDF", "إغلاق": "Close",
   "ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.": "Summary of the employee's details with the ID and IBAN photos (Arabic / English) — save it on your phone or send it to your own number. Never sent to the employee.",
@@ -653,6 +670,9 @@ const unlinked = () => !isAdmin() && access === "approved" && !getSetting("regio
 // · supervisor (Supervisor/Team Leader: only their own). Role, region and city come from the staff roster.
 const getRole = () => isAdmin() ? "owner" : getSetting("role") === "manager" ? "manager" : "supervisor";
 const canSeeAll = () => getRole() !== "supervisor";
+// What the owner allowed this user (yes/no per item); the owner can do everything.
+const myPerms = () => { try { return JSON.parse(getSetting("perms") || "{}"); } catch { return {}; } };
+const can = (k) => isAdmin() || !!myPerms()[k];
 const ROLE_LABEL = { owner: "👑 المالك", manager: "★ إدارة", supervisor: "👤 مستخدم عادي" };
 // The company's 4 regions and their cities: [code, Arabic, English]. The code is what's stored.
 // Each person on the staff roster belongs to one region and city; their hires go there automatically.
@@ -709,9 +729,10 @@ function renderGate() {
   document.body.dataset.role = getRole();
   $("#gate").hidden = open;
   $("#tabDevices").hidden = !isAdmin();
-  $("#tabStaff").hidden = !open || !canSeeAll();   // management: the daily report; the owner also manages the team
+  $("#tabStaff").hidden = !open || !(isAdmin() || (canSeeAll() && can("export")));   // the daily report; the owner also manages the team
   $("#staffPanel").hidden = !isAdmin();
-  $("#dash").hidden = !canSeeAll();   // normal users: only the simple list of their own hires
+  $("#dash").hidden = !canSeeAll() || !can("dash");   // normal users: only the simple list of their own hires
+  $("#btnXlsx").hidden = !can("export");
   $("#listTitle").textContent = t(canSeeAll() ? "سجلات هذا الجهاز" : "الموظفين اللي عيّنتهم");
   const who = isAdmin() ? "" : getSetting("supervisor");
   $("#roleChip").hidden = !open;
@@ -738,6 +759,7 @@ async function checkAccess() {
     if (getSetting("region") !== (data.region || "")) dashCache.at = 0;
     setSetting("region", data.region || ""); setSetting("district", data.district || ""); setSetting("staff_id", data.staff_id || "");
     setSetting("profile", data.status === "none" || data.profile ? "" : "no");
+    if (getSetting("perms") !== JSON.stringify(data.perms || {})) { setSetting("perms", JSON.stringify(data.perms || {})); dashCache.at = 0; }
   } catch { if (access !== "approved") access = "offline"; }   // approved phones keep working offline
   renderGate();
   if (access === "approved") loadRoster();
@@ -840,6 +862,7 @@ function renderDevices(devs) {
         : `<select class="region-sel" data-level="${d.id}" aria-label="${t("مستوى المستخدم")}">
             <option value="supervisor"${roleOf(d) === "supervisor" ? " selected" : ""}>${t("👤 مستخدم عادي")}</option>
             <option value="manager"${roleOf(d) === "manager" ? " selected" : ""}>${t("★ إدارة")}</option></select>`}
+        ${d.status === "approved" ? `<button class="btn sm" type="button" data-perms="${d.id}">${t("⚙ الصلاحيات")}</button>` : ""}
         ${d.status !== "rejected" ? `<button class="btn sm danger" data-dec="rejected" data-id="${d.id}">${t(d.status === "approved" ? "إلغاء الموافقة" : "رفض")}</button>` : ""}
       </div>
     </div>`).join("");
@@ -867,6 +890,7 @@ function renderDevices(devs) {
     catch (e) { toast(e.message); }
     loadDevices();
   });
+  box.querySelectorAll("[data-perms]").forEach(b => b.onclick = () => openPerms(devs.find(x => x.id === b.dataset.perms)));
   box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
     if (b.dataset.dec === "rejected") {
       if (!confirm(t("منع هذا الجهاز من الدخول؟"))) return;
@@ -878,6 +902,36 @@ function renderDevices(devs) {
     await link(b.dataset.id, box.querySelector(`select[data-reg="${b.dataset.id}"]`)?.value, b.dataset.role);
     b.disabled = false; loadDevices();
   });
+}
+
+/* ---------------- owner: what each user sees (yes / no) ---------------- */
+// [key, label, management only]. The server enforces the same list.
+const PERM_ITEMS = [
+  ["gps", "📍 تحديد الموقع (GPS) عند حفظ موظف جديد", false],
+  ["pdf", "📄 ملف PDF للموظف بعد الحفظ", false],
+  ["stop", "⛔ إيقاف الموظفين", false],
+  ["dash", "📊 لوحة المتابعة (موظفي منطقته)", true],
+  ["edit", "✏ تعديل بيانات الموظفين", true],
+  ["export", "⬇ تنزيل Excel والتقرير اليومي", true],
+];
+function openPerms(d) {
+  if (!d) return;
+  const mgr = d.role === "manager", p = d.perms || {};
+  $("#permsWho").textContent = d.name;
+  $("#permsList").innerHTML = PERM_ITEMS.map(([k, label, mgrOnly]) => `
+    <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px">
+      <span>${t(label)}</span>
+      <select class="region-sel" data-perm="${k}" ${mgrOnly && !mgr ? "disabled" : ""} style="width:auto">
+        <option value="yes"${p[k] && !(mgrOnly && !mgr) ? " selected" : ""}>${t("نعم")}</option>
+        <option value="no"${p[k] && !(mgrOnly && !mgr) ? "" : " selected"}>${t("لا")}</option>
+      </select></label>`).join("");
+  $("#permsNote").textContent = mgr ? "" : t("لوحة المتابعة والتعديل والتنزيل لمستوى الإدارة فقط — غيّر المستوى إلى «إدارة» لتفعيلها.");
+  $("#permsSave").onclick = async () => {
+    const perms = Object.fromEntries([...$("#permsList").querySelectorAll("select[data-perm]")].filter(s => !s.disabled).map(s => [s.dataset.perm, s.value === "yes"]));
+    try { await callFunction("device", { action: "set_perms", id: d.id, perms }); toast(t("✓ تم حفظ الصلاحيات")); $("#dlgPerms").close(); loadDevices(); }
+    catch (e) { toast(e.message); }
+  };
+  $("#dlgPerms").showModal();
 }
 
 /* ---------------- owner: the management team (who hires) ---------------- */
@@ -1098,6 +1152,7 @@ const SERVER_ERRORS = {
   no_region: "جهازك غير مربوط بمنطقة — تواصل مع المالك",
   need_staff: "اختر الشخص من القائمة أولاً",
   need_region: "اختر المنطقة أولاً",
+  no_permission: "هذه الخدمة غير مفعّلة لك — تواصل مع المالك",
   profile_missing: "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد",
 };
 async function callFunction(name, body) {
@@ -1234,9 +1289,10 @@ form.addEventListener("submit", async (ev) => {
     if (age == null && !confirm(t("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟"))) return;
     if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
   } else if (d.stop_date && d.start_date && d.stop_date < d.start_date) return showReject(["تاريخ الإيقاف قبل تاريخ المباشرة"]);
-  // Rule: a new hire records where the person entering it is (GPS). Without it nothing is saved.
+
+  // Location (GPS): asked only when the owner turned it on for this user.
   let geo = prev?.geo || null;
-  if (!prev) {
+  if (!prev && !isAdmin() && myPerms().gps) {
     toast(t("📍 جاري تحديد موقعك…"));
     geo = await ensureGeo();
     if (!geo) return;   // the person closed the location helper: nothing is saved
@@ -1267,7 +1323,7 @@ form.addEventListener("submit", async (ev) => {
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
-  if (res.ok && !prev) offerPdf(rec);   // new hire: the summary PDF for the person who entered it (never sent to the employee)
+  if (res.ok && !prev && can("pdf")) offerPdf(rec);   // new hire: the summary PDF for the person who entered it (never sent to the employee)
 });
 
 /* ---------------- refusals: shown in red, with every reason ---------------- */
@@ -1454,7 +1510,7 @@ async function renderMine() {
         <div class="meta"><span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t("، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions">${r.stop_date || r.pending ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
+      <div class="actions">${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
     </div>`).join("");
   box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
     const r = recs.find(x => x.id === b.dataset.mstop); if (!r) return;
@@ -1496,7 +1552,7 @@ async function renderList() {
         </div>
       </div>
       <div class="actions">
-        ${r.stop_date ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
+        ${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
       </div>
     </div>`).join("");
@@ -1608,7 +1664,7 @@ function barsPanel(title, pairs) {
 }
 const isYes = (v) => v === true || v === "yes";
 async function renderDash() {
-  if (!canSeeAll()) { $("#dash").innerHTML = ""; return; }
+  if (!canSeeAll() || !can("dash")) { $("#dash").innerHTML = ""; return; }
   const box = $("#dash");
   let d;
   try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
@@ -1661,8 +1717,8 @@ async function renderDash() {
       ${barsPanel("حسب من باشر معه", countBy(recs, "started_with"))}
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
-      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? `<th>${t("موقع الإدخال")}</th>` : ""}${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td>${r.geo_lat != null ? `<a href="https://www.google.com/maps?q=${r.geo_lat},${r.geo_lng}" target="_blank" rel="noopener">📍</a>` : "—"}</td>` : ""}${all ? `<td style="white-space:nowrap"><button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
@@ -1749,7 +1805,7 @@ const XL = [
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
   ["start_date", "Start Date", 13, "date"], ["started_with", "Started With", 20], ["stop_date", "Stop Date", 13, "date"],
   ["status", "Status", 12], ["location", "Location / Branch", 18], ["bank_holder_differs", "Account in Another Name", 14, "yesno"],
-  ["supervisor", "Supervisor", 20], ["region", "Region", 12, "region"], ["district", "City", 14, "district"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"], ["geo", "Entry Location (GPS)", 24, "geo"],
+  ["supervisor", "Supervisor", 20], ["region", "Region", 12, "region"], ["district", "City", 14, "district"], ["notes", "Notes", 30], ["created_at", "Entered At", 18, "datetime"],
 ];
 const todayISO = () => new Date().toLocaleDateString("en-CA");
 const isActive = (r) => !r.stop_date || r.stop_date > todayISO();

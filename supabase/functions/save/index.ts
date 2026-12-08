@@ -19,6 +19,14 @@ const DISTRICT_REGION: Record<string, string> = {
   dammam: "east", jubail: "east",
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
+// What a user may see or do (yes/no), set by the owner per device. Unset items follow the user's level.
+const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export"];
+const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
+  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false },
+  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true },
+};
+const permsOf = (d: { role?: string | null; perms?: Record<string, boolean> | null } | null) =>
+  ({ ...PERM_DEFAULTS[d?.role === "manager" ? "manager" : "supervisor"], ...(d?.perms ?? {}) });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -29,7 +37,7 @@ async function authorize(body: { passcode?: string; device_token?: string }) {
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.device_token));
   const hash = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const { data } = await db.from("devices").select("id,name,status,region,role").eq("token_hash", hash).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region,role,perms").eq("token_hash", hash).maybeSingle();
   if (data?.status !== "approved") return null;
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return { admin: false, device: data };
@@ -70,6 +78,7 @@ Deno.serve(async (req) => {
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
     // Rule: only the owner works across regions. A phone must be linked to a person (and so to a region).
     if (who.device && !who.device.region) return json({ ok: false, error: "no_region" });
+    const can = who.device ? permsOf(who.device) : null;   // null = the owner (everything)
 
     // The city may change, but only to another city of the same region.
     const cityIn = (region: string | null, fallback: string | null) => region && DISTRICT_REGION[record.district] === region ? record.district : fallback;
@@ -80,11 +89,12 @@ Deno.serve(async (req) => {
     if (who.device) {
       const { data: cur, error: e0 } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,stopped_at,device_id,supervisor,region,district").eq("id", record.id).maybeSingle();
       if (e0) throw e0;
-      if (cur && who.device.role === "manager") {
+      if (cur && who.device.role === "manager" && can!.edit) {
         if (cur.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
         editing = cur;   // full edit below; the hire keeps the phone and name that entered it
       } else if (cur) {
-        if (cur.device_id !== who.device.id) return json({ ok: false, error: "unauthorized" });
+        if (!can!.stop) return json({ ok: false, error: "no_permission" });
+        if (cur.device_id !== who.device.id && !(who.device.role === "manager" && cur.region === who.device.region)) return json({ ok: false, error: "unauthorized" });
         const district = cityIn(cur.region, cur.district);
         const stop = /^\d{4}-\d{2}-\d{2}$/.test(record.stop_date ?? "") ? record.stop_date : null;
         if (stop && cur.start_date && stop < cur.start_date) return json({ ok: false, error: "bad_dates" });
@@ -127,10 +137,10 @@ Deno.serve(async (req) => {
     if (!digits) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
     if (!row.start_date) missing.push("start_date");
-    // Rule: a new hire records where the person entering it was (the phone's GPS). Edits keep the first location.
+    // Location: required for a new hire only when the owner turned "GPS" on for this user; otherwise kept if sent.
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
-    if (!had && !geoOk) missing.push("location_gps");
+    if (!had && can?.gps && !geoOk) missing.push("location_gps");
     if (missing.length) return json({ ok: false, error: "missing", missing });
 
     // Rule: one bank account belongs to one person. The same account may come back only for the same person (a re-hire).
