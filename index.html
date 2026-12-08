@@ -66,7 +66,7 @@
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
   @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
   label { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; }
-  input[type=text], input[type=tel], input[type=date], input[type=password], textarea, select {
+  input[type=text], input[type=tel], input[type=date], input[type=password], input[type=email], input[type=number], textarea, select {
     width: 100%; margin-top: 4px; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; transition: .15s;
   }
   input:focus, textarea:focus { outline: none; border-color: #8fb1e3; box-shadow: 0 0 0 4px rgba(18,58,107,.1); background: #fff; }
@@ -142,6 +142,7 @@
   .tg-row:hover { background: var(--field); }
   .tg-row[data-reg] { cursor: pointer; }
   .tg-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tg-when { display: block; font-weight: 600; font-size: 11px; line-height: 1.4; color: var(--muted); margin-top: 1px; white-space: normal; }
   .tg-num { font-size: 13px; color: var(--muted); white-space: nowrap; } .tg-num b { color: var(--ink); font-size: 15px; } .tg-num small { margin-inline-start: 4px; }
   .bl { position: relative; height: 12px; background: #e3eaf4; border-radius: 4px; }
   .bl.big { height: 22px; border-radius: 6px; }
@@ -280,13 +281,41 @@
   .review input[readonly]:focus { outline: none; }
   .review input[readonly].flag { background: var(--warn-soft) !important; padding-inline: 8px; }
   .review input[readonly][value=""]:not(:focus)::placeholder { color: var(--muted); }
+  /* ===== Polish: layout, focus, motion, employee cards ===== */
+  body { font-variant-numeric: tabular-nums; }
+  .bar, .tabs { max-width: 1180px; }
+  main { max-width: 1180px; }
+  #tab-new, #tab-list, #tab-devices { max-width: 920px; margin-inline: auto; }
+  main > section:not([hidden]) { animation: rise .22s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { main > section:not([hidden]) { animation: none; } }
+  .season-tag { display: inline-block; margin-top: 2px; margin-inline-end: 6px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.72); }
+  select:focus { outline: none; border-color: #8fb1e3; box-shadow: 0 0 0 4px rgba(18,58,107,.1); background-color: #fff; }
+  .btn:focus-visible, .tab:focus-visible, [role="button"]:focus-visible { outline: 3px solid rgba(201,162,39,.55); outline-offset: 2px; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .card h2 { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .empty::before { content: "🗂"; display: block; font-size: 30px; margin-bottom: 6px; opacity: .7; }
+  /* Employee cards: initials, a status stripe and clear meta chips */
+  .rec.emp { grid-template-columns: auto minmax(0, 1fr) auto; border-inline-start: 4px solid var(--ok); }
+  .rec.emp.off { border-inline-start-color: var(--danger); background: linear-gradient(90deg, rgba(253,236,236,.35), #fff 40%); }
+  .rec.emp.pend { border-inline-start-color: var(--warn); }
+  .av { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 17px; color: var(--navy); background: linear-gradient(135deg, var(--brand-soft), #dbe7f8); flex: none; }
+  .rec.emp.off .av { color: var(--danger); background: var(--danger-soft); }
+  .rec.emp .meta span { background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 1px 8px; }
+  @media (max-width: 640px) {
+    .rec.emp { grid-template-columns: auto minmax(0, 1fr); }
+    .rec.emp .actions { grid-column: 1 / -1; }
+    /* Save stays in reach on phones */
+    #tab-new > form > .actions { position: sticky; bottom: 0; z-index: 6; margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
+    #tab-new > form > .actions #btnSave { flex: 1; justify-content: center; }
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
     <div class="logo" aria-hidden="true">🌙</div>
-    <div class="brand"><h1>بيانات تعيين الموظفين</h1><span class="role-chip" id="roleChip" hidden></span></div>
+    <div class="brand"><h1>بيانات تعيين الموظفين</h1><span class="season-tag">موسم رمضان 2027</span><span class="role-chip" id="roleChip" hidden></span></div>
     <button class="btn sm" id="btnInstall" type="button" hidden>📲 تثبيت</button>
     <button class="btn sm" id="btnLang" type="button" lang="en">English</button>
     <button class="btn sm" id="btnSettings" type="button">⚙ الإعدادات</button>
@@ -522,9 +551,9 @@
 
 <dialog id="dlgPdf">
   <form method="dialog">
-    <h3>✓ تم الحفظ — ملف الموظف PDF</h3>
+    <h3 id="pdfTitle">✓ تم الحفظ — ملف الموظف PDF</h3>
     <p id="pdfWho" style="margin:0 0 6px;font-weight:700" dir="auto"></p>
-    <p class="small" style="margin:0 0 14px">ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.</p>
+    <p class="small" id="pdfNote" style="margin:0 0 14px">ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف.</p>
     <div class="actions">
       <button class="btn primary" type="button" id="pdfGo">📄 حفظ / مشاركة PDF</button>
       <button class="btn" value="later">إغلاق</button>
@@ -588,6 +617,10 @@ const EN = {
   "و{n} مدن أخرى": "and {n} more", "كل المدن على المسار": "All cities on track", "المدن حسب المنطقة": "Cities by region", "إخفاء التعديل": "Hide editing", "✏ تعديل الأهداف": "✏ Edit targets",
   "كل المنطقة": "whole region", "تجاوز الهدف بـ {n}": "Over target by {n}", "اكتمل الهدف": "Target reached", "باقي {n} للوصول للهدف": "{n} short of target",
   "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
+  "تاريخ البدء المتوقع": "Expected start date", "بدأ": "started", "المشرف:": "Supervisor:", "الجوال": "Mobile",
+  "موسم رمضان 2027": "Ramadan 2027 season",
+  "⛔ تم الإيقاف — أرسل الإشعار للمشرف": "⛔ Stopped — send the notice to the supervisor",
+  "إشعار إيقاف (عربي / English) فيه تاريخ المباشرة وتاريخ الإيقاف — أرسله للمشرف المسؤول {sup}. لا يُرسل للموظف.": "Stop notice (Arabic / English) with the start and stop dates — send it to the responsible supervisor {sup}. Not sent to the employee.",
   "تجاوز الهدف في": "Over target in", "لم يصل للهدف": "Below target", "رقم غير صحيح": "Invalid number", "✓ تم تحديث الهدف": "✓ Target updated", "إغلاق": "Close",
   "{n} مدينة/منطقة في الملف — المجموع {s} — سيتغير {c}": "{n} cities/regions in the file — total {s} — {c} will change", "{w} موجة · من {s} إلى {e}": "{w} waves · {s} to {e}",
   "«لازم يكون معيَّن» = التعيين الجديد لكل الموجات اللي تبدأ لين تاريخ الانطلاقة القادمة. المنقولون من موجة سابقة ما يُحسبون تعيين جديد.": "\"Must be hired\" = new hires for every wave starting by the next launch date. People moved from an earlier wave don't count as new hires.",
@@ -1675,7 +1708,8 @@ async function renderMine() {
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
   box.innerHTML = recs.map(r => `
-    <div class="rec">
+    <div class="rec emp ${r.pending ? "pend" : r.stop_date ? "off" : ""}">
+      <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
       <div>
         <div class="name">${escapeHtml(nm(r))}
           ${r.pending ? `<span class="pill warn">${t("⏳ لم يُرسل بعد")}</span>`
@@ -1693,6 +1727,7 @@ async function renderMine() {
     if (!res.ok) await putRecord({ ...slim(r), stop_date: date, sent: false });   // offline: send later
     toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
     renderList();
+    if (res.ok) offerStopNotice({ ...r, stop_date: date });
   });
 }
 
@@ -1712,7 +1747,8 @@ async function renderList() {
   const box = $("#records");
   if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
   box.innerHTML = recs.map(r => `
-    <div class="rec">
+    <div class="rec emp ${!r.sent ? "pend" : r.stop_date ? "off" : ""}">
+      <div class="av" aria-hidden="true">${escapeHtml(((lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) || "?").trim().charAt(0))}</div>
       <div>
         <div class="name">${escapeHtml(lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en)} ${r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill">${t("على رأس العمل")}</span>`} ${r.sent ? `<span class="pill">${t("✓ أُرسل")}</span>` : `<span class="pill off">${t("⏳ لم يُرسل")}</span>`} ${r.bank_holder_differs ? `<span class="pill" style="background:var(--warn-soft);color:var(--warn)">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
         <div class="meta">
@@ -1720,6 +1756,8 @@ async function renderList() {
           <span>${escapeHtml(r.nationality)}</span>
           <span>🏦 ${escapeHtml(r.bank_name)}</span>
           <span>📅 ${t("مباشرة:")} ${escapeHtml(r.start_date)}</span>
+          ${r.phone ? `<span dir="ltr">📱 ${escapeHtml(r.phone)}</span>` : ""}
+          <span>🧑‍💼 ${t("المشرف:")} ${escapeHtml(r.supervisor || "—")}</span>
           <span>👤 ${t("مع:")} ${escapeHtml(r.started_with)}</span>
           ${r.stop_date ? `<span>⛔ ${t("إيقاف:")} ${escapeHtml(r.stop_date)}</span>` : ""}
         </div>
@@ -1737,6 +1775,7 @@ async function renderList() {
     if (!res.ok) await putRecord({ ...r, stop_date: date, sent: false });   // offline: send later
     dashCache.at = 0; renderList(); renderDash();
     toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: r.name_ar || r.name_en }));
+    if (res.ok) offerStopNotice({ ...r, stop_date: date });
   });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
@@ -1750,10 +1789,15 @@ async function renderList() {
 // account no., IBAN and bank name, in Arabic and English.
 const SUMMARY = [
   ["id_number", "رقم الإقامة / الهوية", "ID / Iqama No."], ["name_ar", "الاسم (عربي)", "Name (Arabic)"], ["name_en", "الاسم (إنجليزي)", "Name (English)"],
-  ["nationality", "الجنسية", "Nationality"], ["phone", "رقم الجوال", "Mobile No."], ["started_with", "المشرف المعيِّن", "Hiring Supervisor"],
+  ["nationality", "الجنسية", "Nationality"], ["phone", "رقم الجوال", "Mobile No."], ["supervisor", "المشرف المسؤول", "Responsible Supervisor"],
+  ["started_with", "باشر مع", "Started With"], ["start_date", "تاريخ المباشرة", "Start Date"],
   ["account_number", "رقم الحساب", "Account No."], ["iban", "رقم الآيبان", "IBAN"], ["bank_name", "اسم البنك", "Bank Name"],
 ];
-async function summaryPdf(r) {
+const LTR_FIELDS = ["id_number", "account_number", "iban", "name_en", "phone", "start_date", "stop_date"];
+const supName = (r) => r.supervisor || getSetting("supervisor") || "المدير";
+const pdfName = (r, tag) => `${String(r.name_en || r.name_ar || "Employee").replace(/[\\/:*?"<>|]+/g, " ").trim()} - ${r.id_number || ""}${tag ? " - " + tag : ""}.pdf`;
+// One A4 page: a bilingual title, a two-language table of fields, then any extra HTML (photos, notes).
+async function bilingualPdf(titleAr, titleEn, fields, r, extra, fname, accent = "#c9a227") {
   await Promise.all([
     window.html2canvas || loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"),
     window.jspdf || loadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"),
@@ -1762,14 +1806,11 @@ async function summaryPdf(r) {
   page.dir = "rtl";
   page.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;padding:36px;background:#fff;color:#0b2545;font-family:Tahoma,'Segoe UI',Arial,sans-serif;box-sizing:border-box";
   const cell = "border:1px solid #d6dde8;padding:8px 10px;text-align:start;vertical-align:middle";
-  const rows = SUMMARY.map(([k, ar, en]) => `<tr><th style="${cell};background:#f4f7fb;width:34%">${ar}<br><span dir="ltr" style="font-weight:400;color:#5b6b82;font-size:13px">${en}</span></th>
-    <td style="${cell};font-size:16px" dir="${["id_number", "account_number", "iban", "name_en", "phone"].includes(k) ? "ltr" : "auto"}">${escapeHtml(r[k] || "—")}</td></tr>`).join("");
-  const img = (src, ar, en) => `<figure style="flex:1;margin:0;border:1px solid #d6dde8;border-radius:8px;padding:6px;text-align:center">
-    <figcaption style="font-weight:700;font-size:13px;margin-bottom:4px">${ar} / ${en}</figcaption>
-    ${src ? `<img src="${src}" style="max-width:100%;max-height:340px;object-fit:contain">` : `<div style="color:#c0262d;padding:30px 0">—</div>`}</figure>`;
-  page.innerHTML = `<div style="display:flex;justify-content:space-between;border-bottom:3px solid #c9a227;padding-bottom:8px;margin-bottom:14px;font-size:20px"><b>بيانات الموظف</b><b dir="ltr">Employee Details</b></div>
-    <table style="width:100%;border-collapse:collapse;font-size:15px">${rows}</table>
-    <div style="display:flex;gap:12px;margin-top:16px">${img(r.id_image, "صورة الهوية / الإقامة", "ID / Iqama photo")}${img(r.bank_image, "صورة الآيبان", "IBAN photo")}</div>`;
+  const rows = fields.map(([k, ar, en]) => `<tr><th style="${cell};background:#f4f7fb;width:34%">${ar}<br><span dir="ltr" style="font-weight:400;color:#5b6b82;font-size:13px">${en}</span></th>
+    <td style="${cell};font-size:16px" dir="${LTR_FIELDS.includes(k) ? "ltr" : "auto"}">${escapeHtml(r[k] || "—")}</td></tr>`).join("");
+  page.innerHTML = `<div style="display:flex;justify-content:space-between;border-bottom:3px solid ${accent};padding-bottom:8px;margin-bottom:14px;font-size:20px"><b>${titleAr}</b><b dir="ltr">${titleEn}</b></div>
+    <table style="width:100%;border-collapse:collapse;font-size:15px">${rows}</table>${extra || ""}
+    <div style="margin-top:18px;font-size:11px;color:#8a97ab;display:flex;justify-content:space-between"><span>${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh" })}</span><span>بيانات التعيين · Ramadan Season</span></div>`;
   document.body.appendChild(page);
   try {
     await Promise.all([...page.querySelectorAll("img")].map(i => i.complete ? 1 : new Promise(res => { i.onload = i.onerror = res; })));
@@ -1777,15 +1818,36 @@ async function summaryPdf(r) {
     const pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4" });
     const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), k = Math.min(W / canvas.width, H / canvas.height);
     pdf.addImage(canvas.toDataURL("image/jpeg", 0.85), "JPEG", (W - canvas.width * k) / 2, 0, canvas.width * k, canvas.height * k);
-    const fname = `${String(r.name_en || r.name_ar || "Employee").replace(/[\\/:*?"<>|]+/g, " ").trim()} - ${r.id_number || ""}.pdf`;
     return new File([pdf.output("blob")], fname, { type: "application/pdf" });
   } finally { page.remove(); }
 }
-// Right after saving a new hire: the PDF is made on this phone; the button shares it (WhatsApp, Files…) or downloads it.
-async function offerPdf(r) {
-  let file;
-  try { file = await summaryPdf(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز ملف PDF")); }
-  $("#pdfWho").textContent = (r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
+function summaryPdf(r) {
+  const img = (src, ar, en) => `<figure style="flex:1;margin:0;border:1px solid #d6dde8;border-radius:8px;padding:6px;text-align:center">
+    <figcaption style="font-weight:700;font-size:13px;margin-bottom:4px">${ar} / ${en}</figcaption>
+    ${src ? `<img src="${src}" style="max-width:100%;max-height:300px;object-fit:contain">` : `<div style="color:#c0262d;padding:30px 0">—</div>`}</figure>`;
+  return bilingualPdf("بيانات الموظف", "Employee Details", SUMMARY, { ...r, supervisor: supName(r) },
+    `<div style="display:flex;gap:12px;margin-top:16px">${img(r.id_image, "صورة الهوية / الإقامة", "ID / Iqama photo")}${img(r.bank_image, "صورة الآيبان", "IBAN photo")}</div>`, pdfName(r));
+}
+// Stop notice: made on the phone of whoever stopped the hire, to send to the responsible supervisor (never to the employee).
+const STOP_FIELDS = [
+  ["name_ar", "الاسم (عربي)", "Name (Arabic)"], ["name_en", "الاسم (إنجليزي)", "Name (English)"], ["id_number", "رقم الإقامة / الهوية", "ID / Iqama No."],
+  ["place", "المنطقة / المدينة", "Region / City"], ["supervisor", "المشرف المسؤول", "Responsible Supervisor"], ["started_with", "باشر مع", "Started With"],
+  ["start_date", "تاريخ المباشرة", "Start Date"], ["stop_date", "تاريخ الإيقاف (آخر يوم عمل)", "Stop Date (last working day)"], ["days", "مدة العمل", "Days Worked"],
+  ["stopped_by", "أوقفه", "Stopped By"],
+];
+function stopPdf(r) {
+  const days = r.start_date && r.stop_date ? isoDays(r.start_date, r.stop_date) + 1 : null;
+  const d = { ...r, supervisor: supName(r), place: placeName(r.region || DISTRICTS.find(x => x[0] === r.district)?.[1], r.district) || "—", days: days != null ? `${days} يوم / days` : "—",
+    stopped_by: isAdmin() ? "المالك" : getSetting("supervisor") || "—" };
+  return bilingualPdf("إشعار إيقاف موظف", "Employee Stop Notice", STOP_FIELDS, d,
+    `<p style="margin:16px 0 0;font-size:13px;color:#5b6b82">يُرجى من المشرف المسؤول إيقاف الموظف من العمل ابتداءً من اليوم التالي لتاريخ الإيقاف. <span dir="ltr">Please stop the employee from the day after the stop date.</span></p>`,
+    pdfName(r, "Stop"), "#c0262d");
+}
+// Shows a ready PDF in the dialog; the button shares it (WhatsApp, Files…) or downloads it.
+function offerFile(file, who, title, note) {
+  $("#pdfTitle").textContent = title;
+  $("#pdfNote").textContent = note;
+  $("#pdfWho").textContent = who;
   $("#pdfGo").onclick = async () => {
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: file.name }); $("#dlgPdf").close(); return; }
@@ -1794,6 +1856,21 @@ async function offerPdf(r) {
     download(file, file.name); $("#dlgPdf").close();
   };
   $("#dlgPdf").showModal();
+}
+const whoLine = (r) => (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
+// Right after saving a new hire: the summary PDF for the person who entered it.
+async function offerPdf(r) {
+  let file;
+  try { file = await summaryPdf(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز ملف PDF")); }
+  offerFile(file, whoLine(r), t("✓ تم الحفظ — ملف الموظف PDF"),
+    t("ملخص بيانات الموظف مع صورة الهوية وصورة الآيبان (عربي / English) — احفظه على جوالك أو أرسله لرقمك. لا يُرسل للموظف."));
+}
+// Right after a stop: the notice to send to the responsible supervisor.
+async function offerStopNotice(r) {
+  let file;
+  try { file = await stopPdf(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز ملف PDF")); }
+  offerFile(file, whoLine(r), t("⛔ تم الإيقاف — أرسل الإشعار للمشرف"),
+    t("إشعار إيقاف (عربي / English) فيه تاريخ المباشرة وتاريخ الإيقاف — أرسله للمشرف المسؤول {sup}. لا يُرسل للموظف.", { sup: supName(r) }));
 }
 /* ---------------- stop an employee ---------------- */
 // Opens the stop dialog; resolves with the chosen date, or null if closed.
@@ -1958,28 +2035,32 @@ function targetsPanel(targets, recs, plan) {
   // With the launch plan loaded, "expected by today" follows the waves that have started; otherwise an even pace over the season.
   const dueOf = plan?.length ? planDue(plan, targets, todayISO()) : null;
   const nextLaunch = (plan || []).map(p => p.start_date).filter(d => d >= todayISO()).sort()[0];
+  // Expected start of work for a target: the first wave in the plan for that city (or its area-wide waves).
+  const startsOf = (x) => (plan || []).filter(p => x.district ? p.district === x.district || (!p.district && p.area === areaOfKey(x)) : p.region === x.region).map(p => p.start_date).sort();
+  const whenTag = (d) => d ? `<small class="tg-when" title="${escapeHtml(t("تاريخ البدء المتوقع"))}">🚀 ${fmtDay(d)}${d > todayISO() ? ` · ${t("بعد {n} يوم", { n: isoDays(todayISO(), d) })}` : ` · ${t("بدأ")}`}</small>` : "";
   const cities = targets.map(x => {
     const a = act.filter(r => r.region === x.region && (!x.district || r.district === x.district)).length, e = exp(x.target);
-    return { ...x, name: targetName(x), a, e: dueOf ? dueOf(x) : e, s: tgStatus(a, x.target, dueOf ? dueOf(x) : e) };
+    return { ...x, name: targetName(x), a, e: dueOf ? dueOf(x) : e, s: tgStatus(a, x.target, dueOf ? dueOf(x) : e), start: startsOf(x)[0] };
   });
   const regs = REGIONS.filter(([rc]) => cities.some(x => x.region === rc)).map(([rc]) => {
     const cs = cities.filter(x => x.region === rc), T = cs.reduce((n, x) => n + x.target, 0), a = act.filter(r => r.region === rc).length, e = dueOf ? cs.reduce((n, x) => n + x.e, 0) : exp(T);
-    return { rc, name: regionName(rc), cs, T, a, e, s: tgStatus(a, T, e) };
+    return { rc, name: regionName(rc), cs, T, a, e, s: tgStatus(a, T, e), start: cs.map(x => x.start).filter(Boolean).sort()[0] };
   });
   const T = regs.reduce((n, r) => n + r.T, 0), A = regs.reduce((n, r) => n + r.a, 0), E = dueOf ? regs.reduce((n, r) => n + r.e, 0) : exp(T), p = pctOf(A, T);
   const over = cities.filter(x => x.s.k === "over").sort((x, y) => (y.a - y.target) - (x.a - x.target));
   const behind = cities.filter(x => x.s.k === "behind").sort((x, y) => (y.e - y.a) - (x.e - x.a) || y.target - x.target);
   const C = 2 * Math.PI * 40, maxReg = Math.max(...regs.map(r => r.T)), maxCity = Math.max(...cities.map(x => x.target));
   const canEdit = isAdmin() || can("target");
-  const row = (name, a, T, e, s, scale, big, attrs = "") => `
-    <div class="tg-row" data-tip="${tgTip(name, a, T, e, s)}" ${attrs}>
-      <div class="tg-name">${escapeHtml(name)}</div>
+  const row = (name, a, T, e, s, scale, big, attrs = "", start) => `
+    <div class="tg-row" data-tip="${tgTip(name, a, T, e, s)}${start ? escapeHtml(`
+🚀 ${t("تاريخ البدء المتوقع")}: ${fmtDay(start)}`) : ""}" ${attrs}>
+      <div class="tg-name">${escapeHtml(name)}${whenTag(start)}</div>
       <div>${bullet(a, T, e, scale, big)}</div>
       <div class="tg-num"><b>${a}</b> / ${T} <small>${pctOf(a, T)}%</small></div>
       ${tgPill(s)}
     </div>`;
   const legend = `<div class="tg-legend"><span><i style="background:var(--navy-2)"></i>${t("الفعلي")}</span><span><i style="background:#e3eaf4"></i>${t("الهدف (طول الشريط)")}</span><span><i class="tick"></i>${t("المتوقع حتى اليوم")}</span><span><i style="box-shadow:0 0 0 2px var(--danger);background:#fff"></i>${t("تجاوز الهدف")}</span></div>`;
-  const riskItem = (x, txt) => `<li data-tip="${tgTip(x.name, x.a, x.target, x.e, x.s)}"><span><b>${escapeHtml(x.name)}</b> <small>${escapeHtml(regionName(x.region))}</small><br><small>${x.a} / ${x.target}</small></span><span class="tg-pill ${x.s.k}">${txt}</span></li>`;
+  const riskItem = (x, txt) => `<li data-tip="${tgTip(x.name, x.a, x.target, x.e, x.s)}"><span><b>${escapeHtml(x.name)}</b> <small>${escapeHtml(regionName(x.region))}</small><br><small>${x.a} / ${x.target}${x.start ? ` · 🚀 ${fmtDay(x.start)}` : ""}</small></span><span class="tg-pill ${x.s.k}">${txt}</span></li>`;
   return `<section class="panel tg">
     ${canEdit ? `<div class="tg-actions"><button type="button" class="btn gold" id="tgUpload">⬆ ${t("رفع ملف الأهداف (Excel)")}</button><button type="button" class="btn" id="tgTemplate">⬇ ${t("تنزيل الأهداف الحالية كملف")}</button><span class="small">${t("عدّل الأرقام في الملف وارفعه — يقبل نفس شكل جدولك: المنطقة، المدينة، الإجمالي")}</span></div>` : ""}
     <div class="tg-head"><h3>🎯 ${t("أهداف التعيين")}</h3><span class="tg-sub">${dueOf ? (nextLaunch ? t("المطلوب على رأس العمل اليوم حسب خطة الانطلاق: {e} — أقرب انطلاقة {d} (بعد {n} يوم)", { e: E, d: fmtDay(nextLaunch), n: isoDays(todayISO(), nextLaunch) }) : t("كل الموجات انطلقت — المطلوب على رأس العمل: {e}", { e: E })) : t("يوم {d} من {n} في الموسم — المفروض نكون وصلنا {p}% من الهدف", { d: P.day, n: P.total, p: Math.round(P.f * 100) })}</span></div>
@@ -2000,7 +2081,7 @@ function targetsPanel(targets, recs, plan) {
       </div>
     </div>
     <div class="tg-block"><h4>${t("حجم المناطق والإنجاز")}${isAdmin() && regs.length > 1 ? ` <small>${t("اضغط على منطقة لعرضها فقط")}</small>` : ""}</h4>${legend}
-      <div class="tg-rows">${regs.map(r => row(r.name, r.a, r.T, r.e, r.s, maxReg, true, isAdmin() && regs.length > 1 ? `data-reg="${r.rc}" role="button" tabindex="0"` : "")).join("")}</div></div>
+      <div class="tg-rows">${regs.map(r => row(r.name, r.a, r.T, r.e, r.s, maxReg, true, isAdmin() && regs.length > 1 ? `data-reg="${r.rc}" role="button" tabindex="0"` : "", r.start)).join("")}</div></div>
     <div class="tg-risk">
       <div class="tg-block danger"><h4>⛔ ${t("تجاوز الهدف")} <small>${over.length}</small></h4>
         ${over.length ? `<ol>${over.map(x => riskItem(x, `+${x.a - x.target}`)).join("")}</ol>` : `<div class="tg-empty">✓ ${t("لا توجد مدينة تجاوزت هدفها")}</div>`}</div>
@@ -2010,7 +2091,7 @@ function targetsPanel(targets, recs, plan) {
     <div class="tg-block"><h4>${t("المدن حسب المنطقة")}${canEdit ? ` <button type="button" class="btn sm" id="tgEditBtn">${t(tgEditOpen ? "إخفاء التعديل" : "✏ تعديل الأهداف")}</button>` : ""}</h4>
       ${canEdit && tgEditOpen ? `<div class="tg-edit">${regs.map(r => `<fieldset><legend>${escapeHtml(r.name)}</legend>${r.cs.map(x => `<label>${escapeHtml(x.name)}<input type="number" min="0" class="ltr" data-tkey="${escapeHtml(x.key)}" value="${x.target}"></label>`).join("")}</fieldset>`).join("")}</div>` : ""}
       ${regs.map(r => `<div class="tg-group"><h5><span>${escapeHtml(r.name)}</span><span>${r.a} / ${r.T} · ${pctOf(r.a, r.T)}%</span></h5>
-        <div class="tg-rows">${[...r.cs].sort((x, y) => y.target - x.target).map(x => row(x.name, x.a, x.target, x.e, x.s, maxCity, false)).join("")}</div></div>`).join("")}
+        <div class="tg-rows">${[...r.cs].sort((x, y) => y.target - x.target).map(x => row(x.name, x.a, x.target, x.e, x.s, maxCity, false, "", x.start)).join("")}</div></div>`).join("")}
     </div>
   </section>`;
 }
@@ -2175,8 +2256,8 @@ async function renderDash() {
       ${barsPanel("حسب من باشر معه", countBy(recs, "started_with"))}
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
-      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor)}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("الجوال")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b></td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
@@ -2220,6 +2301,7 @@ async function renderDash() {
       if (loc) await putRecord({ ...loc, stop_date: date });
       toast(t("✓ تم إيقاف {name}", { name: name(r) }));
       dashCache.at = 0; renderDash(); renderList();
+      offerStopNotice({ ...r, stop_date: date });
     } catch (e) { toast(e.message); }
   });
 }
