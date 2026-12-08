@@ -3,10 +3,10 @@
 //  - The staff roster (the people who add employees) feeds the "supervisor" list on the form;
 //    each hire's region and city follow the supervisor chosen there.
 //  - A linked phone takes its name, region and city from its person.
-//    The access level is set by the owner only (not by job title):
-//    "manager" (management): sees, edits, exports and stops the hires of their own region only.
-//    "supervisor" (normal user): adds hires, sees only the ones they entered (name, Iqama no., mobile, dates, at work / stopped, for the employee card), and stops them.
-//    Only the owner sees more than one region; a phone must be linked to a person (region) to work.
+//    The access level is set by the owner only (not by job title): "manager" (management) or "supervisor" (normal user).
+//    What each user may see or do follows the owner's system settings (defaults per level, see app_settings) or the
+//    owner's choice for that user. Only the owner sees more than one region; other phones see their own region at most
+//    ("all_region"), otherwise only the hires they entered. A phone must be linked to a region to work.
 // A phone asks once with its own random token (with the user's employee no., company e-mail and mobile); only the token's hash is stored.
 // Contracts and personal data are never sent to the hired employee.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
@@ -32,14 +32,32 @@ const DISTRICT_REGION: Record<string, string> = {
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
 const MANAGER_TITLES = ["area manager", "field manager"];
-// What a user may see or do (yes/no), set by the owner per device. Unset items follow the user's level.
-const PERM_KEYS = ["gps", "pdf", "dash", "edit", "stop", "export", "target"];
-const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
-  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false, target: false },
-  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true, target: false },
+// What a user may see or do (yes/no). Each level's defaults are set by the owner in the system settings;
+// the owner can also turn any item on or off for one user. "edit" and "target" are for management only.
+const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target"];
+const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
+  supervisor: { gps: false, pdf: true, docs: true, stop: true, dash: false, export: false, all_region: false, edit: false, target: false },
+  manager: { gps: false, pdf: true, docs: true, stop: true, dash: true, export: true, all_region: true, edit: true, target: false },
 };
-const permsOf = (d: { role?: string | null; perms?: Record<string, boolean> | null } | null) =>
-  ({ ...PERM_DEFAULTS[d?.role === "manager" ? "manager" : "supervisor"], ...(d?.perms ?? {}) });
+const MGR_ONLY = ["edit", "target"];
+// System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
+type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; defaults: Record<string, Record<string, boolean>> };
+const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true };
+async function loadCfg(): Promise<Cfg> {
+  const { data } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
+  const c = (data?.config ?? {}) as Partial<Cfg>;
+  return { ...CFG_BASE, ...c, defaults: {
+    supervisor: { ...BASE_DEFAULTS.supervisor, ...(c.defaults?.supervisor ?? {}) },
+    manager: { ...BASE_DEFAULTS.manager, ...(c.defaults?.manager ?? {}) },
+  } } as Cfg;
+}
+function permsOf(d: { role?: string | null; perms?: Record<string, boolean> | null } | null, cfg: Cfg) {
+  const role = d?.role === "manager" ? "manager" : "supervisor";
+  const p: Record<string, boolean> = { ...cfg.defaults[role], ...(d?.perms ?? {}) };
+  if (role !== "manager") for (const k of MGR_ONLY) p[k] = false;
+  if (cfg.gps === "off") p.gps = false; else if (cfg.gps === "all") p.gps = true;
+  return p;
+}
 // Saudi mobile kept as 05XXXXXXXX ("" = none, null = invalid).
 function saPhone(v: unknown): string | null {
   const d = String(v ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
@@ -55,7 +73,7 @@ async function sha256(s: string) {
 const validToken = (t: unknown): t is string => typeof t === "string" && /^[0-9a-f]{64}$/.test(t);
 // Saudi date (UTC+3), shifted by n days.
 const saDay = (n = 0) => new Date(Date.now() + 3 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
-const BACK_DAYS = 7, AHEAD_STOP = 30;   // a non-owner may date a stop at most 7 days back and 30 ahead
+
 // Owner passcode, with a limit on wrong tries per address (8 per 15 minutes).
 async function ownerCheck(req: Request, passcode: unknown): Promise<boolean | "locked"> {
   if (typeof passcode !== "string" || !passcode) return false;
@@ -94,13 +112,15 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const { action } = body;
+    const cfg = await loadCfg();
 
     // ----- any phone: ask for access / check status -----
     if (action === "status" || action === "register") {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
       if (dev || action === "status") {
-        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev) });
+        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg),
+          cfg: { back_days: cfg.back_days, ahead_start: cfg.ahead_start, ahead_stop: cfg.ahead_stop, stop_once: cfg.stop_once, lock_core: cfg.lock_core } });
       }
       const name = String(body.name ?? "").trim().slice(0, 60);
       const p = profileOf(body);
@@ -166,9 +186,10 @@ Deno.serve(async (req) => {
       if (!owner) {
         const dev = await deviceByToken(body.device_token);
         if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
+        const p = permsOf(dev, cfg);
         const enteredIt = e.device_id === dev.id;
-        const regionManager = dev.role === "manager" && !!dev.region && dev.region === e.region;
-        if (!enteredIt && !regionManager) return json({ ok: false, error: "no_permission" });
+        const sameRegion = p.all_region && !!dev.region && dev.region === e.region;
+        if (!p.docs || (!enteredIt && !sameRegion)) return json({ ok: false, error: "no_permission" });
         viewer = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
       }
       await logView(e.id, viewer, "docs");
@@ -184,17 +205,19 @@ Deno.serve(async (req) => {
     }
 
     // ----- who is calling -----
-    // Rule: only the owner sees more than one region. A management phone sees its own region only,
-    // and a phone not linked to a person (no region) sees nothing.
+    // Rule: only the owner sees more than one region. Any other approved phone sees its own region at most:
+    // the whole region with "all_region", otherwise only the hires it entered. A phone with no region sees nothing.
     let region: string | null = null;
+    let ownDevice: string | null = null;   // set = only the hires this phone entered
     let can: Record<string, boolean> = Object.fromEntries(PERM_KEYS.map((k) => [k, true]));   // the owner can do everything
     let actor = "owner";
-    if (!owner) {
+    if (!owner && !["config_get", "config_save", "staff", "staff_save", "staff_delete", "audit", "photos", "list", "set_role", "set_perms", "decide"].includes(action)) {
       const dev = await deviceByToken(body.device_token);
-      if (dev?.status !== "approved" || dev.role !== "manager") return json({ ok: false, error: "unauthorized" });
+      if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
       if (!dev.region) return json({ ok: false, error: "no_region" });
       region = dev.region;
-      can = permsOf(dev);
+      can = permsOf(dev, cfg);
+      if (!can.all_region) ownDevice = dev.id;
       actor = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
     }
 
@@ -205,9 +228,10 @@ Deno.serve(async (req) => {
         .select("id,emp_code,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
+      if (ownDevice) q = q.eq("device_id", ownDevice);
       const { data, error } = await q;
       if (error) throw error;
-      return json({ ok: true, employees: data, region });
+      return json({ ok: true, employees: data, region, scope: ownDevice ? "own" : region ? "region" : "all" });
     }
     if (action === "targets") {
       // Hiring targets (per city, or per whole region). Management sees its own region's only.
@@ -260,16 +284,17 @@ Deno.serve(async (req) => {
     if (action === "stop") {
       if (!UUID.test(body.id) || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
       if (!can.stop) return json({ ok: false, error: "no_permission" });
-      const { data: cur, error } = await db.from("employees").select("start_date,stop_date,region").eq("id", body.id).maybeSingle();
+      const { data: cur, error } = await db.from("employees").select("start_date,stop_date,region,device_id").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!cur) return json({ ok: false, error: "bad_request" });
       if (region && cur.region !== region) return json({ ok: false, error: "unauthorized" });
+      if (ownDevice && cur.device_id !== ownDevice) return json({ ok: false, error: "unauthorized" });
       if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
-      // A stop is set once; changing it, and dating it far back or ahead, is for the owner only.
+      // The owner's settings: a stop may be set once, and only so far back or ahead (the owner is not limited).
       if (!owner) {
-        if (cur.stop_date) return json({ ok: false, error: "stop_locked" });
-        if (body.stop_date < saDay(-BACK_DAYS)) return json({ ok: false, error: "backdated", days: BACK_DAYS });
-        if (body.stop_date > saDay(AHEAD_STOP)) return json({ ok: false, error: "too_far", days: AHEAD_STOP });
+        if (cur.stop_date && cfg.stop_once) return json({ ok: false, error: "stop_locked" });
+        if (body.stop_date < saDay(-cfg.back_days)) return json({ ok: false, error: "backdated", days: cfg.back_days });
+        if (body.stop_date > saDay(cfg.ahead_stop)) return json({ ok: false, error: "too_far", days: cfg.ahead_stop });
       }
       const now = new Date().toISOString();
       const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, updated_at: now, updated_by: actor }).eq("id", body.id);
@@ -325,6 +350,26 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true });
     }
+    if (action === "config_get") {
+      return json({ ok: true, config: cfg, keys: PERM_KEYS, mgr_only: MGR_ONLY });
+    }
+    if (action === "config_save") {
+      // Owner only: the system settings. Every change is kept in the change log.
+      const c = body.config ?? {};
+      const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+      if (!["off", "per_user", "all"].includes(c.gps) || !int(c.back_days, 0, 60) || !int(c.ahead_start, 0, 365) || !int(c.ahead_stop, 0, 365)
+        || typeof c.lock_core !== "boolean" || typeof c.stop_once !== "boolean") return json({ ok: false, error: "bad_request" });
+      const defaults: Record<string, Record<string, boolean>> = {};
+      for (const role of ["supervisor", "manager"]) {
+        defaults[role] = {};
+        for (const k of PERM_KEYS) defaults[role][k] = typeof c.defaults?.[role]?.[k] === "boolean" ? c.defaults[role][k] : cfg.defaults[role][k];
+      }
+      for (const k of MGR_ONLY) defaults.supervisor[k] = false;
+      const config = { gps: c.gps, back_days: c.back_days, ahead_start: c.ahead_start, ahead_stop: c.ahead_stop, lock_core: c.lock_core, stop_once: c.stop_once, defaults };
+      const { error } = await db.from("app_settings").update({ config, updated_at: new Date().toISOString(), updated_by: "owner" }).eq("id", 1);
+      if (error) throw error;
+      return json({ ok: true, config });
+    }
     if (action === "audit") {
       // Owner only: the change log (who changed what, old and new values, who viewed documents) and warnings on hires.
       const { data: log, error } = await db.from("audit_log").select("id,at,tbl,row_id,op,actor,changed,old,new").neq("op", "BASELINE").order("at", { ascending: false }).limit(3000);
@@ -354,7 +399,7 @@ Deno.serve(async (req) => {
     if (action === "list") {
       const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,perms,created_at,decided_at,last_seen").order("created_at", { ascending: false });
       if (error) throw error;
-      return json({ ok: true, devices: (data ?? []).map((d) => ({ ...d, perms: permsOf(d) })) });
+      return json({ ok: true, devices: (data ?? []).map((d) => ({ ...d, perms: permsOf(d, cfg), perms_set: d.perms ?? {} })) });
     }
     if (action === "set_role") {
       // The access level is the owner's choice only: "supervisor" = normal user, "manager" = management.
@@ -365,7 +410,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (action === "set_perms") {
-      // The owner turns each item on or off for one user.
+      // The owner turns each item on or off for one user; items left out follow the user's level.
       if (!UUID.test(body.id) || typeof body.perms !== "object" || !body.perms) return json({ ok: false, error: "bad_request" });
       const perms = Object.fromEntries(PERM_KEYS.filter((k) => typeof body.perms[k] === "boolean").map((k) => [k, body.perms[k]]));
       const { error } = await db.from("devices").update({ perms }).eq("id", body.id);

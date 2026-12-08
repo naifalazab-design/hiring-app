@@ -636,8 +636,21 @@
     <h3>الإعدادات</h3>
     <label>رمز المدير (للمدير فقط)<input type="password" id="adminCode" class="ltr" autocomplete="off"></label>
     <p class="small">المشرفون لا يحتاجون أي رمز: يرسلون طلب دخول من جوالهم، والمدير يوافق عليه من تبويب الأجهزة.</p>
+    <button class="btn gold" type="button" id="btnSystem" hidden style="width:100%;margin-top:6px">⚙ إعدادات النظام والصلاحيات</button>
     <div class="actions" style="margin-top:14px">
       <button class="btn primary" value="save" id="btnKeySave">حفظ</button>
+      <button class="btn" value="cancel">إغلاق</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSystem">
+  <form method="dialog">
+    <h3>⚙ إعدادات النظام والصلاحيات</h3>
+    <p class="small" style="margin:0 0 10px">للمالك فقط. كل تغيير يُحفظ في سجل التدقيق باسمك.</p>
+    <div id="sysBody"></div>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn primary" type="button" id="sysSave">✔ حفظ الإعدادات</button>
       <button class="btn" value="cancel">إغلاق</button>
     </div>
   </form>
@@ -916,7 +929,21 @@ const EN = {
   "يُسمح بإعادة تعيين نفس الشخص فقط بعد تاريخ إيقافه، وبفترة لا تتداخل مع تعيينه السابق.": "The same person can be re-hired only after their stop date, for a period that doesn't overlap the earlier one.",
   "🔒 يمكنك تعديل تاريخ الإيقاف فقط": "🔒 You can change the stop date only", "✔ حفظ تاريخ الإيقاف": "✔ Save stop date", "تاريخ الإيقاف": "Stop date",
   "🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط": "🔒 Already stopped — only the owner can change or undo a stop",
-  "🔒 لا يمكن وضع تاريخ أقدم من 7 أيام — تواصل مع المالك": "🔒 Dates more than 7 days back aren't allowed — contact the owner",
+  "🔒 التاريخ أقدم من مهلة السماح اللي حددها المالك — تواصل مع المالك": "🔒 That date is older than the grace period the owner set — contact the owner",
+  "⚙ إعدادات النظام والصلاحيات": "⚙ System settings & permissions", "✔ حفظ الإعدادات": "✔ Save settings", "✓ تم حفظ إعدادات النظام": "✓ System settings saved",
+  "للمالك فقط. كل تغيير يُحفظ في سجل التدقيق باسمك.": "Owner only. Every change is kept in the audit log.",
+  "📍 تحديد الموقع (GPS)": "📍 Location (GPS)", "عند حفظ موظف جديد": "When saving a new hire", "مقفل للجميع": "Off for everyone",
+  "حسب صلاحية كل مستخدم": "Per user permission", "إجباري للجميع": "Required for everyone", "📅 مهلة السماح للتواريخ": "📅 Date grace periods",
+  "أقدم تاريخ مباشرة أو إيقاف مسموح (للخلف)": "Oldest start or stop date allowed (back)", "أبعد تاريخ مباشرة (للأمام)": "Furthest start date (ahead)",
+  "أبعد تاريخ إيقاف (للأمام)": "Furthest stop date (ahead)", "بدون (اليوم فقط)": "None (today only)", "{n} يوم": "{n} days", "🔒 القفل": "🔒 Locks",
+  "قفل البيانات الأساسية بعد الحفظ (الاسم، الهوية، البنك، المباشرة، الصور)": "Lock core data after saving (name, ID, bank, start date, photos)",
+  "مقفل — التعديل للمالك فقط": "Locked — owner only", "مفتوح لمن عنده صلاحية التعديل": "Open to users allowed to edit",
+  "الإيقاف يُسجّل مرة وحدة": "A stop is set once", "نعم — التغيير للمالك فقط": "Yes — only the owner changes it", "لا — يمكن تعديله ضمن المهلة": "No — can be changed within the grace period",
+  "👥 الصلاحيات الافتراضية لكل مستوى": "👥 Default permissions per level", "تنطبق على كل مستخدم ما عدّلت صلاحياته بشكل خاص من تبويب الأجهزة.": "Apply to every user you haven't customised in the Devices tab.",
+  "البند": "Item", "حسب المستوى": "Level default", "🪪 بطاقة الموظف (صورة) بعد الحفظ والإيقاف": "🪪 Employee card (image) after saving and stopping",
+  "🖼 فتح صور الإقامة والآيبان من الباركود": "🖼 Open the Iqama and IBAN photos from the QR code", "📊 لوحة المتابعة والتقارير": "📊 Dashboard and reports",
+  "🗺 يشوف كل موظفي منطقته (وليس فقط اللي أدخلهم)": "🗺 Sees all hires in their region (not only their own)",
+  "التعديل والأهداف لمستوى الإدارة فقط.": "Editing and targets are for management only.", "«حسب المستوى» = يتبع الإعدادات الافتراضية في إعدادات النظام.": "“Level default” follows the defaults in System settings.",
   "التاريخ بعيد جداً في المستقبل — اختر تاريخاً أقرب": "That date is too far ahead — pick a closer one",
   "🔒 البيانات الأساسية (الاسم، الهوية، الحساب البنكي، تاريخ المباشرة، الصور) مقفلة بعد الحفظ — التعديل للمالك فقط": "🔒 Core data (name, ID, bank account, start date, photos) is locked after saving — only the owner can change it",
   "⛔ الحساب البنكي باسم أحد المشرفين أو المستخدمين — لا يمكن تسجيله لموظف": "⛔ This bank account is in the name of a supervisor or app user — it can't be used for a hire",
@@ -1042,6 +1069,15 @@ const canSeeAll = () => getRole() !== "supervisor";
 // What the owner allowed this user (yes/no per item); the owner can do everything.
 const myPerms = () => { try { return JSON.parse(getSetting("perms") || "{}"); } catch { return {}; } };
 const can = (k) => isAdmin() || !!myPerms()[k];
+// The owner's system settings that phones follow (grace periods for dates); the owner has no limits.
+const sysCfg = () => { try { return JSON.parse(getSetting("cfg") || "{}"); } catch { return {}; } };
+const plusDays = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("en-CA");
+function dateRange(kind) {   // "start" | "stop" -> [min, max] inside the season
+  const lo0 = "2026-12-01", hi0 = "2027-03-31";
+  if (isAdmin()) return [lo0, hi0];
+  const c = sysCfg(), lo = plusDays(-(c.back_days ?? 7)), hi = plusDays(kind === "start" ? (c.ahead_start ?? 60) : (c.ahead_stop ?? 30));
+  return [lo > lo0 ? lo : lo0, hi < hi0 ? hi : hi0];
+}
 const ROLE_LABEL = { owner: "👑 المالك", manager: "★ إدارة", supervisor: "👤 مستخدم عادي" };
 // The company's 4 regions and their cities: [code, Arabic, English]. The code is what's stored.
 // Each person on the staff roster belongs to one region and city; their hires go there automatically.
@@ -1105,10 +1141,10 @@ function renderGate() {
   document.body.dataset.role = getRole();
   $("#gate").hidden = open;
   $("#tabDevices").hidden = !isAdmin();
-  $("#tabStaff").hidden = !open || !(isAdmin() || (canSeeAll() && can("export")));   // the daily report; the owner also manages the team
+  $("#tabStaff").hidden = !open || !(isAdmin() || can("export"));   // the daily report; the owner also manages the team
   $("#staffPanel").hidden = !isAdmin();
   // The general manager (owner) and management with the dashboard open on the home page; normal users never see it.
-  const home = open && canSeeAll() && can("dash");
+  const home = open && can("dash");
   $("#dash").hidden = !home;
   $("#tabHome").hidden = !home;
   if (home && !homeShown) { homeShown = true; showTab("home"); }
@@ -1141,6 +1177,7 @@ async function checkAccess() {
     setSetting("region", data.region || ""); setSetting("district", data.district || ""); setSetting("staff_id", data.staff_id || "");
     setSetting("profile", data.status === "none" || data.profile ? "" : "no");
     if (getSetting("perms") !== JSON.stringify(data.perms || {})) { setSetting("perms", JSON.stringify(data.perms || {})); dashCache.at = 0; }
+    setSetting("cfg", JSON.stringify(data.cfg || {}));
   } catch { if (access !== "approved") access = "offline"; }   // approved phones keep working offline
   renderGate();
   if (access === "approved") loadRoster();
@@ -1167,7 +1204,45 @@ $("#btnRequest").onclick = async () => {
   checkAccess();
 };
 
-window.openSettings = () => { $("#adminCode").value = getAdmin(); $("#dlgSettings").showModal(); };
+window.openSettings = () => { $("#adminCode").value = getAdmin(); $("#btnSystem").hidden = !isAdmin(); $("#dlgSettings").showModal(); };
+$("#btnSystem").onclick = () => { $("#dlgSettings").close(); openSystem(); };
+/* ---------------- owner: system settings (GPS, date grace periods, locks, level defaults) ---------------- */
+async function openSystem() {
+  if (!isAdmin()) return;
+  let c; try { c = (await callFunction("device", { action: "config_get" })).config; } catch (e) { return toast(e.message); }
+  const opt = (vals, cur, fmt) => vals.map(v => `<option value="${v}"${v === cur ? " selected" : ""}>${fmt(v)}</option>`).join("");
+  const days = (n) => n === 0 ? t("بدون (اليوم فقط)") : t("{n} يوم", { n });
+  const row = (label, html) => `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px"><span>${t(label)}</span>${html}</label>`;
+  const sel = (id, inner) => `<select class="region-sel" id="${id}" style="width:auto;max-width:60%">${inner}</select>`;
+  const withCur = (list, v) => list.includes(v) ? list : [...list, v].sort((a, b) => a - b);
+  const GPS = { off: "مقفل للجميع", per_user: "حسب صلاحية كل مستخدم", all: "إجباري للجميع" };
+  $("#sysBody").innerHTML = `
+    <h4 style="margin:8px 0">${t("📍 تحديد الموقع (GPS)")}</h4>
+    ${row("عند حفظ موظف جديد", sel("sysGps", opt(["off", "per_user", "all"], c.gps, v => t(GPS[v]))))}
+    <h4 style="margin:14px 0 8px">${t("📅 مهلة السماح للتواريخ")}</h4>
+    ${row("أقدم تاريخ مباشرة أو إيقاف مسموح (للخلف)", sel("sysBack", opt(withCur([0, 1, 2, 3, 5, 7, 10, 14, 30], c.back_days), c.back_days, days)))}
+    ${row("أبعد تاريخ مباشرة (للأمام)", sel("sysAheadStart", opt(withCur([7, 14, 30, 60, 90], c.ahead_start), c.ahead_start, days)))}
+    ${row("أبعد تاريخ إيقاف (للأمام)", sel("sysAheadStop", opt(withCur([0, 7, 14, 30, 60], c.ahead_stop), c.ahead_stop, days)))}
+    <h4 style="margin:14px 0 8px">${t("🔒 القفل")}</h4>
+    ${row("قفل البيانات الأساسية بعد الحفظ (الاسم، الهوية، البنك، المباشرة، الصور)", sel("sysLock", opt(["yes", "no"], c.lock_core ? "yes" : "no", v => t(v === "yes" ? "مقفل — التعديل للمالك فقط" : "مفتوح لمن عنده صلاحية التعديل"))))}
+    ${row("الإيقاف يُسجّل مرة وحدة", sel("sysStopOnce", opt(["yes", "no"], c.stop_once ? "yes" : "no", v => t(v === "yes" ? "نعم — التغيير للمالك فقط" : "لا — يمكن تعديله ضمن المهلة"))))}
+    <h4 style="margin:14px 0 4px">${t("👥 الصلاحيات الافتراضية لكل مستوى")}</h4>
+    <p class="small" style="margin:0 0 8px">${t("تنطبق على كل مستخدم ما عدّلت صلاحياته بشكل خاص من تبويب الأجهزة.")}</p>
+    <div class="table-wrap"><table class="recent"><thead><tr><th>${t("البند")}</th><th>${t("👤 مستخدم عادي")}</th><th>${t("★ إدارة")}</th></tr></thead><tbody>
+    ${PERM_ITEMS.map(([k, label, mgrOnly]) => `<tr><td>${t(label)}</td>
+      <td style="text-align:center"><input type="checkbox" data-def="supervisor:${k}" ${c.defaults.supervisor[k] && !mgrOnly ? "checked" : ""} ${mgrOnly ? "disabled" : ""}></td>
+      <td style="text-align:center"><input type="checkbox" data-def="manager:${k}" ${c.defaults.manager[k] ? "checked" : ""}></td></tr>`).join("")}
+    </tbody></table></div>`;
+  $("#sysSave").onclick = async () => {
+    const defaults = { supervisor: {}, manager: {} };
+    $("#sysBody").querySelectorAll("[data-def]").forEach(cb => { const [r, k] = cb.dataset.def.split(":"); defaults[r][k] = cb.checked; });
+    const config = { gps: $("#sysGps").value, back_days: +$("#sysBack").value, ahead_start: +$("#sysAheadStart").value, ahead_stop: +$("#sysAheadStop").value,
+      lock_core: $("#sysLock").value === "yes", stop_once: $("#sysStopOnce").value === "yes", defaults };
+    try { await callFunction("device", { action: "config_save", config }); toast(t("✓ تم حفظ إعدادات النظام")); $("#dlgSystem").close(); dashCache.at = 0; loadDevices(); }
+    catch (e) { toast(e.message); }
+  };
+  $("#dlgSystem").showModal();
+}
 $("#btnSettings").onclick = openSettings;
 $("#dlgSettings").addEventListener("close", async () => {
   if ($("#dlgSettings").returnValue !== "save") return;
@@ -1289,27 +1364,34 @@ function renderDevices(devs) {
 // [key, label, management only]. The server enforces the same list.
 const PERM_ITEMS = [
   ["gps", "📍 تحديد الموقع (GPS) عند حفظ موظف جديد", false],
-  ["pdf", "📄 ملف PDF للموظف بعد الحفظ", false],
+  ["pdf", "🪪 بطاقة الموظف (صورة) بعد الحفظ والإيقاف", false],
+  ["docs", "🖼 فتح صور الإقامة والآيبان من الباركود", false],
   ["stop", "⛔ إيقاف الموظفين", false],
-  ["dash", "📊 لوحة المتابعة (موظفي منطقته)", true],
+  ["dash", "📊 لوحة المتابعة والتقارير", false],
+  ["export", "⬇ تنزيل Excel والتقرير اليومي", false],
+  ["all_region", "🗺 يشوف كل موظفي منطقته (وليس فقط اللي أدخلهم)", false],
   ["edit", "✏ تعديل بيانات الموظفين", true],
-  ["export", "⬇ تنزيل Excel والتقرير اليومي", true],
   ["target", "🎯 تعديل أهداف التعيين (منطقته)", true],
 ];
+// Per user: "level default" (follows System settings), or a fixed yes / no for this user only.
 function openPerms(d) {
   if (!d) return;
-  const mgr = d.role === "manager", p = d.perms || {};
+  const mgr = d.role === "manager", set = d.perms_set || {}, eff = d.perms || {};
   $("#permsWho").textContent = d.name;
-  $("#permsList").innerHTML = PERM_ITEMS.map(([k, label, mgrOnly]) => `
+  $("#permsList").innerHTML = PERM_ITEMS.map(([k, label, mgrOnly]) => {
+    const off = mgrOnly && !mgr, v = off ? "" : set[k] === true ? "yes" : set[k] === false ? "no" : "";
+    return `
     <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px">
       <span>${t(label)}</span>
-      <select class="region-sel" data-perm="${k}" ${mgrOnly && !mgr ? "disabled" : ""} style="width:auto">
-        <option value="yes"${p[k] && !(mgrOnly && !mgr) ? " selected" : ""}>${t("نعم")}</option>
-        <option value="no"${p[k] && !(mgrOnly && !mgr) ? "" : " selected"}>${t("لا")}</option>
-      </select></label>`).join("");
-  $("#permsNote").textContent = mgr ? "" : t("لوحة المتابعة والتعديل والتنزيل لمستوى الإدارة فقط — غيّر المستوى إلى «إدارة» لتفعيلها.");
+      <select class="region-sel" data-perm="${k}" ${off ? "disabled" : ""} style="width:auto">
+        <option value=""${v === "" ? " selected" : ""}>${t("حسب المستوى")} (${t(eff[k] ? "نعم" : "لا")})</option>
+        <option value="yes"${v === "yes" ? " selected" : ""}>${t("نعم")}</option>
+        <option value="no"${v === "no" ? " selected" : ""}>${t("لا")}</option>
+      </select></label>`;
+  }).join("");
+  $("#permsNote").textContent = (mgr ? "" : t("التعديل والأهداف لمستوى الإدارة فقط.") + " ") + t("«حسب المستوى» = يتبع الإعدادات الافتراضية في إعدادات النظام.");
   $("#permsSave").onclick = async () => {
-    const perms = Object.fromEntries([...$("#permsList").querySelectorAll("select[data-perm]")].filter(s => !s.disabled).map(s => [s.dataset.perm, s.value === "yes"]));
+    const perms = Object.fromEntries([...$("#permsList").querySelectorAll("select[data-perm]")].filter(s => !s.disabled && s.value).map(s => [s.dataset.perm, s.value === "yes"]));
     try { await callFunction("device", { action: "set_perms", id: d.id, perms }); toast(t("✓ تم حفظ الصلاحيات")); $("#dlgPerms").close(); loadDevices(); }
     catch (e) { toast(e.message); }
   };
@@ -1540,7 +1622,7 @@ const SERVER_ERRORS = {
   not_found: "لم يُعثر على هذا الموظف في النظام",
   profile_missing: "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد",
   stop_locked: "🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط",
-  backdated: "🔒 لا يمكن وضع تاريخ أقدم من 7 أيام — تواصل مع المالك",
+  backdated: "🔒 التاريخ أقدم من مهلة السماح اللي حددها المالك — تواصل مع المالك",
   too_far: "التاريخ بعيد جداً في المستقبل — اختر تاريخاً أقرب",
   locked: "🔒 البيانات الأساسية (الاسم، الهوية، الحساب البنكي، تاريخ المباشرة، الصور) مقفلة بعد الحفظ — التعديل للمالك فقط",
   bank_staff: "⛔ الحساب البنكي باسم أحد المشرفين أو المستخدمين — لا يمكن تسجيله لموظف",
@@ -1643,6 +1725,7 @@ function resetForm() {
   document.querySelectorAll(".hijri, .age").forEach(e => e.textContent = "");
   $("#gridId").hidden = $("#gridBank").hidden = true;
   form.elements.stop_date.min = "2026-12-01";
+  { const [a, b] = dateRange("start"); form.elements.start_date.min = a; form.elements.start_date.max = b; }   // the owner's grace period
   $("#stopRow").hidden = true;   // a new hire has no stop date: stopping is done from the records ("⛔ إيقاف الموظف")
   defaultStartDate();
   $("#ibanHint").textContent = ""; $("#btnSave").textContent = t("✔ تأكيد وحفظ");
@@ -1874,6 +1957,7 @@ $("#btnResend").onclick = async () => {
 async function editRecord(id) {
   const r = (await allRecords()).find(x => x.id === id); if (!r) return;
   resetForm(); showTab("new");
+  form.elements.start_date.min = "2026-12-01"; form.elements.start_date.max = "2027-03-31";   // an existing hire keeps its date
   for (const [k, v] of Object.entries(r)) if (form.elements[k] && typeof v === "string") form.elements[k].value = DATE_FIELDS.includes(k) ? normalizeDate(v) : v;
   $("#staffSel").value = rosterById(r.staff_id) ? r.staff_id : "";
   fillDistricts(true); if (r.district) $("#district").value = r.district;
@@ -1938,7 +2022,7 @@ async function renderMine() {
         <div class="meta"><span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t("، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions"><button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
+      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>` : ""}${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
     </div>`).join("");
   box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
@@ -1985,7 +2069,7 @@ async function renderList() {
       </div>
       <div class="actions">
         ${!r._local && can("edit") ? `<button class="btn sm" data-ledit="${r.id}">${t("✏ تعديل")}</button>` : ""}
-        <button class="btn sm" data-lcard="${r.id}">${t("البطاقة")}</button>
+        ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("البطاقة")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
         ${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${r._local && isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
@@ -2103,11 +2187,13 @@ function offerFile(file, who, title, note) {
 const whoLine = (r) => (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
 // Right after saving a new hire: the employee card image for the person who entered it (never sent to the employee).
 function offerPdf(r) {
+  if (!can("pdf")) return;
   return offerCard(r, t("✓ تم الحفظ — بطاقة الموظف"),
     t("بطاقة الموظف (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف."));
 }
 // Right after a stop: the card with the stop date, to send to the responsible supervisor.
 function offerStopNotice(r) {
+  if (!can("pdf")) return;
   return offerCard(r, t("⛔ تم الإيقاف — أرسل البطاقة للمشرف"),
     t("بطاقة الموظف بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.", { sup: supName(r) }));
 }
@@ -2238,7 +2324,7 @@ function askStopDate(r) {
     const dlg = $("#dlgStop"), inp = $("#stopDate");
     $("#stopWho").textContent = (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
     $("#stopSince").textContent = t("مباشرة:") + " " + (r.start_date || "—");
-    inp.min = r.start_date || "2026-12-01";
+    { const [lo, hi] = dateRange("stop"); inp.min = r.start_date && r.start_date > lo ? r.start_date : lo; inp.max = hi; }   // the owner's grace period
     const today = todayISO();
     inp.value = today < inp.min ? inp.min : today > inp.max ? inp.max : today;
     const hij = () => { $("#stopHijri").textContent = inp.value ? t("الموافق:") + " " + (lang === "en" ? hijriTextEn : hijriText).format(new Date(inp.value + "T00:00:00Z")) : ""; };
@@ -2253,7 +2339,7 @@ function askStopDate(r) {
 let dashCache = { at: 0, recs: null };
 let dashRegion = "";   // "" = all regions
 async function dashRecords() {
-  if (!canSeeAll()) return { scope: "local", recs: await allRecords() };
+  if (!canSeeAll() && !can("dash") && !can("export")) return { scope: "local", recs: await allRecords() };
   if (!dashCache.recs || Date.now() - dashCache.at > 60000) {
     const [e, tg, pl] = await Promise.all([
       callFunction("device", { action: "employees" }),
@@ -2696,7 +2782,7 @@ function barsPanel(title, pairs) {
 }
 const isYes = (v) => v === true || v === "yes";
 async function renderDash() {
-  if (!canSeeAll() || !can("dash")) { $("#dash").innerHTML = ""; return; }
+  if (!can("dash")) { $("#dash").innerHTML = ""; return; }
   const box = $("#dash");
   let d;
   try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
@@ -2923,7 +3009,7 @@ const todayISO = () => new Date().toLocaleDateString("en-CA");
 const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
 // The manager exports everyone on the server; a supervisor exports this phone's records.
 async function exportRecords() {
-  if (!canSeeAll()) throw new Error(t("التنزيل متاح للمدراء فقط"));
+  if (!can("export")) throw new Error(t("التنزيل متاح للمدراء فقط"));
   return (await callFunction("device", { action: "employees" })).employees;
   return (await allRecords()).map(({ id_image, bank_image, ...r }) => r);
 }

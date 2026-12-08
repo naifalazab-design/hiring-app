@@ -1,10 +1,11 @@
 // Saves one employee and their photos.
 // Integrity rules (enforced here and by the database):
 //  - Nothing is deleted. Every change is kept in audit_log with the old values and who made it.
-//  - After a hire is saved, only the owner may change its core facts (names, ID, dates, bank, photos).
-//    Management may correct the mobile, channel, city (same region), location and notes; everyone else may only stop it.
-//  - A stop is set once; only the owner may change or undo it.
-//  - Non-owners can't backdate: start and stop dates may be at most BACK_DAYS before today (Saudi time).
+//  - The owner's system settings (app_settings) decide the rest:
+//    lock_core: after a hire is saved, only the owner may change its core facts (names, ID, dates, bank, photos);
+//      users allowed to edit may then correct only the mobile, channel, city (same region), location and notes.
+//    stop_once: a stop is set once; only the owner may change or undo it.
+//    back_days / ahead_start / ahead_stop: how far back (Saudi time) and ahead non-owners may date a start or a stop.
 //  - Photos are never overwritten; each upload gets its own file.
 //  - What was typed is compared with what the photo reader found; differences are flagged for the owner.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
@@ -23,9 +24,7 @@ const DATES = ["birth_date", "start_date", "stop_date"];
 // Core facts: once saved, only the owner may change them.
 const LOCKED = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
   "bank_holder", "bank_name", "account_number", "iban", "birth_date", "start_date", "staff_id"];
-const BACK_DAYS = 7;          // how far back a non-owner may date a start or a stop
-const AHEAD_START = 60;       // how far ahead a start may be
-const AHEAD_STOP = 30;        // how far ahead a stop may be
+
 const DISTRICT_REGION: Record<string, string> = {
   riyadh: "central", kharj: "central", buraidah: "central", hail: "central", dawadmi: "central",
   jeddah: "west", makkah: "west", madinah: "west", tabuk: "west", taif: "west", yanbu: "west", rabigh: "west", umluj: "west",
@@ -34,12 +33,32 @@ const DISTRICT_REGION: Record<string, string> = {
   rafha: "east", sakaka: "east", tabarjal: "east", turaif: "east",
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
-const PERM_DEFAULTS: Record<string, Record<string, boolean>> = {
-  supervisor: { gps: false, pdf: true, dash: false, edit: false, stop: true, export: false, target: false },
-  manager: { gps: false, pdf: true, dash: true, edit: true, stop: true, export: true, target: false },
+// What a user may see or do (yes/no). Each level's defaults are set by the owner in the system settings;
+// the owner can also turn any item on or off for one user. "edit" and "target" are for management only.
+const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target"];
+const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
+  supervisor: { gps: false, pdf: true, docs: true, stop: true, dash: false, export: false, all_region: false, edit: false, target: false },
+  manager: { gps: false, pdf: true, docs: true, stop: true, dash: true, export: true, all_region: true, edit: true, target: false },
 };
-const permsOf = (d: { role?: string | null; perms?: Record<string, boolean> | null } | null) =>
-  ({ ...PERM_DEFAULTS[d?.role === "manager" ? "manager" : "supervisor"], ...(d?.perms ?? {}) });
+const MGR_ONLY = ["edit", "target"];
+// System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
+type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; defaults: Record<string, Record<string, boolean>> };
+const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true };
+async function loadCfg(): Promise<Cfg> {
+  const { data } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
+  const c = (data?.config ?? {}) as Partial<Cfg>;
+  return { ...CFG_BASE, ...c, defaults: {
+    supervisor: { ...BASE_DEFAULTS.supervisor, ...(c.defaults?.supervisor ?? {}) },
+    manager: { ...BASE_DEFAULTS.manager, ...(c.defaults?.manager ?? {}) },
+  } } as Cfg;
+}
+function permsOf(d: { role?: string | null; perms?: Record<string, boolean> | null } | null, cfg: Cfg) {
+  const role = d?.role === "manager" ? "manager" : "supervisor";
+  const p: Record<string, boolean> = { ...cfg.defaults[role], ...(d?.perms ?? {}) };
+  if (role !== "manager") for (const k of MGR_ONLY) p[k] = false;
+  if (cfg.gps === "off") p.gps = false; else if (cfg.gps === "all") p.gps = true;
+  return p;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -150,7 +169,8 @@ Deno.serve(async (req) => {
     for (const img of [id_image, bank_image]) if (img != null && (typeof img !== "string" || !img.startsWith("data:image/jpeg;base64,"))) return json({ ok: false, error: "bad_request" });
     // Rule: only the owner works across regions. A phone must be linked to a person (and so to a region).
     if (who.device && !who.device.region) return json({ ok: false, error: "no_region" });
-    const can = who.device ? permsOf(who.device) : null;   // null = the owner (everything)
+    const cfg = await loadCfg();
+    const can = who.device ? permsOf(who.device, cfg) : null;   // null = the owner (everything)
     const now = new Date().toISOString();
 
     // The city may change, but only to another city of the same region.
@@ -159,23 +179,34 @@ Deno.serve(async (req) => {
     const { data: cur, error: e0 } = await db.from("employees").select("*").eq("id", record.id).maybeSingle();
     if (e0) throw e0;
 
-    // ---------- an existing hire, changed by a phone: stop it, and (management) small corrections ----------
-    if (cur && who.device) {
-      const isMgr = who.device.role === "manager";
-      if (!(cur.device_id === who.device.id || (isMgr && cur.region === who.device.region))) return json({ ok: false, error: "unauthorized" });
-      const fix = isMgr && can!.edit;   // management may correct a few fields
+    // A phone works on the hires it entered, or on its whole region's with "all_region".
+    if (cur && who.device && !(cur.device_id === who.device.id || (can!.all_region && cur.region === who.device.region))) return json({ ok: false, error: "unauthorized" });
+    // Stop rules for phones (the owner is not limited).
+    const stopCheck = (stop: string | null) => {
+      if (!who.device || stop === (cur?.stop_date ?? null)) return null;
+      if (cur && !can!.stop) return json({ ok: false, error: "no_permission" });
+      if (cur?.stop_date && cfg.stop_once) return json({ ok: false, error: "stop_locked" });
+      if (!stop) return null;
+      if (cur?.start_date && stop < cur.start_date) return json({ ok: false, error: "bad_dates" });
+      if (stop < saDay(-cfg.back_days)) return json({ ok: false, error: "backdated", days: cfg.back_days });
+      if (stop > saDay(cfg.ahead_stop)) return json({ ok: false, error: "too_far", days: cfg.ahead_stop });
+      return null;
+    };
+
+    // ---------- an existing hire, changed by a phone: stop it, and (with "edit") small corrections ----------
+    // When the owner turned the lock off, a phone with "edit" changes everything through the full path below.
+    if (cur && who.device && (cfg.lock_core || !can!.edit)) {
+      const fix = can!.edit;   // may correct a few fields
       if (!fix && !can!.stop) return json({ ok: false, error: "no_permission" });
       const patch: Record<string, unknown> = { updated_at: now, updated_by: who.actor };
 
       // Stop: set once. Changing or undoing it is for the owner only.
       const stop = DATE.test(record.stop_date ?? "") ? record.stop_date : null;
       if (stop !== (cur.stop_date ?? null)) {
-        if (cur.stop_date) return json({ ok: false, error: "stop_locked" });
         if (!can!.stop) return json({ ok: false, error: "no_permission" });
-        if (cur.start_date && stop! < cur.start_date) return json({ ok: false, error: "bad_dates" });
-        if (stop! < saDay(-BACK_DAYS)) return json({ ok: false, error: "backdated", days: BACK_DAYS });
-        if (stop! > saDay(AHEAD_STOP)) return json({ ok: false, error: "too_far", days: AHEAD_STOP });
-        Object.assign(patch, { stop_date: stop, stopped_at: now });
+        const bad = stopCheck(stop);
+        if (bad) return bad;
+        Object.assign(patch, { stop_date: stop, stopped_at: stop ? now : null });
       }
       patch.district = cityIn(cur.region, cur.district);
       if (fix) {
@@ -228,11 +259,14 @@ Deno.serve(async (req) => {
     if (!cur && can?.gps && !geoOk) missing.push("location_gps");
     if (missing.length) return json({ ok: false, error: "missing", missing });
 
-    // Dates: a phone can't backdate a new hire or date it too far ahead; a new hire by a phone isn't entered as already stopped long ago.
+    // Dates (phones only, owner's settings): no start date too far back or ahead, and the stop rules.
     if (who.device) {
-      if ((row.start_date as string) < saDay(-BACK_DAYS)) return json({ ok: false, error: "backdated", days: BACK_DAYS });
-      if ((row.start_date as string) > saDay(AHEAD_START)) return json({ ok: false, error: "too_far", days: AHEAD_START });
-      if (row.stop_date && ((row.stop_date as string) < saDay(-BACK_DAYS) || (row.stop_date as string) > saDay(AHEAD_STOP))) return json({ ok: false, error: "backdated", days: BACK_DAYS });
+      if (row.start_date !== (cur?.start_date ?? null)) {
+        if ((row.start_date as string) < saDay(-cfg.back_days)) return json({ ok: false, error: "backdated", days: cfg.back_days });
+        if ((row.start_date as string) > saDay(cfg.ahead_start)) return json({ ok: false, error: "too_far", days: cfg.ahead_start });
+      }
+      const bad = stopCheck(row.stop_date as string | null);
+      if (bad) return bad;
     }
 
     // Rule: one bank account belongs to one person. The same account may come back only for the same person (a re-hire).
@@ -261,7 +295,8 @@ Deno.serve(async (req) => {
     });
     if (who.device) {
       if (s.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
-      row.device_id = who.device.id; row.supervisor = who.device.name;
+      if (cur) row.supervisor = cur.supervisor;   // an edit keeps who entered the hire
+      else { row.device_id = who.device.id; row.supervisor = who.device.name; }
     } else row.supervisor = cur?.supervisor || row.supervisor || "المدير";
     row.staff_id = s.id; row.started_with = s.name; row.region = s.region;
     row.district = cityIn(s.region, s.district);
