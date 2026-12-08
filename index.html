@@ -110,6 +110,8 @@
   .target-banner button { background: none; border: 0; font-size: 18px; color: inherit; cursor: pointer; }
   /* ===== Hiring targets dashboard ===== */
   .tg { padding: 18px 20px; }
+  .tg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin: -4px 0 14px; background: var(--gold-soft); border: 1px dashed var(--gold); border-radius: 14px; }
+  .tg-actions .small { color: var(--muted); }
   .tg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
   .tg-head h3 { margin: 0; font-size: 19px; color: var(--navy); }
   .tg-sub { color: var(--muted); font-size: 13px; }
@@ -261,6 +263,7 @@
     <button class="btn sm" id="btnSettings" type="button">⚙ الإعدادات</button>
   </div>
   <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="false" data-tab="home" id="tabHome" hidden>🏠 الرئيسية</button>
     <button class="tab" role="tab" aria-selected="true" data-tab="new">تعيين جديد</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="list">السجلات (<span id="count">0</span>)</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="devices" id="tabDevices" hidden>الأجهزة (<span id="pendingCount">0</span>)</button>
@@ -285,6 +288,11 @@
   </section>
 
   <!-- ===== New hire ===== -->
+  <!-- General manager home: the dashboard and hiring targets -->
+  <section id="tab-home" hidden>
+    <div id="dash" class="dash"></div>
+  </section>
+
   <section id="tab-new">
     <div id="targetBanner" class="target-banner" hidden></div>
     <form id="form" autocomplete="off">
@@ -363,7 +371,6 @@
 
   <!-- ===== Records ===== -->
   <section id="tab-list" hidden>
-    <div id="dash" class="dash"></div>
     <h3 class="section-title" id="listTitle">سجلات هذا الجهاز</h3>
     <div class="toolbar">
       <input type="text" id="search" placeholder="بحث بالاسم أو رقم الهوية…">
@@ -460,6 +467,18 @@
   </form>
 </dialog>
 
+<dialog id="dlgTargets">
+  <form method="dialog">
+    <h3>⬆ رفع ملف الأهداف</h3>
+    <p class="small" id="tgUpSum" style="margin:0 0 8px"></p>
+    <div id="tgUpList" class="table-wrap" style="max-height:52vh"></div>
+    <div class="row" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button value="cancel" class="btn">إلغاء</button>
+      <button type="button" class="btn gold" id="tgUpSave">✓ حفظ الأهداف</button>
+    </div>
+  </form>
+</dialog>
+<input type="file" id="tgFile" accept=".xlsx,.csv" hidden>
 <dialog id="dlgGeo">
   <form method="dialog">
     <h3>📍 لازم نحدد موقعك قبل الحفظ</h3>
@@ -697,7 +716,7 @@ $("#btnLang").onclick = () => {
   lang = lang === "en" ? "ar" : "en";
   try { localStorage.setItem("lang", lang); } catch {}
   applyLang(); refreshHijri(); renderList(); renderGate(); loadDevices();
-  if (!$("#tab-list").hidden) renderDash();
+  if (!$("#tab-home").hidden) renderDash();
 };
 applyLang();
 
@@ -811,6 +830,7 @@ function fillDistricts(reset) {
   $("#districtHint").textContent = region ? "📍 " + regionName(region) : "";
 }
 $("#staffSel").addEventListener("change", () => fillDistricts(true));
+let homeShown = false;
 function renderGate() {
   const open = isAdmin() || (access === "approved" && !needProfile() && !unlinked());
   document.body.classList.toggle("locked", !open);
@@ -819,7 +839,12 @@ function renderGate() {
   $("#tabDevices").hidden = !isAdmin();
   $("#tabStaff").hidden = !open || !(isAdmin() || (canSeeAll() && can("export")));   // the daily report; the owner also manages the team
   $("#staffPanel").hidden = !isAdmin();
-  $("#dash").hidden = !canSeeAll() || !can("dash");   // normal users: only the simple list of their own hires
+  // The general manager (owner) and management with the dashboard open on the home page; normal users never see it.
+  const home = open && canSeeAll() && can("dash");
+  $("#dash").hidden = !home;
+  $("#tabHome").hidden = !home;
+  if (home && !homeShown) { homeShown = true; showTab("home"); }
+  else if (!home && !$("#tab-home").hidden) showTab("new");
   $("#btnXlsx").hidden = !can("export");
   $("#listTitle").textContent = t(canSeeAll() ? "سجلات هذا الجهاز" : "الموظفين اللي عيّنتهم");
   const who = isAdmin() ? "" : getSetting("supervisor");
@@ -1111,11 +1136,13 @@ $("#btnDaily").onclick = () => exportXlsx($("#reportDay").value || riyadhDay(Dat
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => showTab(t.dataset.tab));
 function showTab(name) {
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name));
+  $("#tab-home").hidden = name !== "home";
   $("#tab-new").hidden = name !== "new";
   $("#tab-list").hidden = name !== "list";
   $("#tab-devices").hidden = name !== "devices";
   $("#tab-staff").hidden = name !== "staff";
-  if (name === "list") { renderList(); renderDash(); }
+  if (name === "home") renderDash();
+  if (name === "list") renderList();
   if (name === "devices") loadDevices();
   if (name === "staff") renderStaff(true);
 }
@@ -1811,6 +1838,7 @@ function targetsPanel(targets, recs) {
   const legend = `<div class="tg-legend"><span><i style="background:var(--navy-2)"></i>${t("الفعلي")}</span><span><i style="background:#e3eaf4"></i>${t("الهدف (طول الشريط)")}</span><span><i class="tick"></i>${t("المتوقع حتى اليوم")}</span><span><i style="box-shadow:0 0 0 2px var(--danger);background:#fff"></i>${t("تجاوز الهدف")}</span></div>`;
   const riskItem = (x, txt) => `<li data-tip="${tgTip(x.name, x.a, x.target, x.e, x.s)}"><span><b>${escapeHtml(x.name)}</b> <small>${escapeHtml(regionName(x.region))}</small><br><small>${x.a} / ${x.target}</small></span><span class="tg-pill ${x.s.k}">${txt}</span></li>`;
   return `<section class="panel tg">
+    ${canEdit ? `<div class="tg-actions"><button type="button" class="btn gold" id="tgUpload">⬆ ${t("رفع ملف الأهداف (Excel)")}</button><button type="button" class="btn" id="tgTemplate">⬇ ${t("تنزيل الأهداف الحالية كملف")}</button><span class="small">${t("عدّل الأرقام في الملف وارفعه — يقبل نفس شكل جدولك: المنطقة، المدينة، الإجمالي")}</span></div>` : ""}
     <div class="tg-head"><h3>🎯 ${t("أهداف التعيين")}</h3><span class="tg-sub">${t("يوم {d} من {n} في الموسم — المفروض نكون وصلنا {p}% من الهدف", { d: P.day, n: P.total, p: Math.round(P.f * 100) })}</span></div>
     <div class="tg-hero">
       <div class="tg-ringcard" data-tip="${escapeHtml(`${t("نسبة الإنجاز")}: ${p}%\n${t("الفعلي")}: ${A} / ${t("الهدف")}: ${T}`)}">
@@ -1852,6 +1880,87 @@ function bindTips(box) {
     el.onmousemove = (ev) => { const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, ev.clientX - w / 2)) + "px"; tip.style.top = Math.max(8, ev.clientY - h - 14) + "px"; };
     el.onmouseleave = () => { tip.hidden = true; };
   });
+}
+// ----- Upload targets from a sheet (Excel or CSV): Region | City | Target / Total Staff -----
+// Accepts the company's own layout (merged cells, "WEST HARAM", "SKSA" for the whole South, a TOTAL row).
+const nk = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[ً-ْـ]/g, "")
+  .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, "").replace(/^(al|ال)/, "");
+const CITY_ALIAS = { hoffuf: "hofuf", hufuf: "hofuf", hofouf: "hofuf", ahsa: "hofuf", احساء: "hofuf", hafr: "hafer", hafar: "hafer", hafralbatin: "hafer", haferalbatin: "hafer",
+  rafa: "rafha", rafhaa: "rafha", qurayat: "qurayyat", qurayyat: "qurayyat", buraydah: "buraidah", buraida: "buraidah", mecca: "makkah", makka: "makkah", makkah: "makkah",
+  medina: "madinah", madina: "madinah", umlaj: "umluj", hanakiyah: "hanakiya", henakiya: "hanakiya", ula: "alula", duwadmi: "dawadmi", dawadimi: "dawadmi", turayf: "turaif", jizan: "jizan", jazan: "jizan" };
+const WHOLE_REGION = ["sksa", "all", "whole", "wholeregion", "كل", "كلالمنطقه", "المنطقهكامله"].map(nk);
+const cellText = (v) => v == null ? "" : typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map(x => x.text).join("") : "")) : v;
+function regionFromText(r) { const x = nk(r); return x ? REGIONS.find(([rc, ar, en]) => [rc, ar, en].some(v => x.includes(nk(v))))?.[0] || (/جنوب/.test(x) ? "south" : /شرق/.test(x) ? "east" : /غرب|حرم|haram/.test(x) ? "west" : /وسط/.test(x) ? "central" : "") : ""; }
+function targetKey(regionTxt, cityTxt) {
+  const c = nk(cityTxt), r = nk(regionTxt), reg = regionFromText(regionTxt);
+  if (!c && !reg) return null;
+  let code = CITY_ALIAS[c] || DISTRICTS.find(d => [d[0], d[2], d[3]].some(v => nk(v) === c))?.[0] || "";
+  if (/haram|حرم/.test(r + c)) { if (code === "makkah" || /مك|makk|mecc/.test(c)) return "haram_makkah"; if (code === "madinah" || /مدين|madin|medin/.test(c)) return "haram_madinah"; }
+  if (code) return code;
+  if (reg && (!c || WHOLE_REGION.includes(c))) return "region:" + reg;
+  return null;
+}
+async function readSheetRows(file) {
+  if (/\.csv$/i.test(file.name)) return (await file.text()).split(/\r?\n/).map(l => l.split(/[,;\t]/).map(s => s.trim().replace(/^"|"$/g, "")));
+  if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+  const ws = wb.worksheets[0], rows = [];
+  for (let i = 1; i <= ws.rowCount; i++) { const r = []; for (let j = 1; j <= ws.columnCount; j++) r.push(String(cellText(ws.getRow(i).getCell(j).value)).trim()); rows.push(r); }
+  return rows;
+}
+function parseTargets(rows) {
+  let h = -1, cR = -1, cC = -1, cT = -1;
+  for (let i = 0; i < Math.min(rows.length, 15) && h < 0; i++) {
+    const cells = rows[i].map(nk);
+    const city = cells.findIndex(x => /city|مدينه/.test(x)), tgt = cells.findIndex(x => /target|هدف|total|اجمالي|staff|عدد/.test(x));
+    if (city >= 0 && tgt >= 0) { h = i; cC = city; cT = tgt; cR = cells.findIndex(x => /region|منطقه/.test(x)); }
+  }
+  if (h < 0) { h = -1; cR = 0; cC = 1; cT = 2; }   // no header: Region, City, Target
+  const vals = new Map(), unknown = [];
+  let lastRegion = "";
+  for (const row of rows.slice(h + 1)) {
+    const regTxt = (cR >= 0 ? row[cR] : "") || lastRegion; if (cR >= 0 && row[cR]) lastRegion = row[cR];
+    const cityTxt = row[cC] || "", n = Number(String(row[cT] || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d.]/g, ""));
+    if (/total|اجمالي|مجموع/.test(nk(regTxt) + nk(cityTxt)) || (!cityTxt && !row[cR])) continue;
+    if (!String(row[cT] || "").trim() || !Number.isFinite(n)) continue;
+    const key = targetKey(regTxt, cityTxt);
+    if (!key) { unknown.push(`${regTxt} / ${cityTxt}`.trim()); continue; }
+    if (!vals.has(key)) vals.set(key, []); vals.get(key).push(Math.round(n));
+  }
+  // Merged cells repeat the same number on each row: count it once. Different numbers for one city are added up.
+  return { items: [...vals].map(([key, v]) => ({ key, target: v.every(x => x === v[0]) ? v[0] : v.reduce((a, b) => a + b, 0) })), unknown };
+}
+const keyName = (key) => key.startsWith("region:") ? regionName(key.slice(7)) + " (" + t("كل المنطقة") + ")" : districtName(key);
+async function uploadTargets(file) {
+  let parsed;
+  try { parsed = parseTargets(await readSheetRows(file)); } catch (e) { console.warn(e); return toast(t("تعذر قراءة الملف")); }
+  if (!parsed.items.length) return alert(t("ما لقيت أهداف في الملف. لازم يكون فيه عمود المدينة وعمود الهدف (أو الإجمالي)."));
+  const cur = new Map((dashCache.targets || []).map(x => [x.key, x.target]));
+  const changed = parsed.items.filter(x => cur.get(x.key) !== x.target);
+  const total = parsed.items.reduce((a, x) => a + x.target, 0);
+  $("#tgUpSum").textContent = t("{n} مدينة/منطقة في الملف — المجموع {s} — سيتغير {c}", { n: parsed.items.length, s: total, c: changed.length });
+  $("#tgUpList").innerHTML = `<table class="tgt"><thead><tr><th>${t("المدينة")}</th><th>${t("الحالي")}</th><th>${t("الجديد")}</th></tr></thead><tbody>
+    ${parsed.items.map(x => { const o = cur.get(x.key); return `<tr${o !== x.target ? ' style="background:var(--gold-soft)"' : ""}><td>${escapeHtml(keyName(x.key))}</td><td>${o ?? "—"}</td><td><b>${x.target}</b>${o !== x.target ? " ✎" : ""}</td></tr>`; }).join("")}
+    ${parsed.unknown.map(u => `<tr style="background:var(--danger-soft)"><td colspan="3">⛔ ${t("لم أتعرف على")}: ${escapeHtml(u)} — ${t("لن يُحفظ")}</td></tr>`).join("")}
+  </tbody></table>`;
+  $("#tgUpSave").disabled = !changed.length;
+  $("#tgUpSave").onclick = async () => {
+    $("#tgUpSave").disabled = true;
+    try {
+      const r = await callFunction("device", { action: "targets_save", items: changed });
+      toast(t("✓ تم حفظ {n} هدف", { n: r.saved })); $("#dlgTargets").close(); dashCache.at = 0; renderDash();
+    } catch (e) { toast(e.message); $("#tgUpSave").disabled = false; }
+  };
+  $("#dlgTargets").showModal();
+}
+async function downloadTargets() {
+  if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Targets", { views: [{ rightToLeft: false, state: "frozen", ySplit: 1 }] });
+  ws.columns = [{ header: "Region / المنطقة", width: 18 }, { header: "City / المدينة", width: 22 }, { header: "المدينة (عربي)", width: 20 }, { header: "Target / الهدف", width: 16 }];
+  ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } }; ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF123A6B" } };
+  for (const x of [...(dashCache.targets || [])].sort((a, b) => REGIONS.findIndex(r => r[0] === a.region) - REGIONS.findIndex(r => r[0] === b.region) || b.target - a.target))
+    ws.addRow([regionName(x.region, true), x.district ? districtName(x.district, true) : "ALL", x.district ? districtName(x.district, false) : t("كل المنطقة"), x.target]);
+  download(new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `Hiring-Targets-${todayISO()}.xlsx`);
 }
 function countBy(recs, key, top = 6) {
   const m = new Map();
@@ -1935,6 +2044,10 @@ async function renderDash() {
   });
   const tgEdit = box.querySelector("#tgEditBtn");
   if (tgEdit) tgEdit.onclick = () => { tgEditOpen = !tgEditOpen; renderDash(); };
+  const tgUp = box.querySelector("#tgUpload");
+  if (tgUp) tgUp.onclick = () => { const f = $("#tgFile"); f.value = ""; f.onchange = () => f.files[0] && uploadTargets(f.files[0]); f.click(); };
+  const tgTpl = box.querySelector("#tgTemplate");
+  if (tgTpl) tgTpl.onclick = () => downloadTargets().catch(e => toast(e.message));
   box.querySelectorAll("[data-tkey]").forEach(inp => inp.onchange = async () => {
     const n = Number(inp.value);
     if (!Number.isInteger(n) || n < 0) return toast(t("رقم غير صحيح"));

@@ -180,6 +180,24 @@ Deno.serve(async (req) => {
       if (!data) return json({ ok: false, error: "bad_request" });
       return json({ ok: true });
     }
+    if (action === "targets_save") {
+      // Many targets at once (from an uploaded sheet). Keys: a city code, or "region:<code>" for a whole region.
+      if (!can.target) return json({ ok: false, error: "no_permission" });
+      const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
+      const REGS = ["central", "west", "east", "south"];
+      const rows: Record<string, unknown>[] = [];
+      for (const it of items) {
+        const n = Number(it?.target), key = String(it?.key ?? "");
+        if (!Number.isInteger(n) || n < 0 || n > 100000) continue;
+        const reg = key.startsWith("region:") ? key.slice(7) : DISTRICT_REGION[key];
+        if (!reg || !REGS.includes(reg) || (region && reg !== region)) continue;
+        rows.push({ key, region: reg, district: key.startsWith("region:") ? null : key, target: n, updated_at: new Date().toISOString() });
+      }
+      if (!rows.length) return json({ ok: false, error: "bad_request" });
+      const { error } = await db.from("targets").upsert(rows, { onConflict: "key" });
+      if (error) throw error;
+      return json({ ok: true, saved: rows.length });
+    }
     if (action === "stop") {
       if (!UUID.test(body.id) || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
       if (!can.stop) return json({ ok: false, error: "no_permission" });
