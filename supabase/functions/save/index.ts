@@ -14,9 +14,11 @@ const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occ
 const DATES = ["birth_date", "start_date", "stop_date"];
 // City (district) -> business region. A hire's region always follows its city.
 const DISTRICT_REGION: Record<string, string> = {
-  riyadh: "central", kharj: "central",
-  jeddah: "west", makkah: "west", madinah: "west", tabuk: "west",
-  dammam: "east", jubail: "east",
+  riyadh: "central", kharj: "central", buraidah: "central", hail: "central", dawadmi: "central",
+  jeddah: "west", makkah: "west", madinah: "west", tabuk: "west", taif: "west", yanbu: "west", rabigh: "west", umluj: "west",
+  hanakiya: "west", alula: "west", haram_makkah: "west", haram_madinah: "west",
+  dammam: "east", jubail: "east", arar: "east", hafer: "east", hofuf: "east", khafji: "east", qurayyat: "east",
+  rafha: "east", sakaka: "east", tabarjal: "east", turaif: "east",
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
 // What a user may see or do (yes/no), set by the owner per device. Unset items follow the user's level.
@@ -59,6 +61,20 @@ async function findOverlap(row: Record<string, string | null>) {
     const same = (id && norm(m.id_number) === id) || (ar && norm(m.name_ar) === ar) || (en && norm(m.name_en) === en);
     return same && start <= (m.stop_date || FAR) && (m.start_date || "0000-01-01") <= stop;
   });
+}
+
+// Hiring target: the city's own, else the whole region's. Actual = hires at work today (not stopped).
+async function targetFor(region: string, district: string | null) {
+  const { data: rows, error } = await db.from("targets").select("key,region,district,target").eq("region", region);
+  if (error) throw error;
+  const t = (rows ?? []).find((x) => district && x.district === district) ?? (rows ?? []).find((x) => !x.district);
+  if (!t) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  let q = db.from("employees").select("id", { count: "exact", head: true }).eq("region", region).or(`stop_date.is.null,stop_date.gt.${today}`);
+  if (t.district) q = q.eq("district", t.district);
+  const { count, error: e2 } = await q;
+  if (e2) throw e2;
+  return { key: t.key, region, district: t.district, target: t.target, actual: count ?? 0 };
 }
 
 async function upload(path: string, dataUrl: string) {
@@ -188,7 +204,9 @@ Deno.serve(async (req) => {
 
     const { error } = await db.from("employees").upsert(row);
     if (error) throw error;
-    return json({ ok: true });
+    // Target vs actual for the hire's city (or whole region), for the owner and management with the dashboard.
+    const showTarget = !who.device || (who.device.role === "manager" && can!.dash);
+    return json({ ok: true, target: showTarget ? await targetFor(row.region!, row.district) : null });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: "server_error" });

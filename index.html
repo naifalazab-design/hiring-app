@@ -102,6 +102,16 @@
   .pill.warn { background: var(--warn-soft); color: var(--warn); }
   .pill.gold { background: var(--gold-soft); color: #8a6d0b; }
   .pill.off { background: var(--danger-soft); color: var(--danger); }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .target-banner { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; font-weight: 700; border: 1px solid; }
+  .target-banner.under { background: var(--warn-soft); color: var(--warn); }
+  .target-banner.over { background: var(--danger-soft); color: var(--danger); }
+  .target-banner.done { background: var(--ok-soft); color: var(--ok); }
+  .target-banner button { background: none; border: 0; font-size: 18px; color: inherit; cursor: pointer; }
+  .tgt td, .tgt th { padding: 6px 8px; border-bottom: 1px solid var(--line, #e3e8ef); text-align: start; white-space: nowrap; }
+  .tgt tr.sub td { font-weight: 800; background: #f4f7fb; }
+  .tgt input { width: 80px; margin: 0; padding: 4px 6px; }
+  .tgt .bar-track { display: inline-block; width: 90px; vertical-align: middle; }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .toolbar input { flex: 1; min-width: 180px; margin: 0; background: #fff; }
   .empty { text-align: center; color: var(--muted); padding: 40px 0; background: var(--card); border: 1px dashed var(--line); border-radius: 16px; }
@@ -214,6 +224,7 @@
 
   <!-- ===== New hire ===== -->
   <section id="tab-new">
+    <div id="targetBanner" class="target-banner" hidden></div>
     <form id="form" autocomplete="off">
       <input type="hidden" name="id">
       <input type="hidden" name="bank_holder_differs">
@@ -459,6 +470,9 @@ const EN = {
   "اضغط لتصوير أو رفع الهوية": "Tap to photograph or upload the ID",
   "البيانات المستخرجة من الهوية": "Data read from the ID", "✏ تعديل": "✏ Edit",
   "الاسم (عربي)": "Name (Arabic)", "الاسم (إنجليزي)": "Name (English)", "رقم الهوية / الإقامة": "ID / Iqama number",
+  "كل المنطقة": "whole region", "تجاوز الهدف بـ {n}": "Over target by {n}", "اكتمل الهدف": "Target reached", "باقي {n} للوصول للهدف": "{n} short of target",
+  "الفعلي": "Actual", "من الهدف": "of target", "الهدف": "Target", "الهدف مقابل الفعلي": "Target vs actual", "الإجمالي": "Total",
+  "تجاوز الهدف في": "Over target in", "لم يصل للهدف": "Below target", "رقم غير صحيح": "Invalid number", "✓ تم تحديث الهدف": "✓ Target updated", "إغلاق": "Close",
   "نوع الوثيقة": "Document type", "الجنسية": "Nationality", "المهنة": "Occupation", "تاريخ الميلاد": "Date of birth",
   "صاحب العمل (في الإقامة)": "Employer (on Iqama)", "الديانة": "Religion", "مكان الإصدار": "Place of issue",
   "الحساب البنكي": "Bank account", "اضغط لتصوير أو رفع بطاقة / شهادة الآيبان": "Tap to photograph or upload the bank card / IBAN certificate",
@@ -680,9 +694,15 @@ const REGIONS = [
   ["central", "الوسطى", "Central"], ["west", "الغربية", "West"], ["east", "الشرقية", "East"], ["south", "الجنوبية", "South"],
 ];
 const DISTRICTS = [   // [code, region, Arabic, English]
-  ["riyadh", "central", "الرياض", "Riyadh"], ["kharj", "central", "الخرج", "Kharj"],
+  ["riyadh", "central", "الرياض", "Riyadh"], ["kharj", "central", "الخرج", "Al-Kharj"], ["buraidah", "central", "بريدة", "Buraidah"],
+  ["hail", "central", "حائل", "Hail"], ["dawadmi", "central", "الدوادمي", "Dawadmi"],
   ["jeddah", "west", "جدة", "Jeddah"], ["makkah", "west", "مكة المكرمة", "Makkah"], ["madinah", "west", "المدينة المنورة", "Madinah"], ["tabuk", "west", "تبوك", "Tabuk"],
-  ["dammam", "east", "الدمام", "Dammam"], ["jubail", "east", "الجبيل", "Jubail"],
+  ["taif", "west", "الطائف", "Taif"], ["yanbu", "west", "ينبع", "Yanbu"], ["rabigh", "west", "رابغ", "Rabigh"], ["umluj", "west", "أملج", "Umluj"],
+  ["hanakiya", "west", "الحناكية", "Hanakiya"], ["alula", "west", "العلا", "AlUla"],
+  ["haram_makkah", "west", "الحرم — مكة", "Haram — Makkah"], ["haram_madinah", "west", "الحرم — المدينة", "Haram — Madinah"],
+  ["dammam", "east", "الدمام", "Dammam"], ["jubail", "east", "الجبيل", "Jubail"], ["hofuf", "east", "الهفوف", "Hofuf"], ["hafer", "east", "حفر الباطن", "Hafer Al-Batin"],
+  ["khafji", "east", "الخفجي", "Khafji"], ["arar", "east", "عرعر", "Arar"], ["sakaka", "east", "سكاكا", "Sakaka"], ["qurayyat", "east", "القريات", "Qurayyat"],
+  ["rafha", "east", "رفحاء", "Rafha"], ["tabarjal", "east", "طبرجل", "Tabarjal"], ["turaif", "east", "طريف", "Turaif"],
   ["asir", "south", "عسير", "Asir"], ["jizan", "south", "جازان", "Jizan"], ["baha", "south", "الباحة", "Baha"], ["najran", "south", "نجران", "Najran"],
 ];
 const regionName = (code, en = lang === "en") => { const r = REGIONS.find(x => x[0] === code); return r ? r[en ? 2 : 1] : ""; };
@@ -1435,14 +1455,30 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing"];
+// Hiring targets: after each save the owner / management sees the city's actual vs target,
+// with a warning when the target is passed (over-hiring) and how many are still missing.
+const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
+function targetState(actual, target) {
+  if (actual > target) return { cls: "over", icon: "⛔", text: t("تجاوز الهدف بـ {n}", { n: actual - target }) };
+  if (actual === target) return { cls: "done", icon: "✅", text: t("اكتمل الهدف") };
+  return { cls: "under", icon: "⚠", text: t("باقي {n} للوصول للهدف", { n: target - actual }) };
+}
+function showTarget(x) {
+  const s = targetState(x.actual, x.target), el = $("#targetBanner");
+  el.className = "target-banner " + s.cls; el.hidden = false;
+  el.innerHTML = `<span>${s.icon} ${escapeHtml(targetName(x))}: ${t("الفعلي")} <b>${x.actual}</b> ${t("من الهدف")} <b>${x.target}</b> — ${escapeHtml(s.text)}</span><button type="button" aria-label="${t("إغلاق")}">✕</button>`;
+  el.querySelector("button").onclick = () => { el.hidden = true; };
+  if (s.cls === "over") alert(`⛔ ${targetName(x)}\n${t("الفعلي")} ${x.actual} ${t("من الهدف")} ${x.target}\n${s.text}`);
+}
 async function sendRecord(rec) {
   const { id_image, bank_image, ...fields } = rec;
   try {
-    await callFunction("save", {
+    const out = await callFunction("save", {
       record: fields,
       id_image: rec.id_uploaded ? null : id_image,
       bank_image: rec.bank_uploaded ? null : bank_image,
     });
+    if (out?.target) showTarget(out.target);
     const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded };
     await putRecord(canSeeAll() ? done : slim(done));   // normal users keep no photos or details on the phone
     return { ok: true };
@@ -1646,9 +1682,36 @@ let dashRegion = "";   // "" = all regions
 async function dashRecords() {
   if (!canSeeAll()) return { scope: "local", recs: await allRecords() };
   if (!dashCache.recs || Date.now() - dashCache.at > 60000) {
-    dashCache = { at: Date.now(), recs: (await callFunction("device", { action: "employees" })).employees };
+    const [e, tg] = await Promise.all([
+      callFunction("device", { action: "employees" }),
+      callFunction("device", { action: "targets" }).catch(() => ({ targets: [] })),
+    ]);
+    dashCache = { at: Date.now(), recs: e.employees, targets: tg.targets || [] };
   }
-  return { scope: "all", recs: dashCache.recs };
+  return { scope: "all", recs: dashCache.recs, targets: dashCache.targets };
+}
+// Target vs actual (hires at work today), by region and city. The owner can change a target here.
+function targetsPanel(targets, recs) {
+  if (!targets?.length) return "";
+  const act = recs.filter(isActive);
+  const rows = targets.map(x => ({ ...x, actual: act.filter(r => r.region === x.region && (!x.district || r.district === x.district)).length }));
+  const over = rows.filter(x => x.actual > x.target), under = rows.filter(x => x.actual < x.target);
+  const edit = isAdmin();
+  const line = (x) => { const s = targetState(x.actual, x.target), pct = x.target ? Math.min(100, (x.actual / x.target) * 100) : 100;
+    return `<tr><td>${escapeHtml(targetName(x))}</td>
+      <td>${edit ? `<input type="number" min="0" class="ltr" data-tkey="${escapeHtml(x.key)}" value="${x.target}">` : `<b>${x.target}</b>`}</td>
+      <td><b>${x.actual}</b></td>
+      <td><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span></td>
+      <td><span class="pill ${s.cls === "over" ? "off" : s.cls === "done" ? "ok" : "warn"}">${s.icon} ${escapeHtml(s.text)}</span></td></tr>`; };
+  const body = REGIONS.filter(([rc]) => rows.some(x => x.region === rc)).map(([rc]) => {
+    const rr = rows.filter(x => x.region === rc), T = rr.reduce((a, x) => a + x.target, 0), A = act.filter(r => r.region === rc).length, s = targetState(A, T);
+    return `<tr class="sub"><td>${escapeHtml(regionName(rc))}</td><td>${T}</td><td>${A}</td><td></td><td>${s.icon} ${escapeHtml(s.text)}</td></tr>` + rr.map(line).join("");
+  }).join("");
+  const T = rows.reduce((a, x) => a + x.target, 0), A = REGIONS.reduce((a, [rc]) => a + (rows.some(x => x.region === rc) ? act.filter(r => r.region === rc).length : 0), 0);
+  return `<div class="panel" style="margin-bottom:12px"><h3>🎯 ${t("الهدف مقابل الفعلي")} — ${t("الإجمالي")} ${A} / ${T}</h3>
+    ${over.length ? `<div class="target-banner over">⛔ ${t("تجاوز الهدف في")}: ${over.map(x => `${escapeHtml(targetName(x))} (+${x.actual - x.target})`).join("، ")}</div>` : ""}
+    ${under.length ? `<div class="target-banner under">⚠ ${t("لم يصل للهدف")} (${under.length}): ${under.map(x => `${escapeHtml(targetName(x))} (−${x.target - x.actual})`).join("، ")}</div>` : ""}
+    <div class="table-wrap" style="max-height:520px"><table class="tgt"><thead><tr><th>${t("المدينة")}</th><th>${t("الهدف")}</th><th>${t("الفعلي")}</th><th></th><th>${t("الحالة")}</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 function countBy(recs, key, top = 6) {
   const m = new Map();
@@ -1700,6 +1763,7 @@ async function renderDash() {
       : all ? `<span class="pill gold">📍 ${escapeHtml(regionName(getSetting("region")))}</span>`
       : `<span class="pill">${t("هذا الجهاز")}</span>`}</div>
     <div class="kpis">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`).join("")}</div>
+    ${all ? targetsPanel((d.targets || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion), recs) : ""}
     <div class="panel">
       <div class="season"><b>${t("تقدم موسم التعيين")}</b><span>${t("يوم {d} من {n}", { d: day, n: total })}</span></div>
       <span class="bar-track lg"><span class="bar-fill" style="width:${(day / total) * 100}%"></span></span>
@@ -1724,6 +1788,15 @@ async function renderDash() {
     </div>`;
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
+  box.querySelectorAll("[data-tkey]").forEach(inp => inp.onchange = async () => {
+    const n = Number(inp.value);
+    if (!Number.isInteger(n) || n < 0) return toast(t("رقم غير صحيح"));
+    try {
+      await callFunction("device", { action: "target_save", key: inp.dataset.tkey, target: n });
+      const x = dashCache.targets?.find(y => y.key === inp.dataset.tkey); if (x) x.target = n;
+      toast(t("✓ تم تحديث الهدف")); renderDash();
+    } catch (e) { toast(e.message); }
+  });
   const pdfAll = box.querySelector("#btnPdfAll");
   if (pdfAll) pdfAll.onclick = () => pdfEmployees(recs);
   box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => pdfEmployees(recs.filter(x => x.id === b.dataset.pdf)));

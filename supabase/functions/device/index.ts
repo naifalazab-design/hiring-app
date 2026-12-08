@@ -24,9 +24,11 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PENDING = 100; // stops a flood of fake requests
 // City (district) -> business region, for the staff page.
 const DISTRICT_REGION: Record<string, string> = {
-  riyadh: "central", kharj: "central",
-  jeddah: "west", makkah: "west", madinah: "west", tabuk: "west",
-  dammam: "east", jubail: "east",
+  riyadh: "central", kharj: "central", buraidah: "central", hail: "central", dawadmi: "central",
+  jeddah: "west", makkah: "west", madinah: "west", tabuk: "west", taif: "west", yanbu: "west", rabigh: "west", umluj: "west",
+  hanakiya: "west", alula: "west", haram_makkah: "west", haram_madinah: "west",
+  dammam: "east", jubail: "east", arar: "east", hafer: "east", hofuf: "east", khafji: "east", qurayyat: "east",
+  rafha: "east", sakaka: "east", tabarjal: "east", turaif: "east",
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
 const MANAGER_TITLES = ["area manager", "field manager"];
@@ -156,6 +158,25 @@ Deno.serve(async (req) => {
       const { data, error } = await q;
       if (error) throw error;
       return json({ ok: true, employees: data, region });
+    }
+    if (action === "targets") {
+      // Hiring targets (per city, or per whole region). Management sees its own region's only.
+      if (!can.dash) return json({ ok: false, error: "no_permission" });
+      let q = db.from("targets").select("key,region,district,target").order("region").order("key");
+      if (region) q = q.eq("region", region);
+      const { data, error } = await q;
+      if (error) throw error;
+      return json({ ok: true, targets: data });
+    }
+    if (action === "target_save") {
+      // Owner only: set one target number.
+      if (!owner) return json({ ok: false, error: "unauthorized" });
+      const n = Number(body.target);
+      if (typeof body.key !== "string" || !Number.isInteger(n) || n < 0 || n > 100000) return json({ ok: false, error: "bad_request" });
+      const { data, error } = await db.from("targets").update({ target: n, updated_at: new Date().toISOString() }).eq("key", body.key).select("key").maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ ok: false, error: "bad_request" });
+      return json({ ok: true });
     }
     if (action === "stop") {
       if (!UUID.test(body.id) || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
