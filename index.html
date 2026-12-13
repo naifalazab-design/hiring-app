@@ -474,7 +474,10 @@
     <h2 id="gateTitle"></h2>
     <p class="small" id="gateText"></p>
     <div id="gateForm" hidden>
-      <label id="gateNameRow">اسمك (المشرف)<input type="text" id="gateName" maxlength="60"></label>
+      <label id="gateCodeRow">🎟 كود التفعيل (من المدير)<input type="text" id="gateCode" maxlength="9" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" style="letter-spacing:2px;font-weight:700"></label>
+      <p class="small" id="gateCodeHint" style="margin:-4px 0 8px">ما عندك كود؟ اترك الخانة فاضية وأرسل طلب دخول للمدير.</p>
+      <label id="gateNameRow">اسمك الكامل<input type="text" id="gateName" maxlength="60"></label>
+      <label id="gateRegionRow">منطقتك<select id="gateRegion" class="region-sel"></select></label>
       <label>الرقم الوظيفي<input type="text" id="gateEmpNo" maxlength="30" dir="ltr" autocomplete="off"></label>
       <label>إيميل الشركة<input type="email" id="gateEmail" maxlength="120" dir="ltr" autocomplete="email"></label>
       <label>رقم الجوال<input type="tel" id="gatePhone" maxlength="14" dir="ltr" placeholder="05XXXXXXXX" autocomplete="tel"></label>
@@ -581,6 +584,15 @@
 
   <!-- Manager only: phones asking for access -->
   <section id="tab-devices" hidden>
+    <div class="panel" id="invitePanel">
+      <div class="toolbar" style="margin:0 0 8px">
+        <h3 style="margin:0;flex:1">🎟 أكواد التفعيل <span class="small" id="inviteCounts"></span></h3>
+        <button class="btn sm primary" type="button" id="btnInviteNew">➕ إنشاء أكواد</button>
+        <button class="btn sm" type="button" id="btnInviteXlsx">⬇ Excel كل الأكواد</button>
+      </div>
+      <p class="small" style="margin:0">كل كود يفتح التطبيق على جوال واحد فقط بدون موافقة: المستخدم يكتب اسمه ومنطقته وبياناته، والكود ينربط بجواله ولا يشتغل على جوال ثاني. الدخول ينتهي مع انتهاء الكود.</p>
+      <details style="margin-top:8px"><summary class="small">عرض الأكواد</summary><div class="records" id="inviteBox" style="margin-top:8px"></div></details>
+    </div>
     <div class="records" id="devices"></div>
   </section>
 
@@ -662,6 +674,22 @@
     <p class="small" style="margin:0 0 8px">لم يتم حفظ الموظف للأسباب التالية:</p>
     <ul id="rejectList"></ul>
     <div class="actions" style="margin-top:14px"><button class="btn primary" value="ok">حسناً</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgInvite">
+  <form method="dialog">
+    <h3>🎟 إنشاء أكواد تفعيل</h3>
+    <label>عدد الأكواد<input type="number" id="invCount" min="1" max="200" value="30" class="ltr"></label>
+    <label>المنطقة<select id="invRegion" class="region-sel"></select></label>
+    <label>المستوى<select id="invRole" class="region-sel"><option value="supervisor">👤 مستخدم عادي</option><option value="manager">★ إدارة</option></select></label>
+    <label>مدة الصلاحية<select id="invMonths" class="region-sel"><option value="1">شهر</option><option value="2">شهرين</option><option value="3">3 أشهر</option><option value="4" selected>4 أشهر</option><option value="6">6 أشهر</option><option value="12">سنة</option></select></label>
+    <label>ملاحظة (اختياري)<input type="text" id="invLabel" maxlength="60" placeholder="مثال: مشرفين الرياض"></label>
+    <p class="small" style="margin:6px 0 0">بعد الإنشاء ينزل ملف Excel فيه الأكواد ورسالة جاهزة ترسلها لكل مستخدم.</p>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn primary" type="button" id="invCreate">✔ إنشاء وتنزيل Excel</button>
+      <button class="btn" value="cancel">إلغاء</button>
+    </div>
   </form>
 </dialog>
 
@@ -1051,7 +1079,8 @@ function deviceInfo() { const m = navigator.userAgent.match(/\(([^)]+)\)/); retu
 
 let access = getSetting("access") || "none";   // last known: none | pending | approved | rejected
 const GATE = {
-  none: ["🔒", "هذا الجهاز يحتاج موافقة المدير", "اكتب اسمك وأرسل طلب الدخول. بعد موافقة المدير يفتح التطبيق على هذا الجهاز فقط."],
+  none: ["🔒", "تفعيل التطبيق على هذا الجوال", "أدخل كود التفعيل مع اسمك ومنطقتك وبياناتك. الكود ينربط بهذا الجوال فقط ولا يشتغل على جوال ثاني."],
+  expired: ["⌛", "انتهت مدة دخولك", "أدخل كود تفعيل جديد من المدير مع بياناتك."],
   pending: ["⏳", "طلبك بانتظار موافقة المدير", "سيفتح التطبيق تلقائياً بعد الموافقة."],
   rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
   offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
@@ -1158,10 +1187,13 @@ function renderGate() {
   fillStaff();
   const g = needProfile() ? GATE.profile : unlinked() ? GATE.unlinked : GATE[access]; if (open || !g) return;
   $("#gateIcon").textContent = g[0]; $("#gateTitle").textContent = t(g[1]); $("#gateText").textContent = t(g[2]);
-  $("#gateForm").hidden = access !== "none" && !needProfile();
-  $("#gateNameRow").hidden = needProfile();
-  $("#btnRequest").textContent = t(needProfile() ? "إرسال البيانات" : "إرسال طلب الدخول");
-  $("#btnGateRefresh").hidden = access === "none" || needProfile();
+  const fresh = access === "none" || access === "expired";
+  $("#gateForm").hidden = !fresh && !needProfile();
+  ["#gateNameRow", "#gateCodeRow", "#gateRegionRow"].forEach(s => $(s).hidden = needProfile());
+  $("#gateCodeHint").hidden = needProfile() || access === "expired";
+  if (!$("#gateRegion").options.length) $("#gateRegion").innerHTML = regionOptions("", "📍 اختر منطقتك");
+  gateButton();
+  $("#btnGateRefresh").hidden = fresh || needProfile();
 }
 let pollTimer;
 async function checkAccess() {
@@ -1184,16 +1216,54 @@ async function checkAccess() {
   if (access === "pending" || access === "offline" || unlinked()) pollTimer = setTimeout(checkAccess, 15000);
 }
 $("#btnGateRefresh").onclick = checkAccess;
+// With an activation code the phone opens at once; without one it sends a request to the owner.
+const gateCode = () => $("#gateCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+function gateButton() {
+  $("#btnRequest").textContent = t(needProfile() ? "إرسال البيانات" : gateCode() || access === "expired" ? "🔓 تفعيل التطبيق على هذا الجوال" : "إرسال طلب الدخول");
+}
+$("#gateCode").addEventListener("input", () => {
+  const c = gateCode().slice(0, 8);
+  $("#gateCode").value = c.length > 4 ? c.slice(0, 4) + "-" + c.slice(4) : c;
+  gateButton();
+});
+const ACTIVATE_ERRORS = {
+  bad_code: "الكود غير صحيح — تأكد منه",
+  code_used: "هذا الكود مستخدم على جوال ثاني. كل كود لجوال واحد فقط — اطلب كود جديد من المدير",
+  code_revoked: "هذا الكود ملغي — اطلب كود جديد من المدير",
+  code_expired: "انتهت صلاحية هذا الكود — اطلب كود جديد من المدير",
+  region_mismatch: "المنطقة اللي اخترتها غير منطقة هذا الكود",
+  employee_no_used: "رقمك الوظيفي مفعّل على جوال ثاني. لا يمكن استخدام أكثر من جوال — تواصل مع المدير",
+  already_active: "هذا الجوال مفعّل مسبقاً",
+  too_many_tries: "محاولات خاطئة كثيرة — انتظر 15 دقيقة",
+  unauthorized: "هذا الجوال ممنوع من الدخول — تواصل مع المدير",
+};
 $("#btnRequest").onclick = async () => {
-  const fix = needProfile(), name = $("#gateName").value.trim();
+  const fix = needProfile(), name = $("#gateName").value.trim().replace(/\s+/g, " ");
+  const code = fix ? "" : gateCode(), region = $("#gateRegion").value;
+  if (!fix && access === "expired" && !code) return toast(t("أدخل كود التفعيل"));
   const details = { employee_no: $("#gateEmpNo").value.trim(), email: $("#gateEmail").value.trim(), phone: normPhone($("#gatePhone").value) };
   const why = [];
+  if (code && code.length !== 8) why.push(t("الكود 8 خانات"));
+  if (code && name.split(" ").length < 2) why.push(t("اكتب اسمك الكامل (الاسم الأول واسم العائلة على الأقل)"));
+  if (code && !region) why.push(t("اختر منطقتك"));
   if (!fix && name.length < 2) why.push(t("اكتب اسمك"));
   if (!/^[A-Za-z0-9\-\/]{1,30}$/.test(details.employee_no)) why.push(t("الرقم الوظيفي غير صحيح"));
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) why.push(t("إيميل الشركة غير صحيح"));
   if (!details.phone) why.push(t(MISSING.bad_phone));
   if (why.length) return toast(why.join(" · "));
+  if (code && !confirm(t("تأكيد: سيتم ربط الكود بهذا الجوال باسم «{name}». لا يمكن تغيير الاسم أو المنطقة أو استخدام الكود على جوال ثاني.", { name }))) return;
   $("#btnRequest").disabled = true;
+  if (code) {
+    try {
+      const { data, error } = await supabase.functions.invoke("device", { body: { action: "activate", device_token: deviceToken(), code, name, region, info: deviceInfo(), ...details } });
+      if (error) throw new Error();
+      if (data?.ok) { toast(t("✓ تم تفعيل التطبيق على هذا الجوال")); $("#gateCode").value = ""; }
+      else if (data?.error === "missing") toast(t("أكمل البيانات المطلوبة"));
+      else toast(t(ACTIVATE_ERRORS[data?.error] || "حدث خطأ في الخادم، حاول مرة أخرى"));
+    } catch { toast(t("لا يوجد اتصال بالخادم — تأكد من الإنترنت")); }
+    $("#btnRequest").disabled = false;
+    return checkAccess();
+  }
   try {
     const { data, error } = await supabase.functions.invoke("device", { body: { action: fix ? "profile" : "register", device_token: deviceToken(), name, info: deviceInfo(), ...details } });
     if (error) throw new Error();
@@ -1271,6 +1341,72 @@ async function loadDevices() {
   else pending.filter(d => !seenPending.has(d.id)).forEach(d => toast(t("🔔 طلب دخول جديد من {name}", { name: d.name })));
   seenPending = new Set(pending.map(d => d.id));
   renderDevices(devs);
+  loadInvites();
+}
+
+/* ---------------- owner: activation codes ---------------- */
+let invites = [];
+const inviteState = (c) => c.revoked_at ? ["⛔ ملغي", "off"] : c.used_at ? ["✓ مستخدم", "ok"] : Date.parse(c.expires_at) < Date.now() ? ["⌛ منتهي", "off"] : ["🟢 متاح", "warn"];
+const fmtCode = (c) => c.slice(0, 4) + "-" + c.slice(4);
+async function loadInvites() {
+  if (!isAdmin()) return;
+  try { invites = (await callFunction("device", { action: "invite_list" })).codes || []; } catch (e) { console.warn(e); return; }
+  const free = invites.filter(c => inviteState(c)[0] === "🟢 متاح").length, used = invites.filter(c => c.used_at).length;
+  $("#inviteCounts").textContent = invites.length ? t("({free} متاح · {used} مستخدم من {all})", { free, used, all: invites.length }) : "";
+  $("#inviteBox").innerHTML = invites.length ? invites.map(c => {
+    const [st, cls] = inviteState(c);
+    return `<div class="rec"><div>
+      <div class="name"><span dir="ltr" style="letter-spacing:2px">${fmtCode(c.code)}</span> <span class="pill ${cls}">${t(st)}</span>
+        <span class="pill">${c.region ? "📍 " + regionName(c.region) : t("📍 يختارها المستخدم")}</span> <span class="pill ${c.role === "manager" ? "gold" : ""}">${t(ROLE_LABEL[c.role])}</span></div>
+      <div class="meta"><span>${t("صالح حتى")} ${c.expires_at.slice(0, 10)}</span>${c.label ? `<span>📝 ${escapeHtml(c.label)}</span>` : ""}
+        ${c.user ? `<span>👤 ${escapeHtml(c.user.name)} · 🪪 ${escapeHtml(c.user.employee_no || "")} · <span dir="ltr">${escapeHtml(c.user.phone || "")}</span></span>` : ""}</div></div>
+      <div class="actions">${!c.used_at && !c.revoked_at ? `<button class="btn sm danger" type="button" data-inv-revoke="${c.id}">${t("إلغاء الكود")}</button>` : ""}</div></div>`;
+  }).join("") : `<div class="empty">${t("لا توجد أكواد بعد")}</div>`;
+  $("#inviteBox").querySelectorAll("[data-inv-revoke]").forEach(b => b.onclick = async () => {
+    if (!confirm(t("إلغاء هذا الكود؟ لن يعمل بعدها."))) return;
+    try { await callFunction("device", { action: "invite_revoke", id: b.dataset.invRevoke }); toast(t("تم إلغاء الكود")); } catch (e) { toast(e.message); }
+    loadInvites();
+  });
+}
+$("#btnInviteNew").onclick = () => {
+  $("#invRegion").innerHTML = `<option value="">${t("📍 يختارها المستخدم عند التفعيل")}</option>` + REGIONS.map(([c]) => `<option value="${c}">${regionName(c)}</option>`).join("");
+  $("#dlgInvite").showModal();
+};
+$("#invCreate").onclick = async () => {
+  const count = +$("#invCount").value, role = $("#invRole").value;
+  if (!Number.isInteger(count) || count < 1 || count > 200) return toast(t("العدد من 1 إلى 200"));
+  if (role === "manager" && !confirm(t("أكواد بمستوى الإدارة: يشوف ويعدّل وينزّل بيانات موظفي منطقته. متأكد؟"))) return;
+  $("#invCreate").disabled = true;
+  try {
+    const r = await callFunction("device", { action: "invite_create", count, role, region: $("#invRegion").value, months: +$("#invMonths").value, label: $("#invLabel").value.trim() });
+    $("#dlgInvite").close();
+    toast(t("✓ تم إنشاء {n} كود", { n: r.codes.length }));
+    await exportInvites(r.codes, `Activation-Codes-${r.batch}`);
+    loadInvites();
+  } catch (e) { toast(e.message); }
+  $("#invCreate").disabled = false;
+};
+$("#btnInviteXlsx").onclick = async () => { await loadInvites(); if (!invites.length) return toast(t("لا توجد أكواد بعد")); exportInvites(invites, `Activation-Codes-All-${todayISO()}`); };
+// Excel: one row per code, with a ready message to send to each user (the owner sends it; nothing is sent from the app).
+async function exportInvites(codes, file) {
+  if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  const wb = new ExcelJS.Workbook(); wb.creator = "Hiring app"; wb.created = new Date();
+  const ws = wb.addWorksheet("Codes", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+  ws.columns = [["#", 5], ["كود التفعيل", 14], ["الحالة", 11], ["المنطقة", 16], ["المستوى", 13], ["صالح حتى", 12], ["ملاحظة", 18], ["المستخدم", 26], ["الرقم الوظيفي", 13], ["الجوال", 13], ["تاريخ التفعيل", 16], ["الرسالة للمستخدم", 90]]
+    .map(([header, width]) => ({ header, width }));
+  ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E2A4A" } };
+  const url = location.origin + location.pathname;
+  codes.forEach((c, i) => {
+    const msg = `السلام عليكم، هذا كود تفعيل تطبيق بيانات التعيين الخاص فيك:\n${fmtCode(c.code)}\nالرابط: ${url}\nافتح الرابط من جوالك، اكتب الكود واسمك الكامل${c.region ? "" : " ومنطقتك"} ورقمك الوظيفي وإيميل الشركة وجوالك.\nالكود لجوال واحد فقط ولا يشتغل على جوال ثاني، وصالح حتى ${c.expires_at.slice(0, 10)}.`;
+    const row = ws.addRow([i + 1, fmtCode(c.code), t(inviteState(c)[0]).replace(/^\S+\s/, ""), c.region ? regionName(c.region) : "يختارها المستخدم", t(ROLE_LABEL[c.role]),
+      c.expires_at.slice(0, 10), c.label || "", c.user?.name || "", c.user?.employee_no || "", c.user?.phone || "", c.used_at ? new Date(Date.parse(c.used_at) + 3 * 36e5).toISOString().slice(0, 16).replace("T", " ") : "", msg]);
+    row.getCell(2).font = { bold: true, name: "Consolas", size: 12 };
+    row.getCell(12).alignment = { wrapText: true, vertical: "top" };
+    row.alignment = { vertical: "top" };
+  });
+  ws.autoFilter = { from: "A1", to: "L1" };
+  download(new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${file}.xlsx`);
 }
 setInterval(loadDevices, 30000);
 // The staff roster (owner only): each phone is linked to one person, and takes their role, region and city.
@@ -1305,6 +1441,7 @@ function renderDevices(devs) {
           ${d.employee_no ? `<span>🪪 ${escapeHtml(d.employee_no)}</span>` : `<span class="pill warn">${t("المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد")}</span>`}
           ${d.email ? `<span dir="ltr">✉ ${escapeHtml(d.email)}</span>` : ""}
           ${d.phone ? `<span dir="ltr">📞 ${escapeHtml(d.phone)}</span>` : ""}
+          ${d.invite_id ? `<span class="pill ${d.expires_at && Date.parse(d.expires_at) < Date.now() ? "off" : ""}">🎟 ${t("بكود تفعيل")}${d.expires_at ? " · " + t(Date.parse(d.expires_at) < Date.now() ? "انتهى" : "ينتهي") + " " + d.expires_at.slice(0, 10) : ""}</span>` : ""}
           <span>📱 ${escapeHtml(d.info || "")}</span>
           <span>🕒 ${t("الطلب:")} ${when(d.created_at)}</span>
           ${d.last_seen ? `<span>${t("آخر استخدام:")} ${when(d.last_seen)}</span>` : ""}

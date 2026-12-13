@@ -21,7 +21,8 @@ async function authorized(req: Request, body: { passcode?: string; device_token?
     return false;
   }
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return false;
-  const { data } = await db.from("devices").select("id,status").eq("token_hash", await sha256(body.device_token)).maybeSingle();
+  const { data } = await db.from("devices").select("id,status,expires_at").eq("token_hash", await sha256(body.device_token)).maybeSingle();
+  if (data?.expires_at && Date.parse(data.expires_at) < Date.now()) return false;   // activation-code period ended
   return data?.status === "approved" ? data.id : false;
 }
 

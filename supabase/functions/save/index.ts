@@ -88,8 +88,9 @@ async function authorize(req: Request, body: { passcode?: string; device_token?:
   if (o === "locked") return "locked" as const;
   if (o) return { admin: true, device: null, actor: "owner" };
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
-  const { data } = await db.from("devices").select("id,name,status,region,role,perms").eq("token_hash", await sha256(body.device_token)).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region,role,perms,expires_at").eq("token_hash", await sha256(body.device_token)).maybeSingle();
   if (data?.status !== "approved") return null;
+  if (data.expires_at && Date.parse(data.expires_at) < Date.now()) return null;   // activation-code period ended
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
   return { admin: false, device: data, actor: `${data.name} [${String(data.id).slice(0, 8)}]` };
 }

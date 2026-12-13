@@ -7,6 +7,8 @@
 //    What each user may see or do follows the owner's system settings (defaults per level, see app_settings) or the
 //    owner's choice for that user. Only the owner sees more than one region; other phones see their own region at most
 //    ("all_region"), otherwise only the hires they entered. A phone must be linked to a region to work.
+// Activation codes (owner): a phone can open the app with a code instead of waiting for approval. The user must type
+// their name and pick their region; the code then belongs to that phone only, and access ends when the code's period ends.
 // A phone asks once with its own random token (with the user's employee no., company e-mail and mobile); only the token's hash is stored.
 // Contracts and personal data are never sent to the hired employee.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
@@ -32,6 +34,22 @@ const DISTRICT_REGION: Record<string, string> = {
   asir: "south", jizan: "south", baha: "south", najran: "south",
 };
 const MANAGER_TITLES = ["area manager", "field manager"];
+const REGION_CODES = ["central", "west", "east", "south"];
+// Activation codes: 8 letters/digits without look-alikes (0/O, 1/I/L), shown as XXXX-XXXX.
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newCode() {
+  let s = "";
+  while (s.length < 8) {
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    for (const x of b) if (x < 248 && s.length < 8) s += CODE_CHARS[x % 31];
+  }
+  return s;
+}
+const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+async function tooManyFails(ip: string) {
+  const { count } = await db.from("auth_fail").select("id", { count: "exact", head: true }).eq("ip", ip).gte("at", new Date(Date.now() - 15 * 60e3).toISOString());
+  return (count ?? 0) >= 8;
+}
 // What a user may see or do (yes/no). Each level's defaults are set by the owner in the system settings;
 // the owner can also turn any item on or off for one user. "edit" and "target" are for management only.
 const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target"];
@@ -77,9 +95,8 @@ const saDay = (n = 0) => new Date(Date.now() + 3 * 3600e3 + n * 864e5).toISOStri
 // Owner passcode, with a limit on wrong tries per address (8 per 15 minutes).
 async function ownerCheck(req: Request, passcode: unknown): Promise<boolean | "locked"> {
   if (typeof passcode !== "string" || !passcode) return false;
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
-  const { count } = await db.from("auth_fail").select("id", { count: "exact", head: true }).eq("ip", ip).gte("at", new Date(Date.now() - 15 * 60e3).toISOString());
-  if ((count ?? 0) >= 8) return "locked";
+  const ip = ipOf(req);
+  if (await tooManyFails(ip)) return "locked";
   if ((await sha256(passcode)) === (await sha256(Deno.env.get("APP_PASSCODE") ?? "\u0000"))) return true;
   await db.from("auth_fail").insert({ ip });
   return false;
@@ -102,8 +119,10 @@ const hasProfile = (d: { employee_no?: string | null; email?: string | null; pho
 
 async function deviceByToken(token: unknown) {
   if (!validToken(token)) return null;
-  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id,employee_no,email,phone,perms").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id,employee_no,email,phone,perms,expires_at").eq("token_hash", await sha256(token)).maybeSingle();
   if (error) throw error;
+  // A phone opened by an activation code stops working when the code's period ends.
+  if (data?.status === "approved" && data.expires_at && Date.parse(data.expires_at) < Date.now()) data.status = "expired";
   return data;
 }
 
@@ -119,7 +138,7 @@ Deno.serve(async (req) => {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
       if (dev || action === "status") {
-        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg),
+        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg), expires_at: dev?.expires_at ?? "",
           cfg: { back_days: cfg.back_days, ahead_start: cfg.ahead_start, ahead_stop: cfg.ahead_stop, stop_once: cfg.stop_once, lock_core: cfg.lock_core } });
       }
       const name = String(body.name ?? "").trim().slice(0, 60);
@@ -137,12 +156,68 @@ Deno.serve(async (req) => {
       const dev = await deviceByToken(body.device_token);
       if (!dev || dev.status === "rejected") return json({ ok: false, error: "unauthorized" });
       // Filled in once: an approved user can't swap their employee no., e-mail or mobile afterwards.
-      if (dev.status === "approved" && hasProfile(dev)) return json({ ok: false, error: "no_permission" });
+      if ((dev.status === "approved" || dev.status === "expired") && hasProfile(dev)) return json({ ok: false, error: "no_permission" });
       const p = profileOf(body);
       if (p.missing.length) return json({ ok: false, error: "missing", missing: p.missing });
       const { error } = await db.from("devices").update(p.row).eq("id", dev.id);
       if (error) throw error;
       return json({ ok: true });
+    }
+
+    // ----- a phone opens the app with an activation code from the owner (no approval step) -----
+    // The user must type their name and pick their region (and give employee no., company e-mail and mobile).
+    // The code then belongs to this phone only: it can't be used again, and the same employee no. can't be
+    // active on a second phone. Name, region and details can't be changed by the user afterwards.
+    if (action === "activate") {
+      if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
+      const ip = ipOf(req);
+      if (await tooManyFails(ip)) return json({ ok: false, error: "too_many_tries" });
+      const dev = await deviceByToken(body.device_token);
+      if (dev?.status === "approved") return json({ ok: false, error: "already_active" });
+      if (dev?.status === "rejected") return json({ ok: false, error: "unauthorized" });
+      const name = String(body.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+      const region = String(body.region ?? "");
+      const p = profileOf(body);
+      if (name.length < 2 || name.split(" ").length < 2) p.missing.unshift("name");
+      if (!REGION_CODES.includes(region)) p.missing.push("region");
+      if (p.missing.length) return json({ ok: false, error: "missing", missing: p.missing });
+      const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const fail = async (error: string) => { await db.from("auth_fail").insert({ ip }); return json({ ok: false, error }); };
+      if (code.length !== 8) return fail("bad_code");
+      const { data: inv, error: e0 } = await db.from("invite_codes").select("id,region,role,expires_at,used_at,revoked_at").eq("code", code).maybeSingle();
+      if (e0) throw e0;
+      if (!inv) return fail("bad_code");
+      if (inv.revoked_at) return fail("code_revoked");
+      if (inv.used_at) return fail("code_used");
+      if (Date.parse(inv.expires_at) < Date.now()) return fail("code_expired");
+      if (inv.region && inv.region !== region) return fail("region_mismatch");
+      // One active phone per employee number.
+      const nowIso = new Date().toISOString();
+      let dq = db.from("devices").select("id").eq("employee_no", p.row.employee_no).eq("status", "approved")
+        .or(`expires_at.is.null,expires_at.gt."${nowIso}"`).limit(1);
+      if (dev) dq = dq.neq("id", dev.id);
+      const { data: dup, error: e1 } = await dq;
+      if (e1) throw e1;
+      if (dup?.length) return json({ ok: false, error: "employee_no_used" });
+      // Take the code (only one phone can win it).
+      const { data: claimed, error: e2 } = await db.from("invite_codes").update({ used_at: nowIso, updated_by: `activation: ${name}` })
+        .eq("id", inv.id).is("used_at", null).is("revoked_at", null).select("id").maybeSingle();
+      if (e2) throw e2;
+      if (!claimed) return fail("code_used");
+      const row = { name, ...p.row, status: "approved", role: inv.role, region, district: null, staff_id: null, perms: null,
+        expires_at: inv.expires_at, invite_id: inv.id, decided_at: nowIso, info: String(body.info ?? "").slice(0, 160) };
+      let devId = dev?.id;
+      if (dev) {
+        const { error } = await db.from("devices").update(row).eq("id", dev.id);
+        if (error) throw error;
+      } else {
+        const { data: created, error } = await db.from("devices").insert({ token_hash: await sha256(body.device_token), ...row }).select("id").single();
+        if (error) throw error;
+        devId = created.id;
+      }
+      const { error: e3 } = await db.from("invite_codes").update({ used_by: devId, updated_by: `activation: ${name}` }).eq("id", inv.id);
+      if (e3) throw e3;
+      return json({ ok: true, status: "approved" });
     }
 
     const oc = await ownerCheck(req, body.passcode);
@@ -211,7 +286,7 @@ Deno.serve(async (req) => {
     let ownDevice: string | null = null;   // set = only the hires this phone entered
     let can: Record<string, boolean> = Object.fromEntries(PERM_KEYS.map((k) => [k, true]));   // the owner can do everything
     let actor = "owner";
-    if (!owner && !["config_get", "config_save", "staff", "staff_save", "staff_delete", "audit", "photos", "list", "set_role", "set_perms", "decide"].includes(action)) {
+    if (!owner && !["config_get", "config_save", "invite_create", "invite_list", "invite_revoke", "staff", "staff_save", "staff_delete", "audit", "photos", "list", "set_role", "set_perms", "decide"].includes(action)) {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
       if (!dev.region) return json({ ok: false, error: "no_region" });
@@ -350,6 +425,45 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return json({ ok: true });
     }
+    if (action === "invite_create") {
+      // Owner only: a batch of activation codes. Region empty = the user picks it when activating.
+      const n = Number(body.count), months = Number(body.months);
+      const region = body.region ? String(body.region) : null;
+      if (!Number.isInteger(n) || n < 1 || n > 200 || !Number.isInteger(months) || months < 1 || months > 12
+        || !["supervisor", "manager"].includes(body.role) || (region && !REGION_CODES.includes(region))) return json({ ok: false, error: "bad_request" });
+      const end = new Date(Date.now() + 3 * 3600e3);   // Saudi date
+      end.setUTCMonth(end.getUTCMonth() + months);
+      const expires_at = `${end.toISOString().slice(0, 10)}T23:59:59+03:00`;
+      const batch = `${saDay()}-${newCode().slice(0, 4)}`;
+      const label = String(body.label ?? "").trim().slice(0, 60) || null;
+      const codes = new Set<string>();
+      while (codes.size < n) codes.add(newCode());
+      const rows = [...codes].map((code) => ({ code, batch, region, role: body.role, label, expires_at, updated_by: "owner" }));
+      const { data, error } = await db.from("invite_codes").insert(rows).select("id,code,batch,region,role,label,expires_at,created_at,used_at,revoked_at,used_by");
+      if (error) throw error;
+      return json({ ok: true, batch, codes: data });
+    }
+    if (action === "invite_list") {
+      const { data, error } = await db.from("invite_codes").select("id,code,batch,region,role,label,expires_at,created_at,used_at,revoked_at,used_by").order("created_at", { ascending: false }).limit(2000);
+      if (error) throw error;
+      const ids = (data ?? []).map((r) => r.used_by).filter(Boolean) as string[];
+      const users: Record<string, unknown> = {};
+      if (ids.length) {
+        const { data: devs, error: e2 } = await db.from("devices").select("id,name,employee_no,phone,email,region,status").in("id", ids);
+        if (e2) throw e2;
+        for (const d of devs ?? []) users[d.id] = d;
+      }
+      return json({ ok: true, codes: (data ?? []).map((r) => ({ ...r, user: r.used_by ? users[r.used_by] ?? null : null })) });
+    }
+    if (action === "invite_revoke") {
+      // Cancels a code nobody has used yet (a used one: cancel that phone from the Devices tab).
+      if (!UUID.test(body.id ?? "")) return json({ ok: false, error: "bad_request" });
+      const { data, error } = await db.from("invite_codes").update({ revoked_at: new Date().toISOString(), updated_by: "owner" })
+        .eq("id", body.id).is("used_at", null).is("revoked_at", null).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ ok: false, error: "code_used" });
+      return json({ ok: true });
+    }
     if (action === "config_get") {
       return json({ ok: true, config: cfg, keys: PERM_KEYS, mgr_only: MGR_ONLY });
     }
@@ -397,7 +511,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, photos });
     }
     if (action === "list") {
-      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,perms,created_at,decided_at,last_seen").order("created_at", { ascending: false });
+      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,perms,created_at,decided_at,last_seen,expires_at,invite_id").order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, devices: (data ?? []).map((d) => ({ ...d, perms: permsOf(d, cfg), perms_set: d.perms ?? {} })) });
     }
@@ -427,16 +541,19 @@ Deno.serve(async (req) => {
       }
       // Approval needs the user's details (employee no., company e-mail, mobile) and a region:
       // the owner picks the region and the level directly (linking to a person on the roster is optional).
-      const { data: d0, error: eD } = await db.from("devices").select("employee_no,email,phone,region").eq("id", body.id).maybeSingle();
+      const { data: d0, error: eD } = await db.from("devices").select("employee_no,email,phone,region,status,expires_at").eq("id", body.id).maybeSingle();
       if (eD) throw eD;
       if (!d0) return json({ ok: false, error: "bad_request" });
       if (!hasProfile(d0)) return json({ ok: false, error: "profile_missing" });
-      const REGIONS = ["central", "west", "east", "south"];
+      const REGIONS = REGION_CODES;
+      // Approving by hand a phone that was not working (new, blocked, or its code period ended) gives it no end date.
+      const reopen = d0.status !== "approved" || (!!d0.expires_at && Date.parse(d0.expires_at) < Date.now());
       if (!UUID.test(body.staff_id ?? "")) {
         const region = REGIONS.includes(body.region) ? body.region : d0.region;
         if (!region) return json({ ok: false, error: "need_region" });
         const patch: Record<string, unknown> = { status: "approved", decided_at: new Date().toISOString(), staff_id: null, region };
         if (region !== d0.region) patch.district = null;
+        if (reopen) patch.expires_at = null;
         if (["supervisor", "manager"].includes(body.role)) patch.role = body.role;
         const { error } = await db.from("devices").update(patch).eq("id", body.id);
         if (error) throw error;
@@ -450,6 +567,7 @@ Deno.serve(async (req) => {
         status: "approved", decided_at: new Date().toISOString(),
         staff_id: s.id, name: s.name, region: s.region, district: s.district,
       };
+      if (reopen) patch.expires_at = null;
       if (["supervisor", "manager"].includes(body.role)) patch.role = body.role;
       const { error } = await db.from("devices").update(patch).eq("id", body.id);
       if (error) throw error;
