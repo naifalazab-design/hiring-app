@@ -1296,6 +1296,7 @@ async function openSystem() {
     <h4 style="margin:14px 0 8px">${t("🔒 القفل")}</h4>
     ${row("قفل البيانات الأساسية بعد الحفظ (الاسم، الهوية، البنك، المباشرة، الصور)", sel("sysLock", opt(["yes", "no"], c.lock_core ? "yes" : "no", v => t(v === "yes" ? "مقفل — التعديل للمالك فقط" : "مفتوح لمن عنده صلاحية التعديل"))))}
     ${row("الإيقاف يُسجّل مرة وحدة", sel("sysStopOnce", opt(["yes", "no"], c.stop_once ? "yes" : "no", v => t(v === "yes" ? "نعم — التغيير للمالك فقط" : "لا — يمكن تعديله ضمن المهلة"))))}
+    ${row("حساب بنكي مسجّل لموظف آخر", sel("sysBankShared", opt(["owner", "all"], c.bank_shared ? "all" : "owner", v => t(v === "owner" ? "يحفظه المالك فقط" : "مسموح للجميع (مع تنبيه)"))))}
     <h4 style="margin:14px 0 4px">${t("👥 الصلاحيات الافتراضية لكل مستوى")}</h4>
     <p class="small" style="margin:0 0 8px">${t("تنطبق على كل مستخدم ما عدّلت صلاحياته بشكل خاص من تبويب الأجهزة.")}</p>
     <div class="table-wrap"><table class="recent"><thead><tr><th>${t("البند")}</th><th>${t("👤 مستخدم عادي")}</th><th>${t("★ إدارة")}</th></tr></thead><tbody>
@@ -1307,7 +1308,7 @@ async function openSystem() {
     const defaults = { supervisor: {}, manager: {} };
     $("#sysBody").querySelectorAll("[data-def]").forEach(cb => { const [r, k] = cb.dataset.def.split(":"); defaults[r][k] = cb.checked; });
     const config = { gps: $("#sysGps").value, back_days: +$("#sysBack").value, ahead_start: +$("#sysAheadStart").value, ahead_stop: +$("#sysAheadStop").value,
-      lock_core: $("#sysLock").value === "yes", stop_once: $("#sysStopOnce").value === "yes", defaults };
+      lock_core: $("#sysLock").value === "yes", stop_once: $("#sysStopOnce").value === "yes", bank_shared: $("#sysBankShared").value === "all", defaults };
     try { await callFunction("device", { action: "config_save", config }); toast(t("✓ تم حفظ إعدادات النظام")); $("#dlgSystem").close(); dashCache.at = 0; loadDevices(); }
     catch (e) { toast(e.message); }
   };
@@ -1751,7 +1752,7 @@ const SERVER_ERRORS = {
   refusal: "تعذّرت قراءة الصورة — جرّب صورة أوضح",
   busy: "ضغط على الخدمة، حاول بعد قليل",
   server_key: "خطأ في إعداد الخادم — أبلغ المدير",
-  bank_taken: "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي",
+  bank_taken: "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي (المالك فقط يقدر يحفظه)",
   no_region: "جهازك غير مربوط بمنطقة — تواصل مع المالك",
   need_staff: "اختر الشخص من القائمة أولاً",
   need_region: "اختر المنطقة أولاً",
@@ -3038,6 +3039,7 @@ function flagText(r) {
   if (f.bank_scan === "edited") out.push("بيانات البنك تختلف عن الصورة: " + (f.bank_edited || []).map(k => FLAG_FIELDS[k] || k).join("، "));
   if (f.bank_scan === "none") out.push("البنك أُدخل يدوياً (بدون قراءة الصورة)");
   if (f.holder_differs) out.push("الحساب باسم شخص آخر");
+  if (Array.isArray(f.bank_shared) && f.bank_shared.length) out.push("نفس الحساب البنكي مسجّل لموظف آخر: " + f.bank_shared.join("، "));
   if (f.entered_late_days > 0) out.push(`أُدخل بعد المباشرة بـ ${f.entered_late_days} يوم`);
   return out;
 }

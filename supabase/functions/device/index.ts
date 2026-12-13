@@ -59,8 +59,8 @@ const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
 };
 const MGR_ONLY = ["edit", "target"];
 // System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
-type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; defaults: Record<string, Record<string, boolean>> };
-const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true };
+type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; defaults: Record<string, Record<string, boolean>> };
+const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true, bank_shared: false };
 async function loadCfg(): Promise<Cfg> {
   const { data } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
   const c = (data?.config ?? {}) as Partial<Cfg>;
@@ -472,14 +472,14 @@ Deno.serve(async (req) => {
       const c = body.config ?? {};
       const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
       if (!["off", "per_user", "all"].includes(c.gps) || !int(c.back_days, 0, 60) || !int(c.ahead_start, 0, 365) || !int(c.ahead_stop, 0, 365)
-        || typeof c.lock_core !== "boolean" || typeof c.stop_once !== "boolean") return json({ ok: false, error: "bad_request" });
+        || typeof c.lock_core !== "boolean" || typeof c.stop_once !== "boolean" || (c.bank_shared != null && typeof c.bank_shared !== "boolean")) return json({ ok: false, error: "bad_request" });
       const defaults: Record<string, Record<string, boolean>> = {};
       for (const role of ["supervisor", "manager"]) {
         defaults[role] = {};
         for (const k of PERM_KEYS) defaults[role][k] = typeof c.defaults?.[role]?.[k] === "boolean" ? c.defaults[role][k] : cfg.defaults[role][k];
       }
       for (const k of MGR_ONLY) defaults.supervisor[k] = false;
-      const config = { gps: c.gps, back_days: c.back_days, ahead_start: c.ahead_start, ahead_stop: c.ahead_stop, lock_core: c.lock_core, stop_once: c.stop_once, defaults };
+      const config = { gps: c.gps, back_days: c.back_days, ahead_start: c.ahead_start, ahead_stop: c.ahead_stop, lock_core: c.lock_core, stop_once: c.stop_once, bank_shared: c.bank_shared ?? cfg.bank_shared, defaults };
       const { error } = await db.from("app_settings").update({ config, updated_at: new Date().toISOString(), updated_by: "owner" }).eq("id", 1);
       if (error) throw error;
       return json({ ok: true, config });

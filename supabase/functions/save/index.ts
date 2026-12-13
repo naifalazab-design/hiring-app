@@ -42,8 +42,9 @@ const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
 };
 const MGR_ONLY = ["edit", "target"];
 // System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
-type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; defaults: Record<string, Record<string, boolean>> };
-const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true };
+// bank_shared: a bank account already used by another hire may be saved again by phones too (always for the owner), with a warning.
+type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; defaults: Record<string, Record<string, boolean>> };
+const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true, bank_shared: false };
 async function loadCfg(): Promise<Cfg> {
   const { data } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
   const c = (data?.config ?? {}) as Partial<Cfg>;
@@ -270,16 +271,19 @@ Deno.serve(async (req) => {
       if (bad) return bad;
     }
 
-    // Rule: one bank account belongs to one person. The same account may come back only for the same person (a re-hire).
+    // Rule: one bank account belongs to one person. The same account may come back for the same person (a re-hire).
+    // Another person's account: the owner may save it anyway (and phones too when the owner allowed it in the settings);
+    // it is then flagged for the owner with the other hires' codes.
     const ibanN = ibanOf(row.iban), acctN = digits(row.account_number);
-    const sameBank: { id_number: string | null }[] = [];
+    const sameBank: { id_number: string | null; emp_code: number | null }[] = [];
     for (const [col, v] of [["iban_norm", ibanN], ["account_norm", acctN]]) {
       if (!v) continue;
-      const { data, error: e3 } = await db.from("employees").select("id_number").neq("id", row.id as string).eq(col, v);
+      const { data, error: e3 } = await db.from("employees").select("id_number,emp_code").neq("id", row.id as string).eq(col, v);
       if (e3) throw e3;
       sameBank.push(...(data ?? []));
     }
-    if (sameBank.some((x) => norm(x.id_number) !== norm(row.id_number))) return json({ ok: false, error: "bank_taken" });
+    const sharedWith = [...new Set(sameBank.filter((x) => norm(x.id_number) !== norm(row.id_number)).map((x) => x.emp_code ?? x.id_number))];
+    if (sharedWith.length && who.device && !cfg.bank_shared) return json({ ok: false, error: "bank_taken" });
     // A phone can't put a hire's pay into the account of someone on the roster or a user of the app (holder name).
     if (who.device) {
       const { data: st } = await db.from("staff").select("name");
@@ -317,6 +321,7 @@ Deno.serve(async (req) => {
     const flags: Record<string, unknown> = { ...(cur?.flags ?? {}) };
     if (id_image) { const c = await scanCheck("id", id_image, row); flags.id_scan = c.status; flags.id_edited = c.edited; }
     if (bank_image) { const c = await scanCheck("bank", bank_image, row); flags.bank_scan = c.status; flags.bank_edited = c.edited; }
+    flags.bank_shared = sharedWith.length ? sharedWith : false;
     flags.holder_differs = holderDiffers(row);
     row.bank_holder_differs = flags.holder_differs;
     const entered = (cur?.created_at ?? now).slice(0, 10);
