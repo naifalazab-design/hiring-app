@@ -208,7 +208,7 @@ Deno.serve(async (req) => {
         if (!can!.stop) return json({ ok: false, error: "no_permission" });
         const bad = stopCheck(stop);
         if (bad) return bad;
-        Object.assign(patch, { stop_date: stop, stopped_at: stop ? now : null });
+        Object.assign(patch, { stop_date: stop, stopped_at: stop ? now : null, stop_type: stop ? "stop" : null });
       }
       patch.district = cityIn(cur.region, cur.district);
       if (fix) {
@@ -321,6 +321,15 @@ Deno.serve(async (req) => {
     const flags: Record<string, unknown> = { ...(cur?.flags ?? {}) };
     if (id_image) { const c = await scanCheck("id", id_image, row); flags.id_scan = c.status; flags.id_edited = c.edited; }
     if (bank_image) { const c = await scanCheck("bank", bank_image, row); flags.bank_scan = c.status; flags.bank_edited = c.edited; }
+    // A replacement: the new hire is linked to the hire it replaces (ended as "replaced", not yet replaced, same scope).
+    let replaces: { id: string } | null = null;
+    if (!cur && UUID.test(record.replaces_id ?? "")) {
+      const { data: old, error: e4 } = await db.from("employees").select("id,region,device_id,stop_type,replaced_by").eq("id", record.replaces_id).maybeSingle();
+      if (e4) throw e4;
+      if (!old || old.stop_type !== "replaced" || old.replaced_by) return json({ ok: false, error: "replace_invalid" });
+      if (who.device && !(old.device_id === who.device.id || (can!.all_region && old.region === who.device.region))) return json({ ok: false, error: "unauthorized" });
+      replaces = old; row.replaces_id = old.id;
+    }
     flags.bank_shared = sharedWith.length ? sharedWith : false;
     flags.holder_differs = holderDiffers(row);
     row.bank_holder_differs = flags.holder_differs;
@@ -332,8 +341,13 @@ Deno.serve(async (req) => {
     if (id_image) row.id_image_path = await upload(record.id, "id", id_image);
     if (bank_image) row.bank_image_path = await upload(record.id, "bank", bank_image);
 
+    if (row.stop_date !== (cur?.stop_date ?? null)) row.stop_type = row.stop_date ? (cur?.stop_type === "replaced" ? "replaced" : "stop") : null;
     const { error } = cur ? await db.from("employees").update(row).eq("id", record.id) : await db.from("employees").insert(row);
     if (error) throw error;
+    if (replaces) {
+      const { error: e5 } = await db.from("employees").update({ replaced_by: record.id, updated_at: now, updated_by: who.actor }).eq("id", replaces.id).is("replaced_by", null);
+      if (e5) throw e5;
+    }
     const showTarget = !who.device || (who.device.role === "manager" && can!.dash);
     return json({ ok: true, target: showTarget ? await targetFor(row.region as string, row.district as string | null) : null });
   } catch (e) {

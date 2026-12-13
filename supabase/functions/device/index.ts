@@ -59,8 +59,9 @@ const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
 };
 const MGR_ONLY = ["edit", "target"];
 // System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
-type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; defaults: Record<string, Record<string, boolean>> };
-const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true, bank_shared: false };
+// replace_days: how many days from the start date a new hire may be "replaced" (ended and linked to the next hire) instead of stopped.
+type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; replace_days: number; defaults: Record<string, Record<string, boolean>> };
+const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true, bank_shared: false, replace_days: 5 };
 async function loadCfg(): Promise<Cfg> {
   const { data } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
   const c = (data?.config ?? {}) as Partial<Cfg>;
@@ -139,7 +140,7 @@ Deno.serve(async (req) => {
       const dev = await deviceByToken(body.device_token);
       if (dev || action === "status") {
         return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg), expires_at: dev?.expires_at ?? "",
-          cfg: { back_days: cfg.back_days, ahead_start: cfg.ahead_start, ahead_stop: cfg.ahead_stop, stop_once: cfg.stop_once, lock_core: cfg.lock_core } });
+          cfg: { back_days: cfg.back_days, ahead_start: cfg.ahead_start, ahead_stop: cfg.ahead_stop, stop_once: cfg.stop_once, lock_core: cfg.lock_core, replace_days: cfg.replace_days } });
       }
       const name = String(body.name ?? "").trim().slice(0, 60);
       const p = profileOf(body);
@@ -244,7 +245,7 @@ Deno.serve(async (req) => {
     if (action === "mine") {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("employees").select("id,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at")
+      const { data, error } = await db.from("employees").select("id,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by")
         .eq("device_id", dev.id).order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });
@@ -300,7 +301,7 @@ Deno.serve(async (req) => {
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,emp_code,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags")
+        .select("id,emp_code,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       if (ownDevice) q = q.eq("device_id", ownDevice);
@@ -365,6 +366,18 @@ Deno.serve(async (req) => {
       if (region && cur.region !== region) return json({ ok: false, error: "unauthorized" });
       if (ownDevice && cur.device_id !== ownDevice) return json({ ok: false, error: "unauthorized" });
       if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
+      // Replace: a new hire (within the owner's grace period from the start date) is ended as "replaced", not stopped;
+      // the next hire entered for it is linked as the replacement. The owner is not limited by the grace period.
+      if (body.kind === "replace") {
+        if (cur.stop_date) return json({ ok: false, error: "stop_locked" });
+        if (!owner && (cfg.replace_days <= 0 || !cur.start_date || cur.start_date < saDay(-cfg.replace_days))) return json({ ok: false, error: "replace_late", days: cfg.replace_days });
+        if (body.stop_date > saDay() && body.stop_date > (cur.start_date ?? "")) return json({ ok: false, error: "too_far", days: 0 });
+        const now = new Date().toISOString();
+        const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, stop_type: "replaced",
+          stop_reason: String(body.reason ?? "").trim().slice(0, 80) || null, updated_at: now, updated_by: actor }).eq("id", body.id);
+        if (e2) throw e2;
+        return json({ ok: true });
+      }
       // The owner's settings: a stop may be set once, and only so far back or ahead (the owner is not limited).
       if (!owner) {
         if (cur.stop_date && cfg.stop_once) return json({ ok: false, error: "stop_locked" });
@@ -372,7 +385,7 @@ Deno.serve(async (req) => {
         if (body.stop_date > saDay(cfg.ahead_stop)) return json({ ok: false, error: "too_far", days: cfg.ahead_stop });
       }
       const now = new Date().toISOString();
-      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, updated_at: now, updated_by: actor }).eq("id", body.id);
+      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, stop_type: "stop", updated_at: now, updated_by: actor }).eq("id", body.id);
       if (e2) throw e2;
       return json({ ok: true });
     }
@@ -472,14 +485,15 @@ Deno.serve(async (req) => {
       const c = body.config ?? {};
       const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
       if (!["off", "per_user", "all"].includes(c.gps) || !int(c.back_days, 0, 60) || !int(c.ahead_start, 0, 365) || !int(c.ahead_stop, 0, 365)
-        || typeof c.lock_core !== "boolean" || typeof c.stop_once !== "boolean" || (c.bank_shared != null && typeof c.bank_shared !== "boolean")) return json({ ok: false, error: "bad_request" });
+        || typeof c.lock_core !== "boolean" || typeof c.stop_once !== "boolean" || (c.bank_shared != null && typeof c.bank_shared !== "boolean")
+        || (c.replace_days != null && !int(c.replace_days, 0, 30))) return json({ ok: false, error: "bad_request" });
       const defaults: Record<string, Record<string, boolean>> = {};
       for (const role of ["supervisor", "manager"]) {
         defaults[role] = {};
         for (const k of PERM_KEYS) defaults[role][k] = typeof c.defaults?.[role]?.[k] === "boolean" ? c.defaults[role][k] : cfg.defaults[role][k];
       }
       for (const k of MGR_ONLY) defaults.supervisor[k] = false;
-      const config = { gps: c.gps, back_days: c.back_days, ahead_start: c.ahead_start, ahead_stop: c.ahead_stop, lock_core: c.lock_core, stop_once: c.stop_once, bank_shared: c.bank_shared ?? cfg.bank_shared, defaults };
+      const config = { gps: c.gps, back_days: c.back_days, ahead_start: c.ahead_start, ahead_stop: c.ahead_stop, lock_core: c.lock_core, stop_once: c.stop_once, bank_shared: c.bank_shared ?? cfg.bank_shared, replace_days: c.replace_days ?? cfg.replace_days, defaults };
       const { error } = await db.from("app_settings").update({ config, updated_at: new Date().toISOString(), updated_by: "owner" }).eq("id", 1);
       if (error) throw error;
       return json({ ok: true, config });

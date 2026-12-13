@@ -494,8 +494,10 @@
 
   <section id="tab-new">
     <div id="targetBanner" class="target-banner" hidden></div>
+    <div id="replaceBanner" class="target-banner" hidden></div>
     <form id="form" autocomplete="off">
       <input type="hidden" name="id">
+      <input type="hidden" name="replaces_id">
       <input type="hidden" name="bank_holder_differs">
 
       <div class="card">
@@ -750,6 +752,21 @@
     <div class="small" id="stopHijri"></div>
     <div class="actions" style="margin-top:16px">
       <button class="btn primary" value="stop" id="btnStopConfirm" style="background:var(--danger);border-color:var(--danger)">⛔ تأكيد الإيقاف</button>
+      <button class="btn" value="cancel" formnovalidate>إغلاق</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgReplace">
+  <form method="dialog">
+    <h3>🔄 استبدال الموظف</h3>
+    <p class="small" style="margin:0 0 8px">للموظف الجديد خلال مهلة الاستبدال من تاريخ المباشرة: يُسجَّل «مستبدل» بدل «موقوف»، وبعدها تدخل بيانات الموظف البديل.</p>
+    <div class="name" id="repWho" dir="auto" style="margin-bottom:8px"></div>
+    <label>سبب الاستبدال<select id="repReason" class="region-sel" required>
+      <option value="">— اختر —</option><option>لم يباشر العمل</option><option>انسحب خلال الأيام الأولى</option><option>غير مناسب للعمل</option><option>خطأ في التعيين</option><option>أخرى</option></select></label>
+    <label>آخر يوم له<input type="date" id="repDate" required></label>
+    <div class="actions" style="margin-top:16px">
+      <button class="btn primary" value="replace">🔄 تأكيد الاستبدال وإدخال البديل</button>
       <button class="btn" value="cancel" formnovalidate>إغلاق</button>
     </div>
   </form>
@@ -1296,6 +1313,7 @@ async function openSystem() {
     <h4 style="margin:14px 0 8px">${t("🔒 القفل")}</h4>
     ${row("قفل البيانات الأساسية بعد الحفظ (الاسم، الهوية، البنك، المباشرة، الصور)", sel("sysLock", opt(["yes", "no"], c.lock_core ? "yes" : "no", v => t(v === "yes" ? "مقفل — التعديل للمالك فقط" : "مفتوح لمن عنده صلاحية التعديل"))))}
     ${row("الإيقاف يُسجّل مرة وحدة", sel("sysStopOnce", opt(["yes", "no"], c.stop_once ? "yes" : "no", v => t(v === "yes" ? "نعم — التغيير للمالك فقط" : "لا — يمكن تعديله ضمن المهلة"))))}
+    ${row("مهلة استبدال الموظف الجديد (من تاريخ المباشرة)", sel("sysReplace", opt(withCur([0, 1, 2, 3, 5, 7, 10, 14], c.replace_days ?? 5), c.replace_days ?? 5, n => n === 0 ? t("بدون استبدال") : t("{n} يوم", { n }))))}
     ${row("حساب بنكي مسجّل لموظف آخر", sel("sysBankShared", opt(["owner", "all"], c.bank_shared ? "all" : "owner", v => t(v === "owner" ? "يحفظه المالك فقط" : "مسموح للجميع (مع تنبيه)"))))}
     <h4 style="margin:14px 0 4px">${t("👥 الصلاحيات الافتراضية لكل مستوى")}</h4>
     <p class="small" style="margin:0 0 8px">${t("تنطبق على كل مستخدم ما عدّلت صلاحياته بشكل خاص من تبويب الأجهزة.")}</p>
@@ -1308,7 +1326,7 @@ async function openSystem() {
     const defaults = { supervisor: {}, manager: {} };
     $("#sysBody").querySelectorAll("[data-def]").forEach(cb => { const [r, k] = cb.dataset.def.split(":"); defaults[r][k] = cb.checked; });
     const config = { gps: $("#sysGps").value, back_days: +$("#sysBack").value, ahead_start: +$("#sysAheadStart").value, ahead_stop: +$("#sysAheadStop").value,
-      lock_core: $("#sysLock").value === "yes", stop_once: $("#sysStopOnce").value === "yes", bank_shared: $("#sysBankShared").value === "all", defaults };
+      lock_core: $("#sysLock").value === "yes", stop_once: $("#sysStopOnce").value === "yes", bank_shared: $("#sysBankShared").value === "all", replace_days: +$("#sysReplace").value, defaults };
     try { await callFunction("device", { action: "config_save", config }); toast(t("✓ تم حفظ إعدادات النظام")); $("#dlgSystem").close(); dashCache.at = 0; loadDevices(); }
     catch (e) { toast(e.message); }
   };
@@ -1743,6 +1761,8 @@ const FIELDS = {
   bank: ["bank_holder","bank_name","account_number","iban"],
 };
 const SERVER_ERRORS = {
+  replace_late: "انتهت مهلة الاستبدال (من تاريخ المباشرة) — استخدم «إيقاف الموظف»",
+  replace_invalid: "الموظف اللي تستبدله غير صالح أو تم استبداله مسبقاً",
   unauthorized: "هذا الجهاز غير مصرح له — يحتاج موافقة المدير",
   no_supervisor: "اختر «باشر مع» من القائمة",
   wrong_region: "هذا الاسم من منطقة ثانية — التعيين داخل منطقتك فقط",
@@ -1855,6 +1875,7 @@ function lockForStopOnly(on) {
 function resetForm() {
   lockForStopOnly(false);
   form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = "";
+  form.elements.replaces_id.value = ""; $("#replaceBanner").hidden = true;
   $("#staffSel").value = ""; $("#district").value = ""; fillStaff();   // back to the phone's own person and city
   images.id = images.bank = null;
   for (const k of ["Id", "Bank"]) { $("#img" + k).hidden = true; $("#img" + k).removeAttribute("src"); }
@@ -2049,7 +2070,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -2156,16 +2177,18 @@ async function renderMine() {
       <div>
         <div class="name">${escapeHtml(nm(r))}
           ${r.pending ? `<span class="pill warn">${t("⏳ لم يُرسل بعد")}</span>`
-            : r.stop_date ? `<span class="pill off">${t("⛔ تم إيقافه")}</span>` : `<span class="pill ok">${t("✅ على رأس العمل")}</span>`}</div>
+            : r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 تم استبداله")}</span>` : r.stop_date ? `<span class="pill off">${t("⛔ تم إيقافه")}</span>` : `<span class="pill ok">${t("✅ على رأس العمل")}</span>`}
+          ${r.replaces_id ? `<span class="pill gold">${t("↩ بديل")}</span>` : ""}</div>
         <div class="meta"><span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
-          ? t("، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
+          ? t(r.stop_type === "replaced" ? "، وتم استبداله بتاريخ {d}." : "، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>` : ""}${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</div>
+      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>` : ""}${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
     </div>`).join("");
   box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
     offerCard(r, t("بطاقة الموظف"), t("صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف."));
   });
+  box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => replaceHire(recs.find(x => x.id === b.dataset.mrep)));
   box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
     const r = recs.find(x => x.id === b.dataset.mstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -2193,7 +2216,7 @@ async function renderList() {
     <div class="rec emp ${!r.sent ? "pend" : r.stop_date ? "off" : ""}">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
       <div>
-        <div class="name">${escapeHtml(nm(r))} ${r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill ok">${t("على رأس العمل")}</span>`} ${r.sent ? "" : `<span class="pill warn">${t("⏳ لم يُرسل")}</span>`} ${(r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? `<span class="pill warn">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
+        <div class="name">${escapeHtml(nm(r))} ${r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 مستبدل")}</span>` : r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill ok">${t("على رأس العمل")}</span>`} ${r.replaces_id ? `<span class="pill gold">${t("↩ بديل")}</span>` : ""} ${r.sent ? "" : `<span class="pill warn">${t("⏳ لم يُرسل")}</span>`} ${(r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? `<span class="pill warn">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
           ${r.nationality ? `<span>${escapeHtml(r.nationality)}</span>` : ""}
@@ -2210,10 +2233,12 @@ async function renderList() {
         ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("البطاقة")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
         ${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
+        ${canReplace(r) ? `<button class="btn sm gold" data-rep="${r.id}">${t("🔄 استبدال")}</button>` : ""}
         ${r._local && isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
       </div>
     </div>`).join("");
   const find = (id) => recs.find(x => x.id === id);
+  box.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => replaceHire(find(b.dataset.rep)));
   box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
     const r = find(b.dataset.stop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -2454,6 +2479,41 @@ async function offerCard(r, title, note) {
   let file;
   try { file = await cardImage(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز بطاقة الموظف")); }
   offerFile(file, whoLine(r), title, note);
+}
+/* ---------------- replace a new hire ---------------- */
+// Within the owner's grace period (default 5 days from the start date) a new hire can be replaced instead of stopped:
+// it is ended as "replaced", and the form opens for the replacement, linked to it.
+const nmOf = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
+const canReplace = (r) => !!r && !r.stop_date && !r.pending && !r._local && !!r.start_date && can("stop")
+  && (isAdmin() || ((sysCfg().replace_days ?? 5) > 0 && r.start_date >= plusDays(-(sysCfg().replace_days ?? 5))));
+function askReplace(r) {
+  return new Promise(res => {
+    const dlg = $("#dlgReplace"), inp = $("#repDate"), today = todayISO();
+    $("#repWho").textContent = nmOf(r) + (r.id_number ? " — " + r.id_number : "") + " · " + t("مباشرة:") + " " + r.start_date;
+    inp.min = r.start_date; inp.max = today > r.start_date ? today : r.start_date;
+    inp.value = today < r.start_date ? r.start_date : today;
+    $("#repReason").value = "";
+    dlg.onclose = () => res(dlg.returnValue === "replace" && inp.value && $("#repReason").value ? { date: inp.value, reason: $("#repReason").value } : null);
+    dlg.returnValue = ""; dlg.showModal();
+  });
+}
+async function replaceHire(r) {
+  if (!r) return;
+  const ans = await askReplace(r); if (!ans) return;
+  try { await callFunction("device", { action: "stop", kind: "replace", id: r.id, stop_date: ans.date, reason: ans.reason }); }
+  catch (e) { return toast(e.message); }
+  const loc = (await allRecords()).find(x => x.id === r.id);
+  if (loc) await putRecord({ ...loc, stop_date: ans.date, stop_type: "replaced" });
+  dashCache.at = 0;
+  showTab("new"); resetForm();
+  form.elements.replaces_id.value = r.id;
+  if (r.staff_id && rosterById(r.staff_id)) { $("#staffSel").value = r.staff_id; fillDistricts(true); }
+  if (r.district && [...$("#district").options].some(o => o.value === r.district)) $("#district").value = r.district;
+  if (r.channel && form.elements.channel) form.elements.channel.value = r.channel;
+  $("#replaceBanner").innerHTML = `🔄 ${t("تعيين بديل عن")} <b>${escapeHtml(nmOf(r))}</b> — ${escapeHtml(ans.reason)}`;
+  $("#replaceBanner").hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  toast(t("✓ تم تسجيل استبدال {name} — أدخل بيانات الموظف البديل", { name: nmOf(r) }));
 }
 /* ---------------- stop an employee ---------------- */
 // Opens the stop dialog; resolves with the chosen date, or null if closed.
@@ -2977,7 +3037,7 @@ async function renderDash() {
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
       ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("الجوال")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b>${isAdmin() && flagText(r).length ? ` <span class="pill warn" title="${escapeHtml(flagText(r).join(" · "))}">⚠ ${t("تنبيه تدقيق")}</span>` : ""}</td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}</td>` : ""}</tr>`).join("")}
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b>${isAdmin() && flagText(r).length ? ` <span class="pill warn" title="${escapeHtml(flagText(r).join(" · "))}">⚠ ${t("تنبيه تدقيق")}</span>` : ""}</td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 مستبدل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}${r.replaces_id ? ` <span class="pill gold">${t("↩ بديل")}</span>` : ""}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? ` <button class="btn sm gold" data-drep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
@@ -3016,6 +3076,7 @@ async function renderDash() {
     await putRecord({ ...loc, ...r, bank_holder_differs: isYes(r.bank_holder_differs) ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true });
     editRecord(r.id);
   });
+  box.querySelectorAll("[data-drep]").forEach(b => b.onclick = () => replaceHire(recs.find(x => x.id === b.dataset.drep)));
   box.querySelectorAll("[data-dstop]").forEach(b => b.onclick = async () => {
     const r = recs.find(x => x.id === b.dataset.dstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
