@@ -66,6 +66,9 @@
   .drop span { line-height: 1.8; }
   .drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  /* three ways to add the ID / bank photo: camera, gallery, PDF file */
+  .pick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .pick-row .btn { justify-content: center; padding: 8px 4px; font-size: 12.5px; }
   .status { font-size: 13px; margin-top: 8px; min-height: 20px; }
   .status.busy { color: var(--brand); } .status.err { color: var(--danger); } .status.ok { color: var(--ok); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
@@ -520,8 +523,9 @@
             <div class="drop" id="dropId">
               <span>📷<br>اضغط لتصوير أو رفع الهوية</span>
               <img id="imgId" alt="" hidden>
-              <input type="file" accept="image/*" data-kind="id">
+              <input type="file" accept="image/*,application/pdf" data-kind="id">
             </div>
+            <div class="pick-row"><button type="button" class="btn sm" data-pick="id" data-src="camera">📷 تصوير</button><button type="button" class="btn sm" data-pick="id" data-src="gallery">🖼 الاستديو</button><button type="button" class="btn sm" data-pick="id" data-src="pdf">📄 ملف PDF</button></div>
             <div class="status" id="statusId"></div>
           </div>
           <div class="grid review" id="gridId" hidden>
@@ -547,8 +551,9 @@
             <div class="drop" id="dropBank">
               <span>🏦<br>اضغط لتصوير أو رفع بطاقة / شهادة الآيبان</span>
               <img id="imgBank" alt="" hidden>
-              <input type="file" accept="image/*" data-kind="bank">
+              <input type="file" accept="image/*,application/pdf" data-kind="bank">
             </div>
+            <div class="pick-row"><button type="button" class="btn sm" data-pick="bank" data-src="camera">📷 تصوير</button><button type="button" class="btn sm" data-pick="bank" data-src="gallery">🖼 الاستديو</button><button type="button" class="btn sm" data-pick="bank" data-src="pdf">📄 ملف PDF</button></div>
             <div class="status" id="statusBank"></div>
           </div>
           <div class="grid review" id="gridBank" hidden>
@@ -978,6 +983,7 @@ const EN = {
   "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق.": "Your employee number, company e-mail and mobile are required before using the app.",
   "مطلوب رقم الجوال قبل استخدام التطبيق.": "Your mobile number is required before using the app.",
   "طلب دخول للتطبيق": "Request access to the app",
+  "📷 تصوير": "📷 Camera", "🖼 الاستديو": "🖼 Gallery", "📄 ملف PDF": "📄 PDF file", "جاري فتح ملف PDF…": "Opening the PDF…",
   "اكتب اسمك ومنطقتك ورقم جوالك وأرسل الطلب. يفتح التطبيق على جوالك تلقائياً بعد موافقة المدير.": "Type your name, region and mobile and send the request. The app opens on your phone once the manager approves.",
   "🎟 عندي كود تفعيل من المدير": "🎟 I have an activation code",
   "↩ ما عندي كود — أرسل طلب للمدير": "↩ No code — send a request to the manager",
@@ -1923,13 +1929,39 @@ document.querySelectorAll("[data-unlock]").forEach(b => b.onclick = () => {
   grid.querySelectorAll("input").forEach(i => i.readOnly = false);
   b.hidden = true; grid.querySelector("input").focus();
 });
+// A PDF (e.g. the bank's IBAN certificate) becomes a picture of its first page, then goes the same way as a photo.
+async function pdfToImage(file) {
+  if (!window.pdfjsLib) {
+    await loadScript("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+  }
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const page = await pdf.getPage(1), base = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(3, 1800 / Math.max(base.width, base.height)) });
+  const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  return await new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
+}
+const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+// The three buttons under each photo box: camera (opens the camera at once), gallery, or a PDF file.
+const PICK = { camera: ["image/*", true], gallery: ["image/*", false], pdf: ["application/pdf,.pdf", false] };
+document.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+  const main = document.querySelector(`.drop input[data-kind="${b.dataset.pick}"]`); if (main.disabled) return;
+  const [accept, cam] = PICK[b.dataset.src], tmp = document.createElement("input");
+  tmp.type = "file"; tmp.accept = accept; if (cam) tmp.setAttribute("capture", "environment");
+  tmp.onchange = () => { if (tmp.files[0]) handlePhoto(b.dataset.pick, tmp.files[0], main); };
+  tmp.click();
+});
 document.querySelectorAll('.drop input[type=file]').forEach(inp => {
-  inp.addEventListener("change", async () => {
-    const file = inp.files[0]; if (!file) return;
-    const kind = inp.dataset.kind;
+  inp.addEventListener("change", () => { const f = inp.files[0]; if (f) handlePhoto(inp.dataset.kind, f, inp); });
+});
+async function handlePhoto(kind, file, inp) {
+  {
     const img = $(kind === "id" ? "#imgId" : "#imgBank");
     try {
-      const dataUrl = await resizeImage(file);
+      if (isPdf(file)) setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري فتح ملف PDF…"));
+      const dataUrl = await resizeImage(isPdf(file) ? await pdfToImage(file) : file);
       images[kind] = dataUrl; img.src = dataUrl; img.hidden = false;
       setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري قراءة البيانات…"));
       const data = await extract(kind, dataUrl);
@@ -1949,8 +1981,8 @@ document.querySelectorAll('.drop input[type=file]').forEach(inp => {
       setStatus(kind, "err", "✗ " + escapeHtml(friendlyError(e)) + "<br>" + t("يمكنك إدخال البيانات يدوياً أدناه أو رفع صورة أوضح."));
       showReview(kind, false);
     } finally { inp.value = ""; }
-  });
-});
+  }
+}
 document.querySelectorAll(".grid input").forEach(i => i.addEventListener("input", () => i.classList.remove("flag")));
 
 function friendlyError(e) { return e.message || String(e); }
@@ -1978,6 +2010,7 @@ function lockForStopOnly(on) {
   branchLocked = on; $("#jobSel").disabled = $("#baladiyaSel").disabled = form.elements.baladiya_status.disabled = on; renderBranches();
   if (on) document.querySelectorAll("[data-unlock]").forEach(b => b.hidden = true);
   document.querySelectorAll(".drop input[type=file]").forEach(i => i.disabled = on);
+  document.querySelectorAll("[data-pick]").forEach(b => b.disabled = on);
   $("#stopOnlyNote").hidden = !on;
 }
 function resetForm() {
@@ -3582,7 +3615,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.54";
+const APP_VERSION = "1.55";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
