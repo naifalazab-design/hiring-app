@@ -32,6 +32,10 @@ const DISTRICT_REGION: Record<string, string> = {
   dammam: "east", jubail: "east", arar: "east", hafer: "east", hofuf: "east", khafji: "east", qurayyat: "east",
   rafha: "east", sakaka: "east", tabarjal: "east", turaif: "east",
   asir: "south", jizan: "south", baha: "south", najran: "south",
+  unaizah: "central", majmaah: "central", quwayiyah: "central", afif: "central", aflaj: "central", nabhaniyah: "central",
+  jeddah_south: "west", haram_makkah_east: "west",
+  khamis: "south", muhail: "south", namas: "south", bisha: "south", darb: "south", baljurashi: "south", mikhwah: "south",
+  qunfudah: "south", sharurah: "south", wadi_dawasir: "south",
 };
 const MANAGER_TITLES = ["area manager", "field manager"];
 const REGION_CODES = ["central", "west", "east", "south"];
@@ -245,10 +249,33 @@ Deno.serve(async (req) => {
     if (action === "mine") {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("employees").select("id,route_no,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by")
+      const { data, error } = await db.from("employees").select("id,route_no,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status")
         .eq("device_id", dev.id).order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });
+    }
+
+    // ----- owner or any approved phone: the branch list (stores) of its region, for the hire form -----
+    // "taken" = how many hires at work already cover that branch (no names).
+    if (action === "branches") {
+      let reg: string | null = null;
+      if (!owner) {
+        const dev = await deviceByToken(body.device_token);
+        if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
+        if (!dev.region) return json({ ok: true, branches: [] });
+        reg = dev.region;
+      }
+      let q = db.from("branches").select("code,line_no,store_name,name_en,name_ar,region,city,district,segment,classification").order("line_no");
+      if (reg) q = q.eq("region", reg);
+      const { data, error } = await q;
+      if (error) throw error;
+      let hq = db.from("employees").select("branch_codes,stop_date").neq("branch_codes", "{}");
+      if (reg) hq = hq.eq("region", reg);
+      const { data: held, error: e2 } = await hq;
+      if (e2) throw e2;
+      const today = saDay(), taken: Record<string, number> = {};
+      for (const h of held ?? []) if (!h.stop_date || h.stop_date > today) for (const c of h.branch_codes ?? []) taken[c] = (taken[c] ?? 0) + 1;
+      return json({ ok: true, branches: (data ?? []).map((b) => ({ ...b, taken: taken[b.code] ?? 0 })) });
     }
 
     // ----- the employee card's QR code: the uploaded Iqama and bank photos (10-minute links) -----
@@ -301,13 +328,30 @@ Deno.serve(async (req) => {
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,emp_code,route_no,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by")
+        .select("id,emp_code,route_no,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,device_id")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       if (ownDevice) q = q.eq("device_id", ownDevice);
       const { data, error } = await q;
       if (error) throw error;
-      return json({ ok: true, employees: data, region, scope: ownDevice ? "own" : region ? "region" : "all" });
+      // The supervisor who entered each hire, with their mobile (SPV Name / SPV Mobile in the RRs Database).
+      const ids = [...new Set((data ?? []).map((e) => e.device_id).filter(Boolean))] as string[];
+      const spv: Record<string, { name: string; phone: string | null }> = {};
+      if (ids.length) {
+        const { data: ds, error: e3 } = await db.from("devices").select("id,name,phone").in("id", ids);
+        if (e3) throw e3;
+        for (const d of ds ?? []) spv[d.id] = { name: d.name, phone: d.phone };
+      }
+      return json({ ok: true, employees: data, spv, region, scope: ownDevice ? "own" : region ? "region" : "all" });
+    }
+    if (action === "branch_export") {
+      // The full branch list (as in the Almarai file) for the Branch List / RRs Database exports.
+      if (!can.export) return json({ ok: false, error: "no_permission" });
+      let q = db.from("branches").select("code,line_no,store_name,name_en,name_ar,lat,lng,region,city,district,password,classification,segment,coverage_days").order("line_no");
+      if (region) q = q.eq("region", region);
+      const { data, error } = await q;
+      if (error) throw error;
+      return json({ ok: true, branches: data });
     }
     if (action === "targets") {
       // Hiring targets (per city, or per whole region). Management sees its own region's only.
@@ -321,7 +365,7 @@ Deno.serve(async (req) => {
     if (action === "plan") {
       // The seasonal headcount plan: launch waves with dates and counts. Management sees its own region's only.
       if (!can.dash) return json({ ok: false, error: "no_permission" });
-      let q = db.from("hc_plan").select("region,area,channel,batch,district,start_date,end_date,required,new_hire,moved_in,moved_out").order("start_date");
+      let q = db.from("hc_plan").select("region,area,channel,batch,district,city,start_date,end_date,required,new_hire,moved_in,moved_out").order("start_date");
       if (region) q = q.eq("region", region);
       const { data, error } = await q;
       if (error) throw error;

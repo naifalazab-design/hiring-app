@@ -33,7 +33,33 @@ const DISTRICT_REGION: Record<string, string> = {
   dammam: "east", jubail: "east", arar: "east", hafer: "east", hofuf: "east", khafji: "east", qurayyat: "east",
   rafha: "east", sakaka: "east", tabarjal: "east", turaif: "east",
   asir: "south", jizan: "south", baha: "south", najran: "south",
+  unaizah: "central", majmaah: "central", quwayiyah: "central", afif: "central", aflaj: "central", nabhaniyah: "central",
+  jeddah_south: "west", haram_makkah_east: "west",
+  khamis: "south", muhail: "south", namas: "south", bisha: "south", darb: "south", baljurashi: "south", mikhwah: "south",
+  qunfudah: "south", sharurah: "south", wadi_dawasir: "south",
 };
+// Job title, Baladiya card (for the RRs Database). Only the fields that were sent are changed.
+const JOBS = ["Retail Rep", "Team Leader"];
+function extraFields(r: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  if ("job_title" in r) out.job_title = JOBS.includes(String(r.job_title)) ? r.job_title : null;
+  if ("baladiya_card" in r) out.baladiya_card = ["Yes", "No"].includes(String(r.baladiya_card)) ? r.baladiya_card : null;
+  if ("baladiya_status" in r) out.baladiya_status = (out.baladiya_card ?? r.baladiya_card) === "Yes" && ["Valid", "Expired"].includes(String(r.baladiya_status)) ? r.baladiya_status : null;
+  return out;
+}
+// The branches (stores) a hire covers, by branch code: a list or "a, b, c". null = not sent (left as it is).
+function branchList(v: unknown): string[] | null {
+  if (v == null) return null;
+  const arr = Array.isArray(v) ? v : String(v).split(/[,\s]+/);
+  return [...new Set(arr.map((x) => String(x).trim()).filter((x) => /^[0-9A-Za-z-]{1,20}$/.test(x)))].slice(0, 60);
+}
+// Every branch must exist and be in the hire's region.
+async function branchesOk(codes: string[], region: string) {
+  if (!codes.length) return true;
+  const { data, error } = await db.from("branches").select("code,region").in("code", codes);
+  if (error) throw error;
+  return (data ?? []).length === codes.length && (data ?? []).every((b) => b.region === region);
+}
 // What a user may see or do (yes/no). Each level's defaults are set by the owner in the system settings;
 // the owner can also turn any item on or off for one user. "edit" and "target" are for management only.
 const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target"];
@@ -225,6 +251,12 @@ Deno.serve(async (req) => {
         const ch = String(record.channel ?? "").toUpperCase();
         if (["MT", "TT", "WH"].includes(ch)) patch.channel = ch;
         for (const k of ["location", "notes"]) if (k in record) patch[k] = String(record[k] ?? "").trim() || null;
+        Object.assign(patch, extraFields(record));
+        const br = branchList(record.branch_codes);
+        if (br !== null) {
+          if (!(await branchesOk(br, cur.region))) return json({ ok: false, error: "bad_branch" });
+          patch.branch_codes = br;
+        }
       }
       const { error } = await db.from("employees").update(patch).eq("id", record.id);
       if (error) throw error;
@@ -306,6 +338,13 @@ Deno.serve(async (req) => {
     } else row.supervisor = cur?.supervisor || row.supervisor || "المدير";
     row.staff_id = s.id; row.started_with = s.name; row.region = s.region;
     row.district = cityIn(s.region, s.district);
+    Object.assign(row, extraFields(record));
+    if (!cur && !row.job_title) row.job_title = "Retail Rep";
+    const br = branchList(record.branch_codes);
+    if (br !== null) {
+      if (!(await branchesOk(br, row.region as string))) return json({ ok: false, error: "bad_branch" });
+      row.branch_codes = br;
+    }
 
     if (row.stop_date && row.start_date && (row.stop_date as string) < (row.start_date as string)) return json({ ok: false, error: "bad_dates" });
     // Hiring rule: 18 or older on the start date (checked when both dates are known).
