@@ -879,6 +879,7 @@ const EN = {
   "رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟": "The IBAN looks wrong. Save anyway?",
   "رقم الهوية {id} مسجّل مسبقاً باسم {name}. حفظ سجل جديد؟": "ID {id} is already saved as {name}. Save a new record?",
   "⏳ جاري إرسال {name}…": "⏳ Sending {name}…", "✓ تم حفظ وإرسال {name}": "✓ Saved and sent {name}",
+  "✓ تم حفظ وإرسال {name} — رقم خط السير {r}": "✓ Saved and sent {name} — route no. {r}", "خط السير:": "Route:", "رقم خط السير": "Route No.",
   "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات": "⚠ {name} was saved on this device but not sent — resend it from Records",
   "كل السجلات مُرسلة ✓": "All records are sent ✓", "✓ أُرسل {ok} من {n}": "✓ Sent {ok} of {n}", "لا توجد سجلات بعد": "No records yet",
   "موقوف": "Stopped", "على رأس العمل": "Active", "✓ أُرسل": "✓ Sent", "⏳ لم يُرسل": "⏳ Not sent", "ℹ الحساب باسم شخص آخر": "ℹ Account in another name",
@@ -1761,6 +1762,7 @@ const FIELDS = {
   bank: ["bank_holder","bank_name","account_number","iban"],
 };
 const SERVER_ERRORS = {
+  route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
   replace_late: "انتهت مهلة الاستبدال (من تاريخ المباشرة) — استخدم «إيقاف الموظف»",
   replace_invalid: "الموظف اللي تستبدله غير صالح أو تم استبداله مسبقاً",
   unauthorized: "هذا الجهاز غير مصرح له — يحتاج موافقة المدير",
@@ -1956,7 +1958,7 @@ form.addEventListener("submit", async (ev) => {
   }
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
-  toast(t(res.ok ? "✓ تم حفظ وإرسال {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name }));
+  toast(t(res.ok ? (rec.route_no ? "✓ تم حفظ وإرسال {name} — رقم خط السير {r}" : "✓ تم حفظ وإرسال {name}") : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name, r: rec.route_no }));
   if (res.ok && !prev) offerPdf(rec);   // new hire: the employee card image for the person who entered it (never sent to the employee)
 });
 
@@ -2070,7 +2072,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "route_full"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -2095,6 +2097,7 @@ async function sendRecord(rec) {
       bank_image: rec.bank_uploaded ? null : bank_image,
     });
     if (out?.target) showTarget(out.target);
+    if (out?.route_no) rec.route_no = out.route_no;   // the route number the server gave this hire (27RAM0001…)
     const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded };
     await putRecord(canSeeAll() ? done : slim(done));   // normal users keep no photos or details on the phone
     return { ok: true };
@@ -2153,7 +2156,7 @@ $("#search").addEventListener("input", renderList);
 /* ---------------- normal users: a simple list of the hires they entered ---------------- */
 // Only the name, the date and whether the person is still at work; the one action is "stop".
 // No contracts, photos or personal details are shown (or kept on the phone once sent).
-const slim = (r) => ({ id: r.id, name_ar: r.name_ar, name_en: r.name_en, id_number: r.id_number, start_date: r.start_date, stop_date: r.stop_date,
+const slim = (r) => ({ id: r.id, route_no: r.route_no, name_ar: r.name_ar, name_en: r.name_en, id_number: r.id_number, start_date: r.start_date, stop_date: r.stop_date,
   started_with: r.started_with, staff_id: r.staff_id, district: r.district, created_at: r.created_at, sent: true, id_uploaded: true, bank_uploaded: true });
 async function slimLocal() {
   for (const r of await allRecords()) if (r.sent && (r.id_image || r.bank_image || r.iban || r.phone)) await putRecord(slim(r));
@@ -2179,7 +2182,7 @@ async function renderMine() {
           ${r.pending ? `<span class="pill warn">${t("⏳ لم يُرسل بعد")}</span>`
             : r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 تم استبداله")}</span>` : r.stop_date ? `<span class="pill off">${t("⛔ تم إيقافه")}</span>` : `<span class="pill ok">${t("✅ على رأس العمل")}</span>`}
           ${r.replaces_id ? `<span class="pill gold">${t("↩ بديل")}</span>` : ""}</div>
-        <div class="meta"><span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
+        <div class="meta">${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span> ` : ""}<span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t(r.stop_type === "replaced" ? "، وتم استبداله بتاريخ {d}." : "، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
       <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>` : ""}${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
@@ -2218,6 +2221,7 @@ async function renderList() {
       <div>
         <div class="name">${escapeHtml(nm(r))} ${r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 مستبدل")}</span>` : r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill ok">${t("على رأس العمل")}</span>`} ${r.replaces_id ? `<span class="pill gold">${t("↩ بديل")}</span>` : ""} ${r.sent ? "" : `<span class="pill warn">${t("⏳ لم يُرسل")}</span>`} ${(r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? `<span class="pill warn">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
         <div class="meta">
+          ${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span>` : ""}
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
           ${r.nationality ? `<span>${escapeHtml(r.nationality)}</span>` : ""}
           ${r.bank_name ? `<span>🏦 ${escapeHtml(r.bank_name)}</span>` : ""}
@@ -2418,6 +2422,7 @@ async function cardImage(r) {
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          ${r.route_no ? field("رقم خط السير", "Route No.", r.route_no, true) : ""}
           ${field("رقم الإقامة / الهوية", "Iqama / ID No.", r.id_number, true)}
           ${field("رقم الجوال", "Mobile No.", r.phone, true)}
           ${field("الجنسية", "Nationality", r.nationality)}
@@ -3037,7 +3042,7 @@ async function renderDash() {
     </div>
     <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
       ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("الجوال")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b>${isAdmin() && flagText(r).length ? ` <span class="pill warn" title="${escapeHtml(flagText(r).join(" · "))}">⚠ ${t("تنبيه تدقيق")}</span>` : ""}</td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 مستبدل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}${r.replaces_id ? ` <span class="pill gold">${t("↩ بديل")}</span>` : ""}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? ` <button class="btn sm gold" data-drep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</td>` : ""}</tr>`).join("")}
+        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b>${r.route_no ? ` <span dir="ltr" style="font-size:12px;opacity:.75">${escapeHtml(r.route_no)}</span>` : ""}${isAdmin() && flagText(r).length ? ` <span class="pill warn" title="${escapeHtml(flagText(r).join(" · "))}">⚠ ${t("تنبيه تدقيق")}</span>` : ""}</td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 مستبدل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}${r.replaces_id ? ` <span class="pill gold">${t("↩ بديل")}</span>` : ""}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? ` <button class="btn sm gold" data-drep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
     </div>`;
   const sel = box.querySelector("#dashRegion");
@@ -3111,7 +3116,7 @@ async function exportAudit() {
   const head = (ws) => { ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } }; ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E2A4A" } }; };
   const riyadh = (iso) => iso ? new Date(Date.parse(iso) + 3 * 36e5).toISOString().slice(0, 16).replace("T", " ") : "";
   const emp = new Map((d.employees || []).map(e => [e.id, e]));
-  const who = (e) => e ? `${e.emp_code || ""} ${e.name_ar || e.name_en || ""}`.trim() : "";
+  const who = (e) => e ? `${e.emp_code || ""} ${e.route_no || ""} ${e.name_ar || e.name_en || ""}`.trim() : "";
 
   const w1 = wb.addWorksheet("Warnings", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   w1.columns = [["Code", 10], ["الاسم", 28], ["رقم الهوية", 14], ["المنطقة", 12], ["المدينة", 14], ["أدخله", 20], ["المباشرة", 12], ["وقت الإدخال", 17], ["الإيقاف", 12], ["وقت الإيقاف", 17], ["التنبيهات", 90]]
@@ -3197,7 +3202,7 @@ async function pdfEmployees(list) {
 // The owner's layout (All Hires, 2026-12-08): IDNumber, Code (employee no.), Change = OnDuty / Terminate, DateofJoin, DateofResi.
 // Left out on purpose: document type, occupation, birth date, employer, religion, place of issue, start/stop date (replaced),
 // status, location, account in another name, supervisor, started with, notes, entered at.
-const XL_LEAD = [["id_number", "IDNumber", 14, "text"], ["emp_code", "Code", 10, "code"]];
+const XL_LEAD = [["id_number", "IDNumber", 14, "text"], ["emp_code", "Code", 10, "code"], ["route_no", "RouteNo", 12, "text"]];
 const XL = [
   ["name_en", "Employee Name (English)", 30], ["name_ar", "Employee Name (Arabic)", 30], ["id_number", "ID / Iqama No.", 16, "text"], ["phone", "Mobile", 14, "text"],
   ["nationality", "Nationality", 14], ["start_date", "DateofJoin", 13, "date"],

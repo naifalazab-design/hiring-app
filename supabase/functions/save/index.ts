@@ -8,6 +8,7 @@
 //    back_days / ahead_start / ahead_stop: how far back (Saudi time) and ahead non-owners may date a start or a stop.
 //  - Photos are never overwritten; each upload gets its own file.
 //  - What was typed is compared with what the photo reader found; differences are flagged for the owner.
+//  - Each new hire gets a route number (27RAM0001 … 27RAM5000) from the database; it never changes.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
 
@@ -227,7 +228,7 @@ Deno.serve(async (req) => {
       }
       const { error } = await db.from("employees").update(patch).eq("id", record.id);
       if (error) throw error;
-      return json({ ok: true, stop_only: !fix });
+      return json({ ok: true, stop_only: !fix, route_no: cur.route_no ?? null });
     }
 
     // ---------- a new hire (any approved phone), or any change by the owner ----------
@@ -342,14 +343,16 @@ Deno.serve(async (req) => {
     if (bank_image) row.bank_image_path = await upload(record.id, "bank", bank_image);
 
     if (row.stop_date !== (cur?.stop_date ?? null)) row.stop_type = row.stop_date ? (cur?.stop_type === "replaced" ? "replaced" : "stop") : null;
-    const { error } = cur ? await db.from("employees").update(row).eq("id", record.id) : await db.from("employees").insert(row);
+    const { data: saved, error } = cur ? await db.from("employees").update(row).eq("id", record.id).select("route_no").single()
+      : await db.from("employees").insert(row).select("route_no").single();
+    if (error?.code === "2200H") return json({ ok: false, error: "route_full" });   // all 5000 route numbers are used
     if (error) throw error;
     if (replaces) {
       const { error: e5 } = await db.from("employees").update({ replaced_by: record.id, updated_at: now, updated_by: who.actor }).eq("id", replaces.id).is("replaced_by", null);
       if (e5) throw e5;
     }
     const showTarget = !who.device || (who.device.role === "manager" && can!.dash);
-    return json({ ok: true, target: showTarget ? await targetFor(row.region as string, row.district as string | null) : null });
+    return json({ ok: true, route_no: saved?.route_no ?? null, target: showTarget ? await targetFor(row.region as string, row.district as string | null) : null });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: "server_error" });

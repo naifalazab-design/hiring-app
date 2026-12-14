@@ -245,7 +245,7 @@ Deno.serve(async (req) => {
     if (action === "mine") {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("employees").select("id,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by")
+      const { data, error } = await db.from("employees").select("id,route_no,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by")
         .eq("device_id", dev.id).order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });
@@ -301,7 +301,7 @@ Deno.serve(async (req) => {
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,emp_code,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by")
+        .select("id,emp_code,route_no,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       if (ownDevice) q = q.eq("device_id", ownDevice);
@@ -502,7 +502,7 @@ Deno.serve(async (req) => {
       // Owner only: the change log (who changed what, old and new values, who viewed documents) and warnings on hires.
       const { data: log, error } = await db.from("audit_log").select("id,at,tbl,row_id,op,actor,changed,old,new").neq("op", "BASELINE").order("at", { ascending: false }).limit(3000);
       if (error) throw error;
-      const { data: emps, error: e2 } = await db.from("employees").select("id,emp_code,name_ar,name_en,id_number,region,district,supervisor,start_date,stop_date,created_at,stopped_at,flags");
+      const { data: emps, error: e2 } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,region,district,supervisor,start_date,stop_date,created_at,stopped_at,flags");
       if (e2) throw e2;
       const { count: fails } = await db.from("auth_fail").select("id", { count: "exact", head: true }).gte("at", new Date(Date.now() - 7 * 864e5).toISOString());
       return json({ ok: true, log, employees: emps, passcode_fails_7d: fails ?? 0 });
