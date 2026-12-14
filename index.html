@@ -461,6 +461,33 @@
   dialog { border-top-color: var(--gold); }
   .app-foot { color: #8a91a3; border-top-color: #e3e7ef; }
   .toolbar input { background: var(--card); }
+
+  /* ---------- layout safety: nothing may be wider than the screen ---------- */
+  .tg-risk > *, .tg-hero > *, .dash > *, .grid > *, .upload > * { min-width: 0; }
+  .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  input[type=search] { width: 100%; margin-top: 4px; font: inherit; color: var(--ink); background: #fff; border: 1px solid #dde2ec; border-radius: 12px; padding: 10px 12px; }
+  input[type=search]:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(31,94,168,.12); }
+  .branch-list:empty { display: none; }
+  .role-chip { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+
+  /* ---------- phones: a compact header, the full title, readable buttons ---------- */
+  @media (max-width: 520px) {
+    .bar { padding: 10px 12px 6px; gap: 8px; }
+    .logo { width: 38px; height: 38px; font-size: 19px; border-radius: 12px; }
+    .bar h1 { font-size: 16px; white-space: normal; line-height: 1.3; }
+    .season-tag { font-size: 11px; }
+    .role-chip { display: block; font-size: 11px; margin-top: 3px; }
+    header .bar .btn.sm { padding: 6px 9px; font-size: 12px; border-radius: 10px; }
+    .tabs { padding-inline: 8px; }
+    .tab { padding: 10px 12px; font-size: 14px; }
+    .card { padding: 16px 14px; }
+    .verbar { font-size: 11.5px; padding: 3px 10px; }
+    .role-chip { width: fit-content; }
+    /* phone cards (devices, codes, team): details on top, buttons below in one tidy row */
+    .rec:not(.emp) { grid-template-columns: 1fr; }
+    .rec:not(.emp) .actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+    .rec:not(.emp) .actions .region-sel { flex: 1 1 140px; width: auto; margin: 0; }
+  }
 </style>
 </head>
 <body>
@@ -1228,6 +1255,7 @@ function fillStaff() {
   const own = isAdmin() ? "" : getSetting("staff_id");
   sel.value = keep && rosterById(keep) ? keep : own && rosterById(own) ? own : "";
   fillDistricts();
+  setTimeout(renderBranches);   // the branch list follows the person and city chosen
 }
 // The city list follows the chosen person's region (or, before one is chosen, the phone's own region).
 function fillDistricts(reset) {
@@ -2029,6 +2057,7 @@ function resetForm() {
   { const [a, b] = dateRange("start"); form.elements.start_date.min = a; form.elements.start_date.max = b; }   // the owner's grace period
   $("#stopRow").hidden = true;   // a new hire has no stop date: stopping is done from the records ("⛔ إيقاف الموظف")
   defaultStartDate();
+  setTimeout(renderBranches);
   $("#ibanHint").textContent = ""; $("#btnSave").textContent = t("✔ تأكيد وحفظ");
 }
 $("#btnReset").onclick = () => { if (confirm(t("مسح كل البيانات في النموذج؟"))) resetForm(); };
@@ -2291,7 +2320,14 @@ async function listRecords() {
   return [...unsent, ...server.filter(r => !ids.has(r.id)).map(r => ({ ...r, sent: true }))];
 }
 async function updateCount() {
-  if (!canSeeAll()) { $("#count").textContent = (await allRecords()).length; return; }
+  if (!canSeeAll()) {
+    // The hires this phone entered (from the server), plus any saved here and not sent yet.
+    const local = await allRecords();
+    if (mineCache === null && access === "approved") { try { mineCache = (await callFunction("device", { action: "mine" })).employees; } catch {} }
+    const ids = new Set((mineCache || []).map(r => r.id));
+    $("#count").textContent = mineCache ? mineCache.length + local.filter(r => !r.sent && !ids.has(r.id)).length : local.length;
+    return;
+  }
   try { $("#count").textContent = (await listRecords()).length; } catch { $("#count").textContent = (await allRecords()).length; }
 }
 $("#search").addEventListener("input", renderList);
@@ -2316,6 +2352,7 @@ async function renderMine() {
   const recs = [...(mineCache || local.filter(r => r.sent)).map(r => ({ ...(locById.get(r.id) || {}), ...r })), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))]
     .filter(r => !q || normName([r.name_ar, r.name_en].join(" ")).includes(q))
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  if (!q) $("#count").textContent = recs.length;
   if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
   box.innerHTML = recs.map(r => `
     <div class="rec emp ${r.pending ? "pend" : r.stop_date ? "off" : ""}">
@@ -3615,7 +3652,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.55";
+const APP_VERSION = "1.56";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
