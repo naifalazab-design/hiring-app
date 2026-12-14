@@ -153,7 +153,9 @@ Deno.serve(async (req) => {
       if (p.missing.length) return json({ ok: false, error: "missing", missing: p.missing });
       const { count } = await db.from("devices").select("id", { count: "exact", head: true }).eq("status", "pending");
       if ((count ?? 0) >= MAX_PENDING) return json({ ok: false, error: "busy" });
-      const { error } = await db.from("devices").insert({ token_hash: await sha256(body.device_token), name, info: String(body.info ?? "").slice(0, 160), ...p.row });
+      // The region the user picked; the owner sees it on the request and may change it when approving.
+      const region = REGION_CODES.includes(String(body.region ?? "")) ? String(body.region) : null;
+      const { error } = await db.from("devices").insert({ token_hash: await sha256(body.device_token), name, region, info: String(body.info ?? "").slice(0, 160), ...p.row });
       if (error) throw error;
       return json({ ok: true, status: "pending", name, role: "", profile: true });
     }

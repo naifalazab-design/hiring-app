@@ -487,13 +487,14 @@
     <h2 id="gateTitle"></h2>
     <p class="small" id="gateText"></p>
     <div id="gateForm" hidden>
-      <label id="gateCodeRow">🎟 كود التفعيل (من المدير)<input type="text" id="gateCode" maxlength="9" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" style="letter-spacing:2px;font-weight:700"></label>
-      <p class="small" id="gateCodeHint" style="margin:-4px 0 8px">ما عندك كود؟ اترك الخانة فاضية وأرسل طلب دخول للمدير.</p>
+      <label id="gateCodeRow" hidden>🎟 كود التفعيل (من المدير)<input type="text" id="gateCode" maxlength="9" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" style="letter-spacing:2px;font-weight:700"></label>
+
       <label id="gateNameRow">اسمك الكامل<input type="text" id="gateName" maxlength="60"></label>
-      <label id="gateRegionRow">منطقتك<select id="gateRegion" class="region-sel"></select></label>
+      <label id="gateRegionRow">📍 منطقتك<select id="gateRegion" class="region-sel"></select></label>
 
       <label>رقم الجوال<input type="tel" id="gatePhone" maxlength="14" dir="ltr" placeholder="05XXXXXXXX" autocomplete="tel"></label>
       <button class="btn primary" type="button" id="btnRequest" style="margin-top:12px;width:100%;justify-content:center">إرسال طلب الدخول</button>
+      <button class="btn sm" type="button" id="gateHaveCode" style="margin-top:8px;width:100%;justify-content:center">🎟 عندي كود تفعيل من المدير</button>
     </div>
     <button class="btn" type="button" id="btnGateRefresh" hidden>↻ تحديث</button>
   </section>
@@ -976,6 +977,10 @@ const EN = {
   "الرقم الوظيفي": "Employee No.", "إيميل الشركة": "Company e-mail", "رقم الجوال": "Mobile", "أكمل بياناتك": "Complete your details",
   "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق.": "Your employee number, company e-mail and mobile are required before using the app.",
   "مطلوب رقم الجوال قبل استخدام التطبيق.": "Your mobile number is required before using the app.",
+  "طلب دخول للتطبيق": "Request access to the app",
+  "اكتب اسمك ومنطقتك ورقم جوالك وأرسل الطلب. يفتح التطبيق على جوالك تلقائياً بعد موافقة المدير.": "Type your name, region and mobile and send the request. The app opens on your phone once the manager approves.",
+  "🎟 عندي كود تفعيل من المدير": "🎟 I have an activation code",
+  "↩ ما عندي كود — أرسل طلب للمدير": "↩ No code — send a request to the manager",
   "المستخدم لم يُدخل رقم الجوال بعد": "The user hasn't entered their mobile yet",
   "رقم جوالك مفعّل على جوال ثاني. لا يمكن استخدام أكثر من جوال — تواصل مع المدير": "Your mobile number is already active on another phone. Only one phone is allowed — contact the manager",
   "أدخل كود التفعيل مع اسمك ومنطقتك ورقم جوالك. الكود ينربط بهذا الجوال فقط ولا يشتغل على جوال ثاني.": "Enter the activation code with your name, region and mobile. The code is tied to this phone only.",
@@ -1141,7 +1146,7 @@ function deviceInfo() { const m = navigator.userAgent.match(/\(([^)]+)\)/); retu
 
 let access = getSetting("access") || "none";   // last known: none | pending | approved | rejected
 const GATE = {
-  none: ["🔒", "تفعيل التطبيق على هذا الجوال", "أدخل كود التفعيل مع اسمك ومنطقتك ورقم جوالك. الكود ينربط بهذا الجوال فقط ولا يشتغل على جوال ثاني."],
+  none: ["🔒", "طلب دخول للتطبيق", "اكتب اسمك ومنطقتك ورقم جوالك وأرسل الطلب. يفتح التطبيق على جوالك تلقائياً بعد موافقة المدير."],
   expired: ["⌛", "انتهت مدة دخولك", "أدخل كود تفعيل جديد من المدير مع بياناتك."],
   pending: ["⏳", "طلبك بانتظار موافقة المدير", "سيفتح التطبيق تلقائياً بعد الموافقة."],
   rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
@@ -1298,8 +1303,14 @@ function renderGate() {
   $("#gateIcon").textContent = g[0]; $("#gateTitle").textContent = t(g[1]); $("#gateText").textContent = t(g[2]);
   const fresh = access === "none" || access === "expired";
   $("#gateForm").hidden = !fresh && !needProfile();
-  ["#gateNameRow", "#gateCodeRow", "#gateRegionRow"].forEach(s => $(s).hidden = needProfile());
-  $("#gateCodeHint").hidden = needProfile() || access === "expired";
+  // Normal way: name + mobile -> a request the owner approves. With a code from the owner (or after a code ran out): code + region too.
+  const withCode = !needProfile() && (codeMode || access === "expired");
+  $("#gateNameRow").hidden = needProfile();
+  $("#gateCodeRow").hidden = !withCode;
+  $("#gateRegionRow").hidden = needProfile();
+  $("#gateHaveCode").hidden = needProfile() || access === "expired";
+  $("#gateHaveCode").textContent = t(codeMode ? "↩ ما عندي كود — أرسل طلب للمدير" : "🎟 عندي كود تفعيل من المدير");
+  if (!withCode) $("#gateCode").value = "";
   if (!$("#gateRegion").options.length) $("#gateRegion").innerHTML = regionOptions("", "📍 اختر منطقتك");
   gateButton();
   $("#btnGateRefresh").hidden = fresh || needProfile();
@@ -1327,6 +1338,8 @@ async function checkAccess() {
 $("#btnGateRefresh").onclick = checkAccess;
 // With an activation code the phone opens at once; without one it sends a request to the owner.
 const gateCode = () => $("#gateCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+let codeMode = false;
+$("#gateHaveCode").onclick = () => { codeMode = !codeMode; renderGate(); };
 function gateButton() {
   $("#btnRequest").textContent = t(needProfile() ? "إرسال البيانات" : gateCode() || access === "expired" ? "🔓 تفعيل التطبيق على هذا الجوال" : "إرسال طلب الدخول");
 }
@@ -1355,7 +1368,7 @@ $("#btnRequest").onclick = async () => {
   const why = [];
   if (code && code.length !== 8) why.push(t("الكود 8 خانات"));
   if (code && name.split(" ").length < 2) why.push(t("اكتب اسمك الكامل (الاسم الأول واسم العائلة على الأقل)"));
-  if (code && !region) why.push(t("اختر منطقتك"));
+  if (!fix && !region) why.push(t("اختر منطقتك"));
   if (!fix && name.length < 2) why.push(t("اكتب اسمك"));
 
   if (!details.phone) why.push(t(MISSING.bad_phone));
@@ -1374,7 +1387,7 @@ $("#btnRequest").onclick = async () => {
     return checkAccess();
   }
   try {
-    const { data, error } = await supabase.functions.invoke("device", { body: { action: fix ? "profile" : "register", device_token: deviceToken(), name, info: deviceInfo(), ...details } });
+    const { data, error } = await supabase.functions.invoke("device", { body: { action: fix ? "profile" : "register", device_token: deviceToken(), name, region, info: deviceInfo(), ...details } });
     if (error) throw new Error();
     if (!data?.ok) toast(t("حدث خطأ في الخادم، حاول مرة أخرى"));
     else { if (fix) setSetting("profile", ""); toast(t(fix ? "✓ تم حفظ بياناتك" : "✓ تم إرسال الطلب للمدير")); }
@@ -3569,7 +3582,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.53";
+const APP_VERSION = "1.54";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
