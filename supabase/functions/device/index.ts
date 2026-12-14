@@ -9,7 +9,7 @@
 //    ("all_region"), otherwise only the hires they entered. A phone must be linked to a region to work.
 // Activation codes (owner): a phone can open the app with a code instead of waiting for approval. The user must type
 // their name and pick their region; the code then belongs to that phone only, and access ends when the code's period ends.
-// A phone asks once with its own random token (with the user's employee no., company e-mail and mobile); only the token's hash is stored.
+// A phone asks once with its own random token (with the user's name and mobile); only the token's hash is stored.
 // Contracts and personal data are never sent to the hired employee.
 // Secret: APP_PASSCODE. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -109,18 +109,19 @@ async function ownerCheck(req: Request, passcode: unknown): Promise<boolean | "l
 // Who looked at personal documents is kept in the change log.
 const logView = (row_id: string, actor: string, what: string) =>
   db.from("audit_log").insert({ tbl: "employees", row_id, op: "VIEW", actor, changed: [what] });
-// The person using a phone gives their employee number, company e-mail and mobile when asking for access.
+// The person using a phone gives their name and mobile when asking for access (owner's rule: no employee number or e-mail).
+// An employee number or e-mail sent by an older copy of the app is still kept if it looks right.
 function profileOf(b: Record<string, unknown>) {
   const employee_no = String(b.employee_no ?? "").trim().slice(0, 30);
   const email = String(b.email ?? "").trim().toLowerCase().slice(0, 120);
   const phone = saPhone(b.phone);
   const missing: string[] = [];
-  if (!/^[A-Za-z0-9\-\/]{1,30}$/.test(employee_no)) missing.push("employee_no");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) missing.push("email");
   if (!phone) missing.push("phone");
-  return { missing, row: { employee_no, email, phone } };
+  return { missing, row: { phone,
+    employee_no: /^[A-Za-z0-9\-\/]{1,30}$/.test(employee_no) ? employee_no : null,
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null } };
 }
-const hasProfile = (d: { employee_no?: string | null; email?: string | null; phone?: string | null } | null) => !!(d?.employee_no && d?.email && d?.phone);
+const hasProfile = (d: { phone?: string | null } | null) => !!d?.phone;
 
 async function deviceByToken(token: unknown) {
   if (!validToken(token)) return null;
@@ -196,14 +197,14 @@ Deno.serve(async (req) => {
       if (inv.used_at) return fail("code_used");
       if (Date.parse(inv.expires_at) < Date.now()) return fail("code_expired");
       if (inv.region && inv.region !== region) return fail("region_mismatch");
-      // One active phone per employee number.
+      // One active phone per person (mobile number).
       const nowIso = new Date().toISOString();
-      let dq = db.from("devices").select("id").eq("employee_no", p.row.employee_no).eq("status", "approved")
+      let dq = db.from("devices").select("id").eq("phone", p.row.phone).eq("status", "approved")
         .or(`expires_at.is.null,expires_at.gt."${nowIso}"`).limit(1);
       if (dev) dq = dq.neq("id", dev.id);
       const { data: dup, error: e1 } = await dq;
       if (e1) throw e1;
-      if (dup?.length) return json({ ok: false, error: "employee_no_used" });
+      if (dup?.length) return json({ ok: false, error: "phone_used" });
       // Take the code (only one phone can win it).
       const { data: claimed, error: e2 } = await db.from("invite_codes").update({ used_at: nowIso, updated_by: `activation: ${name}` })
         .eq("id", inv.id).is("used_at", null).is("revoked_at", null).select("id").maybeSingle();

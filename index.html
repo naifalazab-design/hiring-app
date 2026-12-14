@@ -491,8 +491,7 @@
       <p class="small" id="gateCodeHint" style="margin:-4px 0 8px">ما عندك كود؟ اترك الخانة فاضية وأرسل طلب دخول للمدير.</p>
       <label id="gateNameRow">اسمك الكامل<input type="text" id="gateName" maxlength="60"></label>
       <label id="gateRegionRow">منطقتك<select id="gateRegion" class="region-sel"></select></label>
-      <label>الرقم الوظيفي<input type="text" id="gateEmpNo" maxlength="30" dir="ltr" autocomplete="off"></label>
-      <label>إيميل الشركة<input type="email" id="gateEmail" maxlength="120" dir="ltr" autocomplete="email"></label>
+
       <label>رقم الجوال<input type="tel" id="gatePhone" maxlength="14" dir="ltr" placeholder="05XXXXXXXX" autocomplete="tel"></label>
       <button class="btn primary" type="button" id="btnRequest" style="margin-top:12px;width:100%;justify-content:center">إرسال طلب الدخول</button>
     </div>
@@ -976,6 +975,10 @@ const EN = {
   "✓ تم الحفظ — أرسل العقد للموظف": "✓ Saved — send the contract to the employee", "📲 إرسال العقد على واتساب": "📲 Send contract on WhatsApp", "لاحقاً": "Later",
   "الرقم الوظيفي": "Employee No.", "إيميل الشركة": "Company e-mail", "رقم الجوال": "Mobile", "أكمل بياناتك": "Complete your details",
   "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق.": "Your employee number, company e-mail and mobile are required before using the app.",
+  "مطلوب رقم الجوال قبل استخدام التطبيق.": "Your mobile number is required before using the app.",
+  "المستخدم لم يُدخل رقم الجوال بعد": "The user hasn't entered their mobile yet",
+  "رقم جوالك مفعّل على جوال ثاني. لا يمكن استخدام أكثر من جوال — تواصل مع المدير": "Your mobile number is already active on another phone. Only one phone is allowed — contact the manager",
+  "أدخل كود التفعيل مع اسمك ومنطقتك ورقم جوالك. الكود ينربط بهذا الجوال فقط ولا يشتغل على جوال ثاني.": "Enter the activation code with your name, region and mobile. The code is tied to this phone only.",
   "جهازك غير مربوط بمنطقة": "Your device isn't linked to a region", "⚙ الصلاحيات": "⚙ Permissions", "نعم": "Yes", "لا": "No", "✔ حفظ الصلاحيات": "✔ Save permissions", "✓ تم حفظ الصلاحيات": "✓ Permissions saved",
   "اختر لكل بند: يظهر له (نعم) أو لا يظهر (لا).": "For each item: shown to this user (Yes) or not (No).", "هذه الخدمة غير مفعّلة لك — تواصل مع المالك": "This isn't turned on for you — contact the owner",
   "📍 تحديد الموقع (GPS) عند حفظ موظف جديد": "📍 Location (GPS) when saving a new hire", "📄 ملف PDF للموظف بعد الحفظ": "📄 Employee PDF after saving", "⛔ إيقاف الموظفين": "⛔ Stop employees",
@@ -1138,12 +1141,12 @@ function deviceInfo() { const m = navigator.userAgent.match(/\(([^)]+)\)/); retu
 
 let access = getSetting("access") || "none";   // last known: none | pending | approved | rejected
 const GATE = {
-  none: ["🔒", "تفعيل التطبيق على هذا الجوال", "أدخل كود التفعيل مع اسمك ومنطقتك وبياناتك. الكود ينربط بهذا الجوال فقط ولا يشتغل على جوال ثاني."],
+  none: ["🔒", "تفعيل التطبيق على هذا الجوال", "أدخل كود التفعيل مع اسمك ومنطقتك ورقم جوالك. الكود ينربط بهذا الجوال فقط ولا يشتغل على جوال ثاني."],
   expired: ["⌛", "انتهت مدة دخولك", "أدخل كود تفعيل جديد من المدير مع بياناتك."],
   pending: ["⏳", "طلبك بانتظار موافقة المدير", "سيفتح التطبيق تلقائياً بعد الموافقة."],
   rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
   offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
-  profile: ["🪪", "أكمل بياناتك", "مطلوب الرقم الوظيفي وإيميل الشركة ورقم الجوال قبل استخدام التطبيق."],
+  profile: ["🪪", "أكمل بياناتك", "مطلوب رقم الجوال قبل استخدام التطبيق."],
   unlinked: ["📍", "جهازك غير مربوط بمنطقة", "بانتظار المالك يحدد منطقة جهازك. لا تظهر أي بيانات قبل ذلك."],
 };
 // Rules: the user gives their employee no., company e-mail and mobile; only the owner sees more than one region,
@@ -1339,6 +1342,7 @@ const ACTIVATE_ERRORS = {
   code_expired: "انتهت صلاحية هذا الكود — اطلب كود جديد من المدير",
   region_mismatch: "المنطقة اللي اخترتها غير منطقة هذا الكود",
   employee_no_used: "رقمك الوظيفي مفعّل على جوال ثاني. لا يمكن استخدام أكثر من جوال — تواصل مع المدير",
+  phone_used: "رقم جوالك مفعّل على جوال ثاني. لا يمكن استخدام أكثر من جوال — تواصل مع المدير",
   already_active: "هذا الجوال مفعّل مسبقاً",
   too_many_tries: "محاولات خاطئة كثيرة — انتظر 15 دقيقة",
   unauthorized: "هذا الجوال ممنوع من الدخول — تواصل مع المدير",
@@ -1347,14 +1351,13 @@ $("#btnRequest").onclick = async () => {
   const fix = needProfile(), name = $("#gateName").value.trim().replace(/\s+/g, " ");
   const code = fix ? "" : gateCode(), region = $("#gateRegion").value;
   if (!fix && access === "expired" && !code) return toast(t("أدخل كود التفعيل"));
-  const details = { employee_no: $("#gateEmpNo").value.trim(), email: $("#gateEmail").value.trim(), phone: normPhone($("#gatePhone").value) };
+  const details = { phone: normPhone($("#gatePhone").value) };
   const why = [];
   if (code && code.length !== 8) why.push(t("الكود 8 خانات"));
   if (code && name.split(" ").length < 2) why.push(t("اكتب اسمك الكامل (الاسم الأول واسم العائلة على الأقل)"));
   if (code && !region) why.push(t("اختر منطقتك"));
   if (!fix && name.length < 2) why.push(t("اكتب اسمك"));
-  if (!/^[A-Za-z0-9\-\/]{1,30}$/.test(details.employee_no)) why.push(t("الرقم الوظيفي غير صحيح"));
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) why.push(t("إيميل الشركة غير صحيح"));
+
   if (!details.phone) why.push(t(MISSING.bad_phone));
   if (why.length) return toast(why.join(" · "));
   if (code && !confirm(t("تأكيد: سيتم ربط الكود بهذا الجوال باسم «{name}». لا يمكن تغيير الاسم أو المنطقة أو استخدام الكود على جوال ثاني.", { name }))) return;
@@ -1506,7 +1509,7 @@ async function exportInvites(codes, file) {
   ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E2A4A" } };
   const url = location.origin + location.pathname;
   codes.forEach((c, i) => {
-    const msg = `السلام عليكم، هذا كود تفعيل تطبيق بيانات التعيين الخاص فيك:\n${fmtCode(c.code)}\nالرابط: ${url}\nافتح الرابط من جوالك، اكتب الكود واسمك الكامل${c.region ? "" : " ومنطقتك"} ورقمك الوظيفي وإيميل الشركة وجوالك.\nالكود لجوال واحد فقط ولا يشتغل على جوال ثاني، وصالح حتى ${c.expires_at.slice(0, 10)}.`;
+    const msg = `السلام عليكم، هذا كود تفعيل تطبيق بيانات التعيين الخاص فيك:\n${fmtCode(c.code)}\nالرابط: ${url}\nافتح الرابط من جوالك، اكتب الكود واسمك الكامل${c.region ? "" : " ومنطقتك"} ورقم جوالك.\nالكود لجوال واحد فقط ولا يشتغل على جوال ثاني، وصالح حتى ${c.expires_at.slice(0, 10)}.`;
     const row = ws.addRow([i + 1, fmtCode(c.code), t(inviteState(c)[0]).replace(/^\S+\s/, ""), c.region ? regionName(c.region) : "يختارها المستخدم", t(ROLE_LABEL[c.role]),
       c.expires_at.slice(0, 10), c.label || "", c.user?.name || "", c.user?.employee_no || "", c.user?.phone || "", c.used_at ? new Date(Date.parse(c.used_at) + 3 * 36e5).toISOString().slice(0, 16).replace("T", " ") : "", msg]);
     row.getCell(2).font = { bold: true, name: "Consolas", size: 12 };
@@ -1546,7 +1549,7 @@ function renderDevices(devs) {
           ${d.status === "approved" ? `<span class="pill ${roleOf(d) === "manager" ? "gold" : ""}">${t(ROLE_LABEL[roleOf(d)])}</span>` : ""}
           ${d.region ? `<span class="pill">📍 ${escapeHtml(placeName(d.region, d.district))}</span>` : d.status === "approved" ? `<span class="pill warn">${t("بدون منطقة")}</span>` : ""}</div>
         <div class="meta">
-          ${d.employee_no ? `<span>🪪 ${escapeHtml(d.employee_no)}</span>` : `<span class="pill warn">${t("المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد")}</span>`}
+          ${d.employee_no ? `<span>🪪 ${escapeHtml(d.employee_no)}</span>` : d.phone ? "" : `<span class="pill warn">${t("المستخدم لم يُدخل رقم الجوال بعد")}</span>`}
           ${d.email ? `<span dir="ltr">✉ ${escapeHtml(d.email)}</span>` : ""}
           ${d.phone ? `<span dir="ltr">📞 ${escapeHtml(d.phone)}</span>` : ""}
           ${d.invite_id ? `<span class="pill ${d.expires_at && Date.parse(d.expires_at) < Date.now() ? "off" : ""}">🎟 ${t("بكود تفعيل")}${d.expires_at ? " · " + t(Date.parse(d.expires_at) < Date.now() ? "انتهى" : "ينتهي") + " " + d.expires_at.slice(0, 10) : ""}</span>` : ""}
@@ -1869,7 +1872,7 @@ const SERVER_ERRORS = {
   need_region: "اختر المنطقة أولاً",
   no_permission: "هذه الخدمة غير مفعّلة لك — تواصل مع المالك",
   not_found: "لم يُعثر على هذا الموظف في النظام",
-  profile_missing: "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد",
+  profile_missing: "المستخدم لم يُدخل رقم الجوال بعد",
   stop_locked: "🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط",
   backdated: "🔒 التاريخ أقدم من مهلة السماح اللي حددها المالك — تواصل مع المالك",
   too_far: "التاريخ بعيد جداً في المستقبل — اختر تاريخاً أقرب",
@@ -3566,7 +3569,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.52";
+const APP_VERSION = "1.53";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
