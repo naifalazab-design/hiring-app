@@ -612,13 +612,13 @@
           </div>
           <div class="grid review" id="gridBank" hidden>
             <div class="full review-head"><span>البيانات المستخرجة من البنك</span><button type="button" class="btn sm" data-unlock="gridBank">✏ تعديل</button></div>
-            <label hidden class="full">اسم صاحب الحساب (كما في البنك)<input type="text" name="bank_holder"></label>
+            <label class="full">اسم صاحب الحساب (كما في البنك) *<input type="text" name="bank_holder"></label>
             <label>اسم البنك *<input type="text" name="bank_name"></label>
             <label hidden>رقم الحساب<input type="text" name="account_number" class="ltr" inputmode="numeric"></label>
             <label class="full">رقم الآيبان (IBAN) *<input type="text" name="iban" class="ltr" placeholder="SA..."><div class="hint" id="ibanHint"></div></label>
           </div>
         </div>
-          <label class="full" style="margin-top:10px">الحساب البنكي باسم نفس الموظف؟ *<select name="bank_own" id="bankOwnSel"><option value="">— اختر —</option><option value="Yes">نعم</option><option value="No">لا — باسم شخص آخر (مقبول)</option></select></label>
+          <div class="full" id="holderResult" style="margin-top:10px;font-weight:700"></div>
       </div>
 
       <div class="actions">
@@ -1899,7 +1899,7 @@ defaultStartDate();
 /* ---------------- reading photos (server function) ---------------- */
 const FIELDS = {
   id: ["name_ar","name_en","id_number","nationality"],   // only what the hiring sheet needs
-  bank: ["bank_name","iban"],
+  bank: ["bank_holder","bank_name","iban"],
 };
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
@@ -2017,18 +2017,24 @@ document.querySelectorAll(".grid input").forEach(i => i.addEventListener("input"
 
 function friendlyError(e) { return e.message || String(e); }
 
+// The app decides (not the user): is the bank account in the employee's own name? Names from the ID vs the account holder.
+// Another person's account is accepted and kept as a note for the owner.
 function checkNameMatch() {
-  const a = (form.elements.name_en.value + " " + form.elements.name_ar.value).toLowerCase();
-  const b = form.elements.bank_holder.value.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-  const flag = form.elements.bank_holder_differs;
-  if (!b.length || !a.trim()) { flag.value = ""; return; }
-  const differs = b.filter(w => a.includes(w)).length === 0;
+  const nk = (s) => String(s || "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const names = new Set(nk(form.elements.name_en.value + " " + form.elements.name_ar.value).split(" ").filter(Boolean));
+  const holder = form.elements.bank_holder.value.trim();
+  const words = nk(holder).split(" ").filter(w => w.length > 2);
+  const flag = form.elements.bank_holder_differs, box = $("#holderResult");
+  $("#statusBank").querySelector(".holder-note")?.remove();
+  if (!words.length || !names.size) { flag.value = ""; box.textContent = ""; return; }
+  const differs = !words.some(w => names.has(w));
   flag.value = differs ? "yes" : "";
-  // Allowed, just a heads-up: the account may belong to someone else (e.g. a relative).
-  const st = $("#statusBank"); st.querySelector(".holder-note")?.remove();
-  if (differs) st.insertAdjacentHTML("beforeend", '<div class="holder-note" style="color:var(--warn)">' + t("ℹ الحساب باسم شخص آخر غير الموظف — مسموح، فقط للعلم") + '</div>');
+  box.style.color = differs ? "var(--warn)" : "var(--ok, #1a7f37)";
+  box.textContent = differs
+    ? t("⚠ ملاحظة: الحساب البنكي باسم شخص آخر ({h}) — مقبول، وينحفظ كتنبيه", { h: holder })
+    : t("✓ الحساب البنكي باسم نفس الموظف");
 }
-form.elements.bank_holder.addEventListener("change", checkNameMatch);
+["bank_holder", "name_ar", "name_en"].forEach(n => form.elements[n].addEventListener("input", checkNameMatch));
 
 /* ---------------- save / edit ---------------- */
 function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
@@ -2045,7 +2051,7 @@ function lockForStopOnly(on) {
 }
 function resetForm() {
   lockForStopOnly(false);
-  form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = "";
+  form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = ""; $("#holderResult").textContent = "";
   form.elements.replaces_id.value = ""; $("#replaceBanner").hidden = true;
   form.elements.branch_codes.value = ""; $("#branchSearch").value = ""; $("#baladiyaStatusRow").hidden = true;
   $("#staffSel").value = ""; $("#district").value = ""; fillStaff();   // back to the phone's own person and city
@@ -2083,9 +2089,8 @@ form.addEventListener("submit", async (ev) => {
       if (!d.baladiya_card) why.push(MISSING.baladiya_card);
       else if (d.baladiya_card === "Yes" && !d.baladiya_status) why.push(MISSING.baladiya_status);
       if (!String(d.bank_name || "").trim()) why.push(MISSING.bank_name);
-      if (!d.bank_own) why.push(MISSING.bank_own);
+      if (!String(d.bank_holder || "").trim()) why.push(MISSING.bank_holder);
     }
-    if (d.bank_own) d.bank_holder_differs = d.bank_own === "No" ? "yes" : "";
     if (!d.id_number) why.push(MISSING.id_number);
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
@@ -2163,7 +2168,7 @@ const MISSING = {
   baladiya_card: "لم يتم الإجابة: عنده بطاقة بلدية؟",
   baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
   bank_name: "اسم البنك غير موجود",
-  bank_own: "لم يتم الإجابة: الحساب البنكي باسم نفس الموظف؟",
+  bank_holder: "اسم صاحب الحساب البنكي غير موجود",
   location_gps: "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة",
 };
 // Saudi mobile, kept as 05XXXXXXXX (accepts +9665…, 009665…, 9665…, 5…, Arabic digits). "" if not valid.
@@ -2314,7 +2319,7 @@ async function editRecord(id) {
   $("#staffSel").value = rosterById(r.staff_id) ? r.staff_id : "";
   fillDistricts(true); if (r.district) $("#district").value = r.district;
   form.elements.branch_codes.value = brCodes(r).join(",");
-  form.elements.bank_own.value = isYes(r.bank_holder_differs) ? "No" : r.sent ? "Yes" : (r.bank_own || "");
+  checkNameMatch();
   $("#baladiyaStatusRow").hidden = form.elements.baladiya_card.value !== "Yes";
   renderBranches();
   refreshHijri();
@@ -3673,7 +3678,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.60";
+const APP_VERSION = "1.61";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;

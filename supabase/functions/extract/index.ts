@@ -34,7 +34,7 @@ const cors = {
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...cors, "Content-Type": "application/json" } });
 
 const SPECS: Record<string, { fields: string[]; prompt: string }> = {
-  // Only what the hiring sheet needs (RRs Database): names, ID number, nationality; bank name and IBAN.
+  // Only what the hiring sheet needs (RRs Database): names, ID number, nationality; account holder, bank name and IBAN.
   id: {
     fields: ["name_ar", "name_en", "id_number", "nationality"],
     prompt: `هذه صورة هوية وطنية سعودية أو إقامة (هوية مقيم) أو وثيقة هوية مشابهة.
@@ -47,13 +47,14 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
 - notes: اذكر باختصار فقط ما لم تستطع قراءته بوضوح من هذه الحقول، أو "" إذا كل شيء واضح.`,
   },
   bank: {
-    fields: ["bank_name", "iban"],
+    fields: ["bank_holder", "bank_name", "iban"],
     prompt: `هذه صورة بطاقة بنكية أو شهادة آيبان أو كشف/خطاب حساب بنكي (غالباً بنك سعودي).
-استخرج هذين الحقلين فقط:
+استخرج هذه الحقول فقط:
+- bank_holder: اسم صاحب الحساب كما هو مكتوب (بالعربي أو الإنجليزي كما يظهر).
 - bank_name: اسم البنك بالعربي (مثل: مصرف الراجحي، البنك الأهلي السعودي، بنك الرياض، مصرف الإنماء، بنك البلاد، البنك السعودي الفرنسي، البنك العربي الوطني، ساب...).
 - iban: رقم الآيبان بدون مسافات وبحروف كبيرة (يبدأ بـ SA ويتكون من 24 خانة).
 - حوّل الأرقام العربية إلى إنجليزية. لا تخمّن: أي حقل غير واضح اتركه "".
-- notes: اذكر باختصار أي شيء غير واضح في هذين الحقلين، أو "".`,
+- notes: اذكر باختصار أي شيء غير واضح في هذه الحقول، أو "".`,
   },
 };
 

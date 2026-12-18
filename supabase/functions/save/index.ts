@@ -300,7 +300,7 @@ Deno.serve(async (req) => {
       if (!x.baladiya_card) missing.push("baladiya_card");
       else if (x.baladiya_card === "Yes" && !x.baladiya_status) missing.push("baladiya_status");
       if (!row.bank_name) missing.push("bank_name");
-      if (!["Yes", "No"].includes(String(record.bank_own))) missing.push("bank_own");
+      if (!row.bank_holder) missing.push("bank_holder");
     }
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
@@ -383,7 +383,8 @@ Deno.serve(async (req) => {
       replaces = old; row.replaces_id = old.id;
     }
     flags.bank_shared = sharedWith.length ? sharedWith : false;
-    flags.holder_differs = record.bank_own === "No" ? true : record.bank_own === "Yes" ? false : cur ? !!cur.bank_holder_differs : holderDiffers(row);
+    // Decided here from the names, not by the user: another person's account is accepted and flagged.
+    flags.holder_differs = row.bank_holder || !cur ? holderDiffers(row) : !!cur.bank_holder_differs;
     row.bank_holder_differs = flags.holder_differs;
     const entered = (cur?.created_at ?? now).slice(0, 10);
     const late = Math.round((Date.parse(entered) - Date.parse(row.start_date as string)) / 864e5);
