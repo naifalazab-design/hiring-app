@@ -608,7 +608,7 @@
           <label>المسمى الوظيفي<select name="job_title" id="jobSel"><option value="Retail Rep">Retail Rep — منسق</option><option value="Team Leader">Team Leader — قائد فريق</option></select></label>
           <label>عنده بطاقة بلدية؟<select name="baladiya_card" id="baladiyaSel"><option value="">— اختر —</option><option value="Yes">نعم</option><option value="No">لا</option></select></label>
           <label id="baladiyaStatusRow" hidden>حالة بطاقة البلدية<select name="baladiya_status"><option value="">— اختر —</option><option value="Valid">سارية</option><option value="Expired">منتهية</option></select></label>
-          <div class="full" id="branchBox">
+          <div class="full" id="branchBox" hidden>
             <label style="margin:0">🏬 الفروع اللي يغطيها (خط السير)</label>
             <input type="hidden" name="branch_codes">
             <div class="chips" id="branchChips"></div>
@@ -1286,6 +1286,7 @@ async function loadBranches() {
 const selectedBranches = () => (form.elements.branch_codes.value || "").split(",").filter(Boolean);
 function setBranches(codes) { form.elements.branch_codes.value = [...new Set(codes)].join(","); renderBranches(); }
 async function renderBranches() {
+  if ($("#branchBox").hidden) return;   // branch picker off: only the blue RRs fields are collected
   const box = $("#branchList"), chips = $("#branchChips"), hint = $("#branchHint"), search = $("#branchSearch");
   const all = await loadBranches(), sel = selectedBranches(), byCode = new Map(all.map(b => [b.code, b]));
   chips.innerHTML = sel.map(c => `<span class="chip" data-c="${escapeHtml(c)}"><b dir="ltr">${escapeHtml(c)}</b> ${escapeHtml(byCode.get(c) ? brName(byCode.get(c)) : "")}${branchLocked ? "" : " ✕"}</span>`).join("");
@@ -3565,23 +3566,22 @@ async function exportMovements(from, to) {
 }
 
 async function exportRRs() {
-  const d = await mgmtData();
+  // Only the blue columns of the Almarai "RRs Databse" sheet (B..R): one row per hire, no branch columns.
+  if (!can("export")) throw new Error(t("التنزيل متاح للمدراء فقط"));
+  if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
+  const e = await callFunction("device", { action: "employees" });
+  const d = { recs: e.employees || [], spv: e.spv || {} };
   const wb = new ExcelJS.Workbook(); wb.creator = "Hiring app"; wb.created = new Date();
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 2, showGridLines: false }] });
   const H = ["", "ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City", "SPV Name", "SPV Mobile",
-    "Hi Has Baladyah cards ", "Baladyah Card Status", "JobTitle", "LineNumber", "STORE NAME", "Branch CODE", "BRANCH NAME (EN)", "BRANCH NAME (AR)", "Classification", "Segment", "LAT,LON"];
-  ws.columns = [3, 14, 10, 13, 28, 28, 11, 12, 12, 14, 13, 10, 13, 24, 13, 11, 12, 12, 10, 24, 12, 34, 34, 16, 9, 22].map(w => ({ width: w }));
+    "Hi Has Baladyah cards ", "Baladyah Card Status", "JobTitle"];
+  ws.columns = [3, 14, 10, 13, 28, 28, 11, 12, 12, 14, 13, 10, 13, 24, 13, 11, 12, 12].map(w => ({ width: w }));
   ws.getRow(2).values = H; styleHead(ws.getRow(2));
   const recs = [...d.recs].sort((a, b) => (a.start_date || "").localeCompare(b.start_date || "") || (a.route_no || "").localeCompare(b.route_no || ""));
   for (const r of recs) {
-    const s = spvOf(d, r), base = ["", r.id_number || "", r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", duty(r), D0(r.start_date), D0(r.stop_date),
-      r.nationality || "", r.phone || "", regionName(r.region, true), districtName(r.district, true), s.name, s.phone || "", r.baladiya_card || "", r.baladiya_status || "", r.job_title || ""];
-    const codes = brCodes(r);
-    if (!codes.length) ws.addRow([...base, "", "", "", "", "", "", "", ""]);
-    for (const c of codes) {
-      const b = d.byCode.get(c) || { code: c };
-      ws.addRow([...base, b.line_no ?? "", b.store_name || "", b.code, b.name_en || "", b.name_ar || "", b.classification || "", b.segment || "", b.lat != null ? `${b.lat},${b.lng}` : ""]);
-    }
+    const s = spvOf(d, r);
+    ws.addRow(["", r.id_number || "", r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", duty(r), D0(r.start_date), D0(r.stop_date),
+      r.nationality || "", r.phone || "", regionName(r.region, true), districtName(r.district, true), s.name, s.phone || "", r.baladiya_card || "", r.baladiya_status || "", r.job_title || ""]);
   }
   styleBody(ws, 3, (i) => ws.getRow(i).getCell(7).value === "Terminate" ? "FFFEE2E2" : null);
   ws.getColumn(8).numFmt = ws.getColumn(9).numFmt = "dd/mm/yyyy";
@@ -3652,7 +3652,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.56";
+const APP_VERSION = "1.57";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
