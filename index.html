@@ -2122,8 +2122,9 @@ form.addEventListener("submit", async (ev) => {
     const age = ageOn(d.birth_date, d.start_date);
     if (age != null && age < MIN_AGE) why.push(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
     if (d.stop_date && d.start_date && d.stop_date < d.start_date) why.push("تاريخ الإيقاف قبل تاريخ المباشرة");
-    // Same person still at work anywhere (checked here on this phone, and on the server for all of KSA).
-    const clash = findOverlap({ ...d, id: d.id || "new" }, await allRecords());
+    // Same person still at work anywhere: the server checks all of KSA (with the region). Here, only hires saved
+    // on this phone that were not sent yet: copies of sent hires may be out of date (removed on the server).
+    const clash = findOverlap({ ...d, id: d.id || "new" }, (await allRecords()).filter(r => !r.sent));
     if (clash) why.push(duplicateMessage(clash));
     if (why.length) return showReject(why);
     if (staff) d.started_with = staff.name;
@@ -2386,9 +2387,22 @@ async function slimLocal() {
   for (const r of await allRecords()) if (r.sent && (r.id_image || r.bank_image || r.iban || r.phone)) await putRecord(slim(r));
 }
 let mineCache = null;
+// Copies on this phone follow the server: a sent hire that is no longer there (e.g. cleared by the owner) is removed here.
+async function pruneLocal(serverRecs) {
+  if (!Array.isArray(serverRecs)) return;
+  const live = new Set(serverRecs.map(r => r.id));
+  for (const r of await allRecords()) if (r.sent && !live.has(r.id)) await delRecord(r.id);
+}
+async function syncLocal() {
+  try {
+    if (canSeeAll() || can("dash") || can("export")) { dashCache.at = 0; await pruneLocal((await dashRecords()).recs); }
+    else if (access === "approved") { mineCache = (await callFunction("device", { action: "mine" })).employees; await pruneLocal(mineCache); }
+    updateCount();
+  } catch (e) { console.warn(e); }
+}
 async function renderMine() {
   const box = $("#records");
-  try { mineCache = (await callFunction("device", { action: "mine" })).employees; } catch (e) { console.warn(e); }
+  try { mineCache = (await callFunction("device", { action: "mine" })).employees; await pruneLocal(mineCache); } catch (e) { console.warn(e); }
   const local = await allRecords(), ids = new Set((mineCache || []).map(r => r.id));
   const q = normName($("#search").value);
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
@@ -3680,7 +3694,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.64";
+const APP_VERSION = "1.65";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
@@ -3727,6 +3741,7 @@ updateCount();
 renderGate();
 checkAccess();
 // Opened from an employee card's QR code: show that hire's Iqama and bank photos.
+setTimeout(syncLocal, 2500);   // drop stale copies of hires the server no longer has
 { const d = new URLSearchParams(location.search).get("doc"); if (d && /^[0-9a-f-]{36}$/i.test(d)) setTimeout(() => openDocs(d), 400); }
 </script>
 </body>
