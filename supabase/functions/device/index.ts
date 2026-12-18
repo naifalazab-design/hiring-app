@@ -549,8 +549,17 @@ Deno.serve(async (req) => {
       // Owner only: the change log (who changed what, old and new values, who viewed documents) and warnings on hires.
       const { data: log, error } = await db.from("audit_log").select("id,at,tbl,row_id,op,actor,changed,old,new").neq("op", "BASELINE").order("at", { ascending: false }).limit(3000);
       if (error) throw error;
-      const { data: emps, error: e2 } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,region,district,supervisor,start_date,stop_date,created_at,stopped_at,flags");
+      const { data: emps, error: e2 } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,region,district,supervisor,start_date,stop_date,created_at,stopped_at,flags,geo_lat,geo_lng,geo_accuracy,device_id");
       if (e2) throw e2;
+      // The mobile of the user (phone) that entered each hire, for the hires log.
+      const devIds = [...new Set((emps ?? []).map((e) => e.device_id).filter(Boolean))] as string[];
+      const devPhone: Record<string, string | null> = {};
+      if (devIds.length) {
+        const { data: ds, error: e4 } = await db.from("devices").select("id,phone").in("id", devIds);
+        if (e4) throw e4;
+        for (const x of ds ?? []) devPhone[x.id] = x.phone;
+      }
+      for (const e of (emps ?? []) as Record<string, unknown>[]) e.user_phone = e.device_id ? devPhone[e.device_id as string] ?? null : null;
       const { count: fails } = await db.from("auth_fail").select("id", { count: "exact", head: true }).gte("at", new Date(Date.now() - 7 * 864e5).toISOString());
       return json({ ok: true, log, employees: emps, passcode_fails_7d: fails ?? 0 });
     }

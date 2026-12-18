@@ -3336,6 +3336,20 @@ async function exportAudit() {
     w1.addRow([e.emp_code, e.name_ar || e.name_en, e.id_number, regionName(e.region), districtName(e.district), e.supervisor, e.start_date, riyadh(e.created_at), e.stop_date || "", riyadh(e.stopped_at), f.join(" · ")]);
   }
 
+  // Who entered each hire, from which region, when, and where (the phone's GPS at the moment of saving).
+  const w0 = wb.addWorksheet("سجل التعيينات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+  w0.columns = [["وقت التنفيذ (الرياض)", 18], ["Code", 10], ["RouteNo", 12], ["الاسم", 28], ["رقم الهوية", 14], ["المستخدم (أدخله)", 24], ["جوال المستخدم", 14],
+    ["المنطقة", 12], ["المدينة", 14], ["المباشرة", 12], ["موقع التنفيذ", 22], ["دقة الموقع (م)", 12], ["الإحداثيات", 24]].map(([header, width]) => ({ header, width }));
+  head(w0);
+  for (const e of [...(d.employees || [])].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))) {
+    const hasGeo = e.geo_lat != null && e.geo_lng != null;
+    const ll = hasGeo ? `${(+e.geo_lat).toFixed(6)},${(+e.geo_lng).toFixed(6)}` : "";
+    const row = w0.addRow([riyadh(e.created_at), e.emp_code, e.route_no || "", e.name_ar || e.name_en, e.id_number, e.supervisor || "", e.user_phone || "",
+      regionName(e.region), districtName(e.district), e.start_date || "",
+      hasGeo ? { text: "📍 افتح على الخريطة", hyperlink: `https://maps.google.com/?q=${ll}` } : "غير مسجّل", hasGeo && e.geo_accuracy != null ? e.geo_accuracy : "", ll]);
+    if (hasGeo) row.getCell(11).font = { color: { argb: "FF1155CC" }, underline: true };
+  }
+
   const w2 = wb.addWorksheet("Change log", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   w2.columns = [["الوقت (الرياض)", 17], ["الجدول", 10], ["السجل", 28], ["العملية", 10], ["بواسطة", 26], ["الحقول", 30], ["القيمة السابقة", 50], ["القيمة الجديدة", 50]].map(([header, width]) => ({ header, width }));
   head(w2);
@@ -3678,7 +3692,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.61";
+const APP_VERSION = "1.62";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
