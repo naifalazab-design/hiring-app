@@ -557,11 +557,11 @@
           </div>
           <div class="grid review" id="gridId" hidden>
             <div class="full review-head"><span>البيانات المستخرجة من الهوية</span><button type="button" class="btn sm" data-unlock="gridId">✏ تعديل</button></div>
-            <label>الاسم (عربي)<input type="text" name="name_ar" dir="rtl"></label>
-            <label>الاسم (إنجليزي)<input type="text" name="name_en" class="ltr"></label>
-            <label>رقم الهوية / الإقامة<input type="text" name="id_number" class="ltr" inputmode="numeric"></label>
+            <label>الاسم (عربي) *<input type="text" name="name_ar" dir="rtl"></label>
+            <label>الاسم (إنجليزي) *<input type="text" name="name_en" class="ltr"></label>
+            <label>رقم الهوية / الإقامة *<input type="text" name="id_number" class="ltr" inputmode="numeric"></label>
             <label hidden>نوع الوثيقة<input type="text" name="doc_type"></label>
-            <label>الجنسية<input type="text" name="nationality"></label>
+            <label>الجنسية *<input type="text" name="nationality"></label>
             <label hidden>المهنة<input type="text" name="occupation"></label>
             <label hidden>تاريخ الميلاد<input type="date" name="birth_date" max="2012-12-31"></label>
             <label hidden>صاحب العمل (في الإقامة)<input type="text" name="employer"></label>
@@ -601,13 +601,13 @@
           <label class="full">رقم جوال الموظف *<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
           <label>تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>باشر مع (اسم الشخص) *<select name="staff_id" id="staffSel"></select></label>
-          <label>القناة<select name="channel" id="channelSel"><option value="">— اختر القناة —</option><option value="MT">MT — أسواق حديثة</option><option value="TT">TT — بقالات</option><option value="WH">WH — جملة</option></select></label>
+          <label hidden>القناة<select name="channel" id="channelSel"><option value="">— اختر القناة —</option><option value="MT">MT — أسواق حديثة</option><option value="TT">TT — بقالات</option><option value="WH">WH — جملة</option></select></label>
           <label id="stopRow" hidden>تاريخ الإيقاف<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
-          <label>المدينة<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
-          <label>الموقع / الفرع (اختياري)<input type="text" name="location"></label>
-          <label>المسمى الوظيفي<select name="job_title" id="jobSel"><option value="Retail Rep">Retail Rep — منسق</option><option value="Team Leader">Team Leader — قائد فريق</option></select></label>
-          <label>عنده بطاقة بلدية؟<select name="baladiya_card" id="baladiyaSel"><option value="">— اختر —</option><option value="Yes">نعم</option><option value="No">لا</option></select></label>
-          <label id="baladiyaStatusRow" hidden>حالة بطاقة البلدية<select name="baladiya_status"><option value="">— اختر —</option><option value="Valid">سارية</option><option value="Expired">منتهية</option></select></label>
+          <label>المدينة *<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
+          <label hidden>الموقع / الفرع (اختياري)<input type="text" name="location"></label>
+          <label>المسمى الوظيفي *<select name="job_title" id="jobSel"><option value="">— اختر —</option><option value="Retail Rep">Retail Rep — منسق</option><option value="Team Leader">Team Leader — قائد فريق</option></select></label>
+          <label>عنده بطاقة بلدية؟ *<select name="baladiya_card" id="baladiyaSel"><option value="">— اختر —</option><option value="Yes">نعم</option><option value="No">لا</option></select></label>
+          <label id="baladiyaStatusRow" hidden>حالة بطاقة البلدية *<select name="baladiya_status"><option value="">— اختر —</option><option value="Valid">سارية</option><option value="Expired">منتهية</option></select></label>
           <div class="full" id="branchBox" hidden>
             <label style="margin:0">🏬 الفروع اللي يغطيها (خط السير)</label>
             <input type="hidden" name="branch_codes">
@@ -616,7 +616,7 @@
             <div class="branch-list" id="branchList"></div>
             <div class="hint" id="branchHint"></div>
           </div>
-          <label class="full">ملاحظات<textarea name="notes" rows="2"></textarea></label>
+          <label class="full" hidden>ملاحظات<textarea name="notes" rows="2"></textarea></label>
         </div>
       </div>
 
@@ -2073,6 +2073,15 @@ form.addEventListener("submit", async (ev) => {
     const staff = rosterById(d.staff_id);
     const why = [];
     if (!d.name_ar && !d.name_en) why.push(MISSING.name);
+    if (!prev) {   // a new hire: every RRs Database field must be answered
+      if (d.name_ar && !d.name_en) why.push(MISSING.name_en);
+      if (d.name_en && !d.name_ar) why.push(MISSING.name_ar);
+      if (!String(d.nationality || "").trim()) why.push(MISSING.nationality);
+      if (!d.district) why.push(MISSING.district);
+      if (!d.job_title) why.push(MISSING.job_title);
+      if (!d.baladiya_card) why.push(MISSING.baladiya_card);
+      else if (d.baladiya_card === "Yes" && !d.baladiya_status) why.push(MISSING.baladiya_status);
+    }
     if (!d.id_number) why.push(MISSING.id_number);
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
@@ -2083,7 +2092,6 @@ form.addEventListener("submit", async (ev) => {
     else d.phone = ph;
     if (!staff) why.push(MISSING.started_with);
     if (!d.start_date) why.push(MISSING.start_date);
-    if (!d.channel && !prev?.channel && !prev?.sent) why.push(MISSING.channel);
     const age = ageOn(d.birth_date, d.start_date);
     if (age != null && age < MIN_AGE) why.push(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
     if (d.stop_date && d.start_date && d.stop_date < d.start_date) why.push("تاريخ الإيقاف قبل تاريخ المباشرة");
@@ -2144,6 +2152,13 @@ const MISSING = {
   started_with: "لم يتم اختيار «باشر مع» من القائمة",
   start_date: "تاريخ المباشرة غير موجود",
   channel: "لم يتم اختيار القناة (MT / TT / WH)",
+  name_ar: "الاسم بالعربي غير موجود",
+  name_en: "الاسم بالإنجليزي غير موجود",
+  nationality: "الجنسية غير موجودة",
+  district: "لم يتم اختيار المدينة",
+  job_title: "لم يتم اختيار المسمى الوظيفي",
+  baladiya_card: "لم يتم الإجابة: عنده بطاقة بلدية؟",
+  baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
   location_gps: "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة",
 };
 // Saudi mobile, kept as 05XXXXXXXX (accepts +9665…, 009665…, 9665…, 5…, Arabic digits). "" if not valid.
@@ -3652,7 +3667,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.58";
+const APP_VERSION = "1.59";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;

@@ -288,7 +288,17 @@ Deno.serve(async (req) => {
     if (!ph) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
     if (!row.start_date) missing.push("start_date");
-    if (!cur && !channel) missing.push("channel");
+    // A new hire: every field of the RRs Database sheet must be answered (the channel is no longer asked).
+    if (!cur) {
+      if (row.name_ar && !row.name_en) missing.push("name_en");
+      if (row.name_en && !row.name_ar) missing.push("name_ar");
+      if (!row.nationality) missing.push("nationality");
+      if (!record.district) missing.push("district");
+      const x = extraFields(record);
+      if (!x.job_title) missing.push("job_title");
+      if (!x.baladiya_card) missing.push("baladiya_card");
+      else if (x.baladiya_card === "Yes" && !x.baladiya_status) missing.push("baladiya_status");
+    }
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
     if (!cur && can?.gps && !geoOk) missing.push("location_gps");
@@ -339,7 +349,6 @@ Deno.serve(async (req) => {
     row.staff_id = s.id; row.started_with = s.name; row.region = s.region;
     row.district = cityIn(s.region, s.district);
     Object.assign(row, extraFields(record));
-    if (!cur && !row.job_title) row.job_title = "Retail Rep";
     const br = branchList(record.branch_codes);
     if (br !== null) {
       if (!(await branchesOk(br, row.region as string))) return json({ ok: false, error: "bad_branch" });
