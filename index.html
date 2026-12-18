@@ -572,29 +572,7 @@
       </div>
 
       <div class="card">
-        <h2><span class="step">2</span> الحساب البنكي</h2>
-        <div class="upload">
-          <div>
-            <div class="drop" id="dropBank">
-              <span>🏦<br>اضغط لتصوير أو رفع بطاقة / شهادة الآيبان</span>
-              <img id="imgBank" alt="" hidden>
-              <input type="file" accept="image/*,application/pdf" data-kind="bank">
-            </div>
-            <div class="pick-row"><button type="button" class="btn sm" data-pick="bank" data-src="camera">📷 تصوير</button><button type="button" class="btn sm" data-pick="bank" data-src="gallery">🖼 الاستديو</button><button type="button" class="btn sm" data-pick="bank" data-src="pdf">📄 ملف PDF</button></div>
-            <div class="status" id="statusBank"></div>
-          </div>
-          <div class="grid review" id="gridBank" hidden>
-            <div class="full review-head"><span>البيانات المستخرجة من البنك</span><button type="button" class="btn sm" data-unlock="gridBank">✏ تعديل</button></div>
-            <label hidden class="full">اسم صاحب الحساب (كما في البنك)<input type="text" name="bank_holder"></label>
-            <label>اسم البنك<input type="text" name="bank_name"></label>
-            <label hidden>رقم الحساب<input type="text" name="account_number" class="ltr" inputmode="numeric"></label>
-            <label class="full">رقم الآيبان (IBAN)<input type="text" name="iban" class="ltr" placeholder="SA..."><div class="hint" id="ibanHint"></div></label>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2><span class="step">3</span> بيانات التعيين</h2>
+        <h2><span class="step">2</span> بيانات التعيين</h2>
         <div class="grid">
           <p class="small full" style="margin:0">فترة التعيين: من 1 ديسمبر 2026 إلى 31 مارس 2027</p>
           <p class="full banner" id="stopOnlyNote" style="margin:0" hidden>🔒 يمكنك تعديل تاريخ الإيقاف فقط</p>
@@ -618,6 +596,29 @@
           </div>
           <label class="full" hidden>ملاحظات<textarea name="notes" rows="2"></textarea></label>
         </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">3</span> الحساب البنكي</h2>
+        <div class="upload">
+          <div>
+            <div class="drop" id="dropBank">
+              <span>🏦<br>اضغط لتصوير أو رفع بطاقة / شهادة الآيبان</span>
+              <img id="imgBank" alt="" hidden>
+              <input type="file" accept="image/*,application/pdf" data-kind="bank">
+            </div>
+            <div class="pick-row"><button type="button" class="btn sm" data-pick="bank" data-src="camera">📷 تصوير</button><button type="button" class="btn sm" data-pick="bank" data-src="gallery">🖼 الاستديو</button><button type="button" class="btn sm" data-pick="bank" data-src="pdf">📄 ملف PDF</button></div>
+            <div class="status" id="statusBank"></div>
+          </div>
+          <div class="grid review" id="gridBank" hidden>
+            <div class="full review-head"><span>البيانات المستخرجة من البنك</span><button type="button" class="btn sm" data-unlock="gridBank">✏ تعديل</button></div>
+            <label hidden class="full">اسم صاحب الحساب (كما في البنك)<input type="text" name="bank_holder"></label>
+            <label>اسم البنك *<input type="text" name="bank_name"></label>
+            <label hidden>رقم الحساب<input type="text" name="account_number" class="ltr" inputmode="numeric"></label>
+            <label class="full">رقم الآيبان (IBAN) *<input type="text" name="iban" class="ltr" placeholder="SA..."><div class="hint" id="ibanHint"></div></label>
+          </div>
+        </div>
+          <label class="full" style="margin-top:10px">الحساب البنكي باسم نفس الموظف؟ *<select name="bank_own" id="bankOwnSel"><option value="">— اختر —</option><option value="Yes">نعم</option><option value="No">لا — باسم شخص آخر (مقبول)</option></select></label>
       </div>
 
       <div class="actions">
@@ -1914,7 +1915,7 @@ const SERVER_ERRORS = {
   refusal: "تعذّرت قراءة الصورة — جرّب صورة أوضح",
   busy: "ضغط على الخدمة، حاول بعد قليل",
   server_key: "خطأ في إعداد الخادم — أبلغ المدير",
-  bank_taken: "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي (المالك فقط يقدر يحفظه)",
+  bank_taken: "⛔ هذا الآيبان مستخدم لموظف آخر — لا نستطيع إضافته",
   no_region: "جهازك غير مربوط بمنطقة — تواصل مع المالك",
   need_staff: "اختر الشخص من القائمة أولاً",
   need_region: "اختر المنطقة أولاً",
@@ -2081,7 +2082,10 @@ form.addEventListener("submit", async (ev) => {
       if (!d.job_title) why.push(MISSING.job_title);
       if (!d.baladiya_card) why.push(MISSING.baladiya_card);
       else if (d.baladiya_card === "Yes" && !d.baladiya_status) why.push(MISSING.baladiya_status);
+      if (!String(d.bank_name || "").trim()) why.push(MISSING.bank_name);
+      if (!d.bank_own) why.push(MISSING.bank_own);
     }
+    if (d.bank_own) d.bank_holder_differs = d.bank_own === "No" ? "yes" : "";
     if (!d.id_number) why.push(MISSING.id_number);
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
@@ -2100,7 +2104,6 @@ form.addEventListener("submit", async (ev) => {
     if (clash) why.push(duplicateMessage(clash));
     if (why.length) return showReject(why);
     if (staff) d.started_with = staff.name;
-    if (age == null && !confirm(t("تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟"))) return;
     if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
   } else if (d.stop_date && d.start_date && d.stop_date < d.start_date) return showReject(["تاريخ الإيقاف قبل تاريخ المباشرة"]);
 
@@ -2159,6 +2162,8 @@ const MISSING = {
   job_title: "لم يتم اختيار المسمى الوظيفي",
   baladiya_card: "لم يتم الإجابة: عنده بطاقة بلدية؟",
   baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
+  bank_name: "اسم البنك غير موجود",
+  bank_own: "لم يتم الإجابة: الحساب البنكي باسم نفس الموظف؟",
   location_gps: "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة",
 };
 // Saudi mobile, kept as 05XXXXXXXX (accepts +9665…, 009665…, 9665…, 5…, Arabic digits). "" if not valid.
@@ -2242,15 +2247,15 @@ const normName = (s) => String(s ?? "").toLowerCase().normalize("NFKC")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // A re-hire is allowed only for a period that doesn't overlap an earlier one.
 function findOverlap(d, recs) {
-  const FAR = "9999-12-31", id = normName(d.id_number), ar = normName(d.name_ar), en = normName(d.name_en);
+  const FAR = "9999-12-31", id = normName(d.id_number), ar = normName(d.name_ar), en = normName(d.name_en), ph = normPhone(d.phone);
   const start = d.start_date || todayISO(), stop = d.stop_date || FAR;
   return recs.find(m => m.id !== d.id
-    && ((id && normName(m.id_number) === id) || (ar && normName(m.name_ar) === ar) || (en && normName(m.name_en) === en))
+    && ((id && normName(m.id_number) === id) || (ar && normName(m.name_ar) === ar) || (en && normName(m.name_en) === en) || (ph && normPhone(m.phone) === ph))
     && start <= (m.stop_date || FAR) && (m.start_date || "0000-01-01") <= stop);
 }
 function duplicateMessage(m) {
   const who = m.name || m.name_ar || m.name_en || "";
-  return t("⛔ لا يمكن التعيين: {name} ({id}) معيّن مسبقاً لدى المشرف {sup} من {start}", { name: who, id: m.id_number || "", sup: m.supervisor || "—", start: m.start_date || "—" })
+  return t("⛔ لا يمكن التعيين: {name} ({id}) معيّن مسبقاً في منطقة {region} لدى المشرف {sup} من {start}", { name: who, id: m.id_number || "", region: m.region ? regionName(m.region) : "—", sup: m.supervisor || "—", start: m.start_date || "—" })
     + (m.stop_date ? t(" حتى {stop}.", { stop: m.stop_date }) : t(" ولم يُسجَّل إيقافه."))
     + "\n\n" + t("يُسمح بإعادة تعيين نفس الشخص فقط بعد تاريخ إيقافه، وبفترة لا تتداخل مع تعيينه السابق.");
 }
@@ -2309,6 +2314,7 @@ async function editRecord(id) {
   $("#staffSel").value = rosterById(r.staff_id) ? r.staff_id : "";
   fillDistricts(true); if (r.district) $("#district").value = r.district;
   form.elements.branch_codes.value = brCodes(r).join(",");
+  form.elements.bank_own.value = isYes(r.bank_holder_differs) ? "No" : r.sent ? "Yes" : (r.bank_own || "");
   $("#baladiyaStatusRow").hidden = form.elements.baladiya_card.value !== "Yes";
   renderBranches();
   refreshHijri();
@@ -3667,7 +3673,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.59";
+const APP_VERSION = "1.60";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;

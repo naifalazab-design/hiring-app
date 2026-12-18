@@ -133,17 +133,18 @@ const FAR = "9999-12-31";
 // Rule: one person can't be hired twice anywhere at the same time. A re-hire is allowed only
 // for a period that doesn't overlap an earlier one (it must start after that one's stop date).
 async function findOverlap(row: Record<string, string | null>) {
-  const { data, error } = await db.from("employees").select("id,id_number,name_ar,name_en,start_date,stop_date,supervisor").neq("id", row.id!);
+  const { data, error } = await db.from("employees").select("id,id_number,name_ar,name_en,phone,region,start_date,stop_date,supervisor").neq("id", row.id!);
   if (error) throw error;
-  const id = norm(row.id_number), ar = norm(row.name_ar), en = norm(row.name_en);
+  const id = norm(row.id_number), ar = norm(row.name_ar), en = norm(row.name_en), ph = digits(row.phone).slice(-9);
   const start = row.start_date || saDay(), stop = row.stop_date || FAR;
   return (data ?? []).find((m) => {
-    const same = (id && norm(m.id_number) === id) || (ar && norm(m.name_ar) === ar) || (en && norm(m.name_en) === en);
+    const same = (id && norm(m.id_number) === id) || (ar && norm(m.name_ar) === ar) || (en && norm(m.name_en) === en)
+      || (ph.length === 9 && digits(m.phone).slice(-9) === ph);
     return same && start <= (m.stop_date || FAR) && (m.start_date || "0000-01-01") <= stop;
   });
 }
 const dupError = (dup: Record<string, string | null>) => json({ ok: false, error: "duplicate", existing: {
-  name: dup.name_ar || dup.name_en, id_number: dup.id_number, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
+  name: dup.name_ar || dup.name_en, id_number: dup.id_number, region: dup.region, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
 
 // Hiring target: the city's own, else the whole region's. Actual = hires at work today (not stopped).
 async function targetFor(region: string, district: string | null) {
@@ -298,6 +299,8 @@ Deno.serve(async (req) => {
       if (!x.job_title) missing.push("job_title");
       if (!x.baladiya_card) missing.push("baladiya_card");
       else if (x.baladiya_card === "Yes" && !x.baladiya_status) missing.push("baladiya_status");
+      if (!row.bank_name) missing.push("bank_name");
+      if (!["Yes", "No"].includes(String(record.bank_own))) missing.push("bank_own");
     }
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
@@ -326,7 +329,7 @@ Deno.serve(async (req) => {
       sameBank.push(...(data ?? []));
     }
     const sharedWith = [...new Set(sameBank.filter((x) => norm(x.id_number) !== norm(row.id_number)).map((x) => x.emp_code ?? x.id_number))];
-    if (sharedWith.length && who.device && !cfg.bank_shared) return json({ ok: false, error: "bank_taken" });
+    if (sharedWith.length) return json({ ok: false, error: "bank_taken" });   // one IBAN = one person, for everyone
     // A phone can't put a hire's pay into the account of someone on the roster or a user of the app (holder name).
     if (who.device) {
       const { data: st } = await db.from("staff").select("name");
@@ -380,7 +383,7 @@ Deno.serve(async (req) => {
       replaces = old; row.replaces_id = old.id;
     }
     flags.bank_shared = sharedWith.length ? sharedWith : false;
-    flags.holder_differs = holderDiffers(row);
+    flags.holder_differs = record.bank_own === "No" ? true : record.bank_own === "Yes" ? false : cur ? !!cur.bank_holder_differs : holderDiffers(row);
     row.bank_holder_differs = flags.holder_differs;
     const entered = (cur?.created_at ?? now).slice(0, 10);
     const late = Math.round((Date.parse(entered) - Date.parse(row.start_date as string)) / 864e5);
