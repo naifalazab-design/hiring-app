@@ -39,6 +39,8 @@ const DISTRICT_REGION: Record<string, string> = {
 };
 const MANAGER_TITLES = ["area manager", "field manager"];
 const REGION_CODES = ["central", "west", "east", "south"];
+// A region's main city: the city given to a user's own entry on the "started with" list when they activate.
+const REGION_MAIN: Record<string, string> = { central: "riyadh", west: "jeddah", east: "dammam", south: "asir" };
 // Activation codes: 8 letters/digits without look-alikes (0/O, 1/I/L), shown as XXXX-XXXX.
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function newCode() {
@@ -192,7 +194,7 @@ Deno.serve(async (req) => {
       const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       const fail = async (error: string) => { await db.from("auth_fail").insert({ ip }); return json({ ok: false, error }); };
       if (code.length !== 8) return fail("bad_code");
-      const { data: inv, error: e0 } = await db.from("invite_codes").select("id,region,role,expires_at,used_at,revoked_at").eq("code", code).maybeSingle();
+      const { data: inv, error: e0 } = await db.from("invite_codes").select("id,region,role,expires_at,used_at,revoked_at,label").eq("code", code).maybeSingle();
       if (e0) throw e0;
       if (!inv) return fail("bad_code");
       if (inv.revoked_at) return fail("code_revoked");
@@ -212,7 +214,11 @@ Deno.serve(async (req) => {
         .eq("id", inv.id).is("used_at", null).is("revoked_at", null).select("id").maybeSingle();
       if (e2) throw e2;
       if (!claimed) return fail("code_used");
-      const row = { name, ...p.row, status: "approved", role: inv.role, region, district: null, staff_id: null, perms: null,
+      // Each user is also put on the "started with" list of their region, so hires can name them.
+      const { data: st, error: eS } = await db.from("staff").insert({ name, job_title: inv.role === "manager" ? "Area Manager" : "Supervisor",
+        region, district: REGION_MAIN[region], role: inv.role === "manager" ? "manager" : "supervisor", phone: p.row.phone, line_manager: inv.label ?? null }).select("id").single();
+      if (eS) throw eS;
+      const row = { name, ...p.row, status: "approved", role: inv.role, region, district: null, staff_id: st.id, perms: null,
         expires_at: inv.expires_at, invite_id: inv.id, decided_at: nowIso, info: String(body.info ?? "").slice(0, 160) };
       let devId = dev?.id;
       if (dev) {
@@ -317,6 +323,7 @@ Deno.serve(async (req) => {
     let ownDevice: string | null = null;   // set = only the hires this phone entered
     let can: Record<string, boolean> = Object.fromEntries(PERM_KEYS.map((k) => [k, true]));   // the owner can do everything
     let actor = "owner";
+    let myDevice: string | null = null;   // the calling phone (null = the owner)
     if (!owner && !["config_get", "config_save", "invite_create", "invite_list", "invite_revoke", "staff", "staff_save", "staff_delete", "audit", "photos", "list", "set_role", "set_perms", "decide"].includes(action)) {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
@@ -325,6 +332,7 @@ Deno.serve(async (req) => {
       can = permsOf(dev, cfg);
       if (!can.all_region) ownDevice = dev.id;
       actor = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
+      myDevice = dev.id;
     }
 
     // ----- owner (all) or manager (own region): hires -----
@@ -345,7 +353,8 @@ Deno.serve(async (req) => {
         if (e3) throw e3;
         for (const d of ds ?? []) spv[d.id] = { name: d.name, phone: d.phone };
       }
-      return json({ ok: true, employees: data, spv, region, scope: ownDevice ? "own" : region ? "region" : "all" });
+      // "own": this user entered the hire, so only this user may stop it (the owner may stop any).
+      return json({ ok: true, employees: (data ?? []).map((e) => ({ ...e, own: owner || e.device_id === myDevice })), spv, region, scope: ownDevice ? "own" : region ? "region" : "all" });
     }
     if (action === "branch_export") {
       // The full branch list (as in the Almarai file) for the Branch List / RRs Database exports.
@@ -406,12 +415,11 @@ Deno.serve(async (req) => {
     }
     if (action === "stop") {
       if (!UUID.test(body.id) || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
-      if (!can.stop) return json({ ok: false, error: "no_permission" });
       const { data: cur, error } = await db.from("employees").select("start_date,stop_date,region,device_id").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!cur) return json({ ok: false, error: "bad_request" });
-      if (region && cur.region !== region) return json({ ok: false, error: "unauthorized" });
-      if (ownDevice && cur.device_id !== ownDevice) return json({ ok: false, error: "unauthorized" });
+      // Owner's rule: only the user who entered the hire may stop it (not management, not another region).
+      if (!owner && cur.device_id !== myDevice) return json({ ok: false, error: "not_your_hire" });
       if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
       // Replace: a new hire (within the owner's grace period from the start date) is ended as "replaced", not stopped;
       // the next hire entered for it is linked as the replacement. The owner is not limited by the grace period.

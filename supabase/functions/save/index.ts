@@ -209,12 +209,12 @@ Deno.serve(async (req) => {
     const { data: cur, error: e0 } = await db.from("employees").select("*").eq("id", record.id).maybeSingle();
     if (e0) throw e0;
 
-    // A phone works on the hires it entered, or on its whole region's with "all_region".
-    if (cur && who.device && !(cur.device_id === who.device.id || (can!.all_region && cur.region === who.device.region))) return json({ ok: false, error: "unauthorized" });
+    // Owner's rule (2026-12-18): after a hire is saved, only the user (phone) that entered it may touch it,
+    // and only to stop it with a stop date. No one else, in any region, may stop or change it.
+    if (cur && who.device && cur.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
     // Stop rules for phones (the owner is not limited).
     const stopCheck = (stop: string | null) => {
       if (!who.device || stop === (cur?.stop_date ?? null)) return null;
-      if (cur && !can!.stop) return json({ ok: false, error: "no_permission" });
       if (cur?.stop_date && cfg.stop_once) return json({ ok: false, error: "stop_locked" });
       if (!stop) return null;
       if (cur?.start_date && stop < cur.start_date) return json({ ok: false, error: "bad_dates" });
@@ -225,20 +225,24 @@ Deno.serve(async (req) => {
 
     // ---------- an existing hire, changed by a phone: stop it, and (with "edit") small corrections ----------
     // When the owner turned the lock off, a phone with "edit" changes everything through the full path below.
-    if (cur && who.device && (cfg.lock_core || !can!.edit)) {
-      const fix = can!.edit;   // may correct a few fields
-      if (!fix && !can!.stop) return json({ ok: false, error: "no_permission" });
+    if (cur && who.device) {
+      const fix = false;   // owner's rule: no manual changes after saving, only the stop date
       const patch: Record<string, unknown> = { updated_at: now, updated_by: who.actor };
 
       // Stop: set once. Changing or undoing it is for the owner only.
       const stop = DATE.test(record.stop_date ?? "") ? record.stop_date : null;
       if (stop !== (cur.stop_date ?? null)) {
-        if (!can!.stop) return json({ ok: false, error: "no_permission" });
         const bad = stopCheck(stop);
         if (bad) return bad;
         Object.assign(patch, { stop_date: stop, stopped_at: stop ? now : null, stop_type: stop ? "stop" : null });
       }
-      patch.district = cityIn(cur.region, cur.district);
+      if (!("stop_date" in patch)) {
+        // The same hire sent again unchanged (e.g. a resend after a lost reply) is fine; any change is refused.
+        const changed = ["name_ar", "name_en", "id_number", "phone", "iban", "bank_name", "bank_holder", "start_date", "job_title", "nationality"]
+          .some((k) => k in record && String(record[k] ?? "").trim() !== String(cur[k] ?? "").trim() && !(k === "phone" && digits(record[k]).slice(-9) === digits(cur[k]).slice(-9)));
+        if (changed || id_image || bank_image) return json({ ok: false, error: "no_edit" });
+        return json({ ok: true, stop_only: true, route_no: cur.route_no ?? null });
+      }
       if (fix) {
         // Core facts are locked: tell management exactly which ones it tried to change.
         if (id_image || bank_image) return json({ ok: false, error: "locked", fields: [id_image ? "id_image" : "", bank_image ? "bank_image" : ""].filter(Boolean) });
@@ -379,7 +383,7 @@ Deno.serve(async (req) => {
       const { data: old, error: e4 } = await db.from("employees").select("id,region,device_id,stop_type,replaced_by").eq("id", record.replaces_id).maybeSingle();
       if (e4) throw e4;
       if (!old || old.stop_type !== "replaced" || old.replaced_by) return json({ ok: false, error: "replace_invalid" });
-      if (who.device && !(old.device_id === who.device.id || (can!.all_region && old.region === who.device.region))) return json({ ok: false, error: "unauthorized" });
+      if (who.device && old.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
       replaces = old; row.replaces_id = old.id;
     }
     flags.bank_shared = sharedWith.length ? sharedWith : false;

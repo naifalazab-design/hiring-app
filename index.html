@@ -1045,7 +1045,7 @@ const EN = {
   "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة": "Your location couldn't be found — turn on Location (GPS), allow the app to use it, then try again",
   "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي": "⛔ This bank account belongs to another employee — two employees can't share one bank account",
   "جهازك غير مربوط بمنطقة — تواصل مع المالك": "Your device isn't linked to a region — contact the owner", "اختر الشخص من القائمة أولاً": "Choose the person from the list first",
-  "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد": "The user hasn't entered their employee no., e-mail and mobile yet", "موقع الإدخال": "Entry location", "— اختر المنطقة أولاً —": "— Choose the region first —", "👤 اختر المنطقة أولاً": "👤 Choose the region first", "المنطقة *": "Region *",
+  "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد": "The user hasn't entered their employee no., e-mail and mobile yet", "موقع الإدخال": "Entry location", "— اختر المنطقة أولاً —": "— Choose the region first —", "— اختر المدينة —": "— Choose the city —", "👤 اختر المنطقة أولاً": "👤 Choose the region first", "المنطقة *": "Region *",
   "ينفتح واتساب ورسالة العقد جاهزة (عربي وإنجليزي)، اضغط إرسال. بعد ما يرد الموظف بالموافقة، سجّلها من السجلات بزر «✅ سجّل الموافقة».": "WhatsApp opens with the contract message ready (Arabic and English) — tap Send. When the employee replies accepting, record it from Records with “✅ Record acceptance”.",
   "📄 PDF للكل": "📄 PDF of all", "اسمح بالنوافذ المنبثقة لتنزيل PDF": "Allow pop-ups to download the PDF", "جاري تجهيز الملف…": "Preparing the file…",
   "👤 اختر من القائمة": "👤 Choose from the list", "اختر «باشر مع» من القائمة": "Choose \"Started with\" from the list",
@@ -1279,11 +1279,10 @@ function fillDistricts(reset) {
   const sel = $("#district"), keep = reset ? "" : sel.value, s = rosterById($("#staffSel").value);
   const region = s?.region || $("#regionSel").value || (isAdmin() ? "" : getSetting("region"));
   const regions = region ? REGIONS.filter(r => r[0] === region) : [];
-  sel.innerHTML = (region ? "" : `<option value="">—</option>`) + regions.map(([rc]) =>
+  sel.innerHTML = `<option value="">${t(region ? "— اختر المدينة —" : "— اختر المنطقة أولاً —")}</option>` + regions.map(([rc]) =>
     `<optgroup label="${regionName(rc)}">${DISTRICTS.filter(d => d[1] === rc).map(([c]) => `<option value="${c}">${districtName(c)}</option>`).join("")}</optgroup>`).join("");
   const has = (v) => v && [...sel.options].some(o => o.value === v);
-  const def = s?.district || (isAdmin() ? "" : getSetting("district"));
-  sel.value = has(keep) ? keep : has(def) ? def : region ? sel.options[0]?.value || "" : "";
+  sel.value = has(keep) ? keep : "";   // the city is always chosen by hand (no default)
   $("#districtHint").textContent = region ? "📍 " + regionName(region) : "";
 }
 $("#staffSel").addEventListener("change", () => fillDistricts(true));
@@ -1937,6 +1936,8 @@ const SERVER_ERRORS = {
   need_staff: "اختر الشخص من القائمة أولاً",
   need_region: "اختر المنطقة أولاً",
   no_permission: "هذه الخدمة غير مفعّلة لك — تواصل مع المالك",
+  not_your_hire: "⛔ هذا الموظف عيّنه مستخدم آخر — الإيقاف للمستخدم اللي عيّنه فقط",
+  no_edit: "🔒 بعد الحفظ ممنوع التعديل — المسموح فقط إيقاف الموظف وتحديد تاريخ الإيقاف",
   not_found: "لم يُعثر على هذا الموظف في النظام",
   profile_missing: "المستخدم لم يُدخل رقم الجوال بعد",
   stop_locked: "🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط",
@@ -2284,7 +2285,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "route_full", "bad_branch"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "route_full", "bad_branch", "not_your_hire", "no_edit"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -2409,7 +2410,7 @@ async function renderMine() {
         <div class="meta">${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span> ` : ""}<span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t(r.stop_type === "replaced" ? "، وتم استبداله بتاريخ {d}." : "، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>` : ""}${r.stop_date || r.pending || !can("stop") ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
+      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
     </div>`).join("");
   box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
@@ -2458,10 +2459,9 @@ async function renderList() {
         </div>
       </div>
       <div class="actions">
-        ${!r._local && can("edit") ? `<button class="btn sm" data-ledit="${r.id}">${t("✏ تعديل")}</button>` : ""}
         ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("البطاقة")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
-        ${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
+        ${r.stop_date || !mayStop(r) ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${canReplace(r) ? `<button class="btn sm gold" data-rep="${r.id}">${t("🔄 استبدال")}</button>` : ""}
         ${r._local && isAdmin() ? `<button class="btn sm" data-del="${r.id}">${t("حذف")}</button>` : ""}
       </div>
@@ -2714,7 +2714,9 @@ async function offerCard(r, title, note) {
 // Within the owner's grace period (default 5 days from the start date) a new hire can be replaced instead of stopped:
 // it is ended as "replaced", and the form opens for the replacement, linked to it.
 const nmOf = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
-const canReplace = (r) => !!r && !r.stop_date && !r.pending && !r._local && !!r.start_date && can("stop")
+// Owner's rule: only the user who entered a hire may stop or replace it (the server's "own" flag; the owner may do any).
+const mayStop = (r) => !!r && (isAdmin() || r.own !== false);
+const canReplace = (r) => !!r && !r.stop_date && !r.pending && !r._local && !!r.start_date && mayStop(r)
   && (isAdmin() || ((sysCfg().replace_days ?? 5) > 0 && r.start_date >= plusDays(-(sysCfg().replace_days ?? 5))));
 function askReplace(r) {
   return new Promise(res => {
@@ -3210,115 +3212,84 @@ function barsPanel(title, pairs) {
   return `<div class="panel"><h3>${t(title)}</h3>${body}</div>`;
 }
 const isYes = (v) => v === true || v === "yes";
+// Home (dashboard): only the hiring targets, short and clear. Filters: region and a date range (start dates);
+// per region (or per city once a region is chosen): plan start / end, target, achieved and %. Then the data downloads.
+let dashFrom = "2026-12-01", dashTo = "";   // "" = today
 async function renderDash() {
   if (!can("dash")) { $("#dash").innerHTML = ""; return; }
   const box = $("#dash");
   let d;
   try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
-  // The owner can narrow the whole dashboard to one region; a manager only ever gets their own region.
-  const recs = d.scope === "all" && dashRegion && isAdmin() ? d.recs.filter(r => r.region === dashRegion) : d.recs, today = todayISO(), DAY = 864e5, now = Date.parse(today + "T00:00:00Z");
-  const weekAgo = new Date(now - 6 * DAY).toISOString().slice(0, 10);
-  const active = recs.filter(isActive).length;
-  const kpis = [
-    ["إجمالي التعيينات", recs.length, ""],
-    ["على رأس العمل", active, "ok"],
-    ["موقوفون", recs.length - active, "danger"],
-    ["مباشرة اليوم", recs.filter(r => r.start_date === today).length, "gold"],
-    ["آخر 7 أيام", recs.filter(r => r.start_date >= weekAgo && r.start_date <= today).length, ""],
-    ["حساب باسم شخص آخر", recs.filter(r => isYes(r.bank_holder_differs)).length, "warn"],
-  ];
-  if (d.scope === "local") kpis.push(["لم يُرسل", recs.filter(r => !r.sent).length, "danger"]);
-
-  // Hiring season: 1 Dec 2026 – 31 Mar 2027.
-  const S = Date.UTC(2026, 11, 1), E = Date.UTC(2027, 2, 31);
-  const total = Math.round((E - S) / DAY) + 1, day = Math.min(total, Math.max(0, Math.round((now - S) / DAY) + 1));
-  const days = [];
-  for (let i = 20; i >= 0; i--) { const dt = new Date(now - i * DAY).toISOString().slice(0, 10); days.push([dt, recs.filter(r => r.start_date === dt).length]); }
-  const maxD = Math.max(1, ...days.map(x => x[1]));
-  const name = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
-  const all = d.scope === "all";   // the manager sees (and can stop) every hire
-  const recent = [...recs].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, all ? 500 : 8);
-
+  const owner = isAdmin() && d.scope === "all";
+  const reg = owner ? dashRegion : (d.scope === "all" ? getSetting("region") || "" : "");
+  const from = dashFrom || "2026-12-01", to = dashTo || todayISO();
+  const inReg = (x) => !reg || x.region === reg;
+  const recs = (d.recs || []).filter(inReg);
+  const inRange = recs.filter(r => r.start_date && r.start_date >= from && r.start_date <= to);
+  const onDuty = (r) => !r.stop_date || r.stop_date > to;   // still at work at the end of the range
+  const targets = (d.targets || []).filter(inReg), plan = (d.plan || []).filter(inReg);
+  const span = (ps) => ({ b: ps.map(p => p.start_date).filter(Boolean).sort()[0] || "", e: ps.map(p => p.end_date).filter(Boolean).sort().pop() || "" });
+  const mk = (name, T, hires, ps, attrs = "") => ({ name, T, a: hires.filter(onDuty).length, s: hires.length - hires.filter(onDuty).length, ...span(ps), attrs });
+  const rows = reg
+    ? targets.slice().sort((x, y) => y.target - x.target).map(x => mk(targetName(x), x.target,
+        inRange.filter(r => !x.district || r.district === x.district),
+        plan.filter(p => x.district ? p.district === x.district || (!p.district && p.region === x.region) : true)))
+    : REGIONS.filter(([rc]) => targets.some(x => x.region === rc) || inRange.some(r => r.region === rc)).map(([rc]) => mk(regionName(rc),
+        targets.filter(x => x.region === rc).reduce((n, x) => n + x.target, 0), inRange.filter(r => r.region === rc), plan.filter(p => p.region === rc),
+        owner ? `data-reg="${rc}" role="button" tabindex="0" style="cursor:pointer"` : ""));
+  const T = rows.reduce((n, r) => n + r.T, 0), A = inRange.filter(onDuty).length, S = inRange.length - A, P = pctOf(A, T);
+  const all = span(plan);
+  const fd = (iso) => iso ? fmtDay(iso) : "—";
+  const tile = (v, l, c = "") => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`;
+  const dl = (id, label, show = true) => show ? `<button type="button" class="btn" data-dl="${id}">${t(label)}</button>` : "";
   box.innerHTML = `
-    <div class="dash-head"><h2>${t("لوحة المتابعة")}</h2>${all && isAdmin()
-      ? `<span><button class="btn sm gold" id="btnPdfAll" ${recs.length ? "" : "disabled"}>${t("📄 PDF للكل")} (${recs.length})</button>
-         <button class="btn sm" id="btnAudit">${t("🛡 سجل التدقيق")}</button>
-         <select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select></span>`
-      : all ? `<span class="pill gold">📍 ${escapeHtml(regionName(getSetting("region")))}</span>`
-      : `<span class="pill">${t("هذا الجهاز")}</span>`}</div>
-    <div class="kpis">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`).join("")}</div>
-    ${all ? targetsPanel((d.targets || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion), recs, (d.plan || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion)) : ""}
-    ${all ? planPanel((d.plan || []).filter(x => !dashRegion || !isAdmin() || x.region === dashRegion), recs) : ""}
-    <div class="panel">
-      <div class="season"><b>${t("تقدم موسم التعيين")}</b><span>${t("يوم {d} من {n}", { d: day, n: total })}</span></div>
-      <span class="bar-track lg"><span class="bar-fill" style="width:${(day / total) * 100}%"></span></span>
+    <div class="dash-head" style="flex-wrap:wrap"><h2>🎯 ${t("أهداف التعيين")}</h2>
+      ${owner ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
+        : reg ? `<span class="pill gold">📍 ${escapeHtml(regionName(reg))}</span>` : ""}
     </div>
-    <div class="panel"><h3>${t("التعيينات اليومية — آخر 21 يوم")}</h3>
-      <div class="cols" dir="ltr">${days.map(([dt, v]) => `<div class="col${dt === today ? " today" : ""}" title="${dt}: ${v}"><span class="col-v">${v || ""}</span><span class="col-b" style="height:${(v / maxD) * 105}px"></span><span class="col-d">${+dt.slice(8)}</span></div>`).join("")}</div>
+    <div class="panel" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+      <label style="flex:1;min-width:140px">${t("من تاريخ")}<input type="date" id="dashFrom" value="${from}" min="2026-12-01" max="2027-03-31"></label>
+      <label style="flex:1;min-width:140px">${t("إلى تاريخ")}<input type="date" id="dashTo" value="${to}" min="2026-12-01" max="2027-03-31"></label>
+      ${all.b ? `<div class="small" style="flex-basis:100%;margin:0">🚀 ${t("الخطة")}: ${t("البداية")} <b>${fd(all.b)}</b> · ${t("النهاية")} <b>${fd(all.e)}</b></div>` : ""}
     </div>
-    <div class="panels">
-      ${all && isAdmin() && !dashRegion ? barsPanel("حسب المنطقة", countBy(recs.map(r => ({ k: regionName(r.region) })), "k", 4)) : ""}
-      ${barsPanel("حسب المدينة", countBy(recs.map(r => ({ k: districtName(r.district) })), "k", 12))}
+    <div class="kpis">
+      ${tile(T, "الهدف", "")}${tile(A, "المتحقق (على رأس العمل)", "ok")}${tile(Math.max(0, T - A), "المتبقي", "warn")}${tile(P + "%", "نسبة الإنجاز", "gold")}${tile(S, "موقوفون", "danger")}
     </div>
-    <div class="panels">
-      ${barsPanel("حسب المشرف", countBy(recs, "supervisor"))}
-      ${barsPanel("حسب الجنسية", countBy(recs, "nationality"))}
-      ${barsPanel("حسب البنك", countBy(recs, "bank_name"))}
-      ${barsPanel("حسب من باشر معه", countBy(recs, "started_with"))}
+    <div class="panel"><h3>${t(reg ? "حسب المدينة" : "حسب المنطقة")}${owner && !reg ? ` <small class="small">${t("اضغط على منطقة لعرض مدنها")}</small>` : ""}</h3>
+      ${rows.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t(reg ? "المدينة" : "المنطقة")}</th><th>${t("البداية")}</th><th>${t("النهاية")}</th><th>${t("الهدف")}</th><th>${t("المتحقق")}</th><th>${t("النسبة")}</th></tr></thead><tbody>
+        ${rows.map(r => `<tr ${r.attrs}><td><b>${escapeHtml(r.name)}</b></td><td>${fd(r.b)}</td><td>${fd(r.e)}</td><td>${r.T}</td><td><b>${r.a}</b>${r.s ? ` <small style="opacity:.7">(${t("موقوف")} ${r.s})</small>` : ""}</td>
+          <td style="min-width:120px"><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100, pctOf(r.a, r.T))}%"></span></span> <b>${pctOf(r.a, r.T)}%</b></td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="small">${t("لا توجد أهداف بعد")}</div>`}
     </div>
-    <div class="panel" style="margin-top:12px"><h3>${t(all ? "كل التعيينات" : "آخر التعيينات")}</h3>
-      ${recent.length ? `<div class="table-wrap" style="max-height:460px"><table class="recent"><thead><tr><th>${t("الاسم")}</th><th>${t("رقم الهوية / الإقامة")}</th><th>${t("الجوال")}</th><th>${t("تاريخ المباشرة")}</th><th>${t("تاريخ الإيقاف")}</th><th>${t("المشرف")}</th>${all ? `<th>${t("المنطقة")}</th>` : ""}<th>${t("الحالة")}</th>${all ? "<th></th>" : ""}</tr></thead><tbody>
-        ${recent.map(r => `<tr><td><b>${escapeHtml(name(r))}</b>${r.route_no ? ` <span dir="ltr" style="font-size:12px;opacity:.75">${escapeHtml(r.route_no)}</span>` : ""}${isAdmin() && flagText(r).length ? ` <span class="pill warn" title="${escapeHtml(flagText(r).join(" · "))}">⚠ ${t("تنبيه تدقيق")}</span>` : ""}</td><td>${escapeHtml(r.id_number)}</td><td dir="ltr">${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(r.start_date)}</td><td>${escapeHtml(r.stop_date || "—")}</td><td>${escapeHtml(r.supervisor || "—")}</td>${all ? `<td>${escapeHtml(placeName(r.region, r.district) || "—")}</td>` : ""}<td>${isActive(r) ? `<span class="pill">${t("على رأس العمل")}</span>` : r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 مستبدل")}</span>` : `<span class="pill off">${t("موقوف")}</span>`}${r.replaces_id ? ` <span class="pill gold">${t("↩ بديل")}</span>` : ""}</td>${all ? `<td style="white-space:nowrap">${can("edit") ? `<button class="btn sm" data-dedit="${r.id}">${t("✏ تعديل")}</button> ` : ""}${isAdmin() ? `<button class="btn sm" data-pdf="${r.id}" title="PDF">📄 PDF</button> ` : ""}${r.stop_date || !can("stop") ? "" : `<button class="btn sm danger" data-dstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? ` <button class="btn sm gold" data-drep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</td>` : ""}</tr>`).join("")}
-      </tbody></table></div>` : `<div class="small">${t("لا توجد بيانات بعد")}</div>`}
+    <div class="panel"><h3>⬇ ${t("سحب البيانات")}</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${dl("btnRRs", "⬇ RRs Database", can("export"))}
+        ${dl("btnXlsx", "⬇ Excel كامل", can("export"))}
+        ${dl("btnMoves", "📊 تقرير التعيين والفصل", can("export"))}
+        ${dl("plan", "📈 الخطة مقابل الفعلي", !!(d.plan || []).length)}
+        ${dl("audit", "🛡 سجل التدقيق (المستخدم والموقع والوقت)", owner)}
+        ${dl("pdf", "📄 PDF للكل", owner && recs.length > 0)}
+        ${dl("tgUp", "⬆ رفع ملف الأهداف", isAdmin() || can("target"))}
+        ${dl("tgDown", "⬇ الأهداف الحالية", isAdmin() || can("target"))}
+      </div>
     </div>`;
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
-  bindTips(box);
-  box.querySelectorAll(".tg-row[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
+  box.querySelector("#dashFrom").onchange = (e) => { dashFrom = e.target.value; renderDash(); };
+  box.querySelector("#dashTo").onchange = (e) => { dashTo = e.target.value; renderDash(); };
+  box.querySelectorAll("tr[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
     if (ev.type === "keydown" && ev.key !== "Enter") return;
     dashRegion = el.dataset.reg; renderDash();
   });
-  const tgEdit = box.querySelector("#tgEditBtn");
-  if (tgEdit) tgEdit.onclick = () => { tgEditOpen = !tgEditOpen; renderDash(); };
-  const tgUp = box.querySelector("#tgUpload");
-  if (tgUp) tgUp.onclick = () => { const f = $("#tgFile"); f.value = ""; f.onchange = () => f.files[0] && uploadTargets(f.files[0]); f.click(); };
-  const plX = box.querySelector("#plXlsx");
-  if (plX) plX.onclick = () => { const inReg = (x) => !dashRegion || !isAdmin() || x.region === dashRegion; toast(t("جاري تجهيز الملف…")); exportPlanXlsx((d.plan || []).filter(inReg), recs, (d.targets || []).filter(inReg)).catch(e => toast(e.message)); };
-  const tgTpl = box.querySelector("#tgTemplate");
-  if (tgTpl) tgTpl.onclick = () => downloadTargets().catch(e => toast(e.message));
-  box.querySelectorAll("[data-tkey]").forEach(inp => inp.onchange = async () => {
-    const n = Number(inp.value);
-    if (!Number.isInteger(n) || n < 0) return toast(t("رقم غير صحيح"));
-    try {
-      await callFunction("device", { action: "target_save", key: inp.dataset.tkey, target: n });
-      const x = dashCache.targets?.find(y => y.key === inp.dataset.tkey); if (x) x.target = n;
-      toast(t("✓ تم تحديث الهدف")); renderDash();
-    } catch (e) { toast(e.message); }
-  });
-  const audit = box.querySelector("#btnAudit");
-  if (audit) audit.onclick = () => { toast(t("جاري تجهيز الملف…")); exportAudit().catch(e => toast(e.message)); };
-  const pdfAll = box.querySelector("#btnPdfAll");
-  if (pdfAll) pdfAll.onclick = () => pdfEmployees(recs);
-  box.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => pdfEmployees(recs.filter(x => x.id === b.dataset.pdf)));
-  // Management edits a hire on the form (photos already on the server stay as they are).
-  box.querySelectorAll("[data-dedit]").forEach(b => b.onclick = async () => {
-    const r = recs.find(x => x.id === b.dataset.dedit); if (!r) return;
-    const loc = (await allRecords()).find(x => x.id === r.id) || {};
-    await putRecord({ ...loc, ...r, bank_holder_differs: isYes(r.bank_holder_differs) ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true });
-    editRecord(r.id);
-  });
-  box.querySelectorAll("[data-drep]").forEach(b => b.onclick = () => replaceHire(recs.find(x => x.id === b.dataset.drep)));
-  box.querySelectorAll("[data-dstop]").forEach(b => b.onclick = async () => {
-    const r = recs.find(x => x.id === b.dataset.dstop); if (!r) return;
-    const date = await askStopDate(r); if (!date) return;
-    try {
-      await callFunction("device", { action: "stop", id: r.id, stop_date: date });
-      const loc = (await allRecords()).find(x => x.id === r.id);
-      if (loc) await putRecord({ ...loc, stop_date: date });
-      toast(t("✓ تم إيقاف {name}", { name: name(r) }));
-      dashCache.at = 0; renderDash(); renderList();
-      offerStopNotice({ ...r, stop_date: date });
-    } catch (e) { toast(e.message); }
+  const busy = (p) => { toast(t("جاري تجهيز الملف…")); Promise.resolve(p).catch(e => toast(e.message)); };
+  box.querySelectorAll("[data-dl]").forEach(b => b.onclick = () => {
+    const k = b.dataset.dl;
+    if (k === "plan") return busy(exportPlanXlsx(plan, recs, targets));
+    if (k === "audit") return busy(exportAudit());
+    if (k === "pdf") return pdfEmployees(recs);
+    if (k === "tgDown") return downloadTargets().catch(e => toast(e.message));
+    if (k === "tgUp") { const f = $("#tgFile"); f.value = ""; f.onchange = () => f.files[0] && uploadTargets(f.files[0]); return f.click(); }
+    $("#" + k)?.click();   // the same downloads as on the records page
   });
 }
 
@@ -3709,7 +3680,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.63";
+const APP_VERSION = "1.64";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
