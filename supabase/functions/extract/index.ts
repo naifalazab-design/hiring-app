@@ -34,31 +34,26 @@ const cors = {
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...cors, "Content-Type": "application/json" } });
 
 const SPECS: Record<string, { fields: string[]; prompt: string }> = {
+  // Only what the hiring sheet needs (RRs Database): names, ID number, nationality; bank name and IBAN.
   id: {
-    fields: ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "birth_date", "employer", "religion", "issue_place"],
+    fields: ["name_ar", "name_en", "id_number", "nationality"],
     prompt: `هذه صورة هوية وطنية سعودية أو إقامة (هوية مقيم) أو وثيقة هوية مشابهة.
-استخرج البيانات كما هي مكتوبة في الوثيقة بدقة. القواعد:
+استخرج هذه الحقول فقط كما هي مكتوبة في الوثيقة بدقة:
 - name_ar: الاسم بالعربي كاملاً. name_en: الاسم بالإنجليزي كاملاً كما هو مطبوع.
 - id_number: رقم الهوية/الإقامة (10 أرقام عادةً) بالأرقام الإنجليزية فقط.
-- doc_type: واحد من "هوية وطنية" أو "إقامة" أو "أخرى".
-- nationality و occupation و employer و religion و issue_place: بالعربي كما في الوثيقة إن وجد.
-- تاريخ الميلاد: بصيغة YYYY-MM-DD. إذا وُجد ميلادي وهجري فاستخدم الميلادي. إذا كان التاريخ هجرياً فقط فاكتبه هجرياً بنفس الصيغة (مثال 1445-03-12) وسيتم تحويله تلقائياً.
+- nationality: الجنسية بالعربي كما في الوثيقة (للهوية الوطنية: سعودي).
 - حوّل الأرقام العربية (٠١٢٣) إلى إنجليزية (0123).
 - إذا لم يظهر حقل أو لم يكن مقروءاً اترك قيمته "" ولا تخمّن.
-- كل المهن مقبولة (بما فيها "ابن" أو "تابع")، وعبارة "غير مصرح له بالعمل" مقبولة: اكتب المهنة كما هي ولا تعتبرها مشكلة.
-- notes: اذكر باختصار فقط ما لم تستطع قراءته بوضوح، أو "" إذا كل شيء واضح. لا تذكر ملاحظات عن المهنة أو تصريح العمل أو تاريخ الإصدار أو الانتهاء.`,
+- notes: اذكر باختصار فقط ما لم تستطع قراءته بوضوح من هذه الحقول، أو "" إذا كل شيء واضح.`,
   },
   bank: {
-    fields: ["bank_holder", "bank_name", "account_number", "iban"],
+    fields: ["bank_name", "iban"],
     prompt: `هذه صورة بطاقة بنكية أو شهادة آيبان أو كشف/خطاب حساب بنكي (غالباً بنك سعودي).
-استخرج:
-- bank_holder: اسم صاحب الحساب كما هو مكتوب.
+استخرج هذين الحقلين فقط:
 - bank_name: اسم البنك بالعربي (مثل: مصرف الراجحي، البنك الأهلي السعودي، بنك الرياض، مصرف الإنماء، بنك البلاد، البنك السعودي الفرنسي، البنك العربي الوطني، ساب...).
-- account_number: رقم الحساب بالأرقام فقط بدون مسافات.
 - iban: رقم الآيبان بدون مسافات وبحروف كبيرة (يبدأ بـ SA ويتكون من 24 خانة).
-- إذا لم يظهر رقم الحساب لكن ظهر الآيبان فاترك account_number "" ولا تحسبه.
 - حوّل الأرقام العربية إلى إنجليزية. لا تخمّن: أي حقل غير واضح اتركه "".
-- notes: اذكر باختصار أي شيء غير واضح، أو "".`,
+- notes: اذكر باختصار أي شيء غير واضح في هذين الحقلين، أو "".`,
   },
 };
 
@@ -83,7 +78,7 @@ Deno.serve(async (req) => {
     const props = Object.fromEntries([...spec.fields, "notes"].map((f) => [f, { type: "string" }]));
     const params = {
       model: "claude-opus-5-5",
-      max_tokens: 4000,
+      max_tokens: 1500,
       output_config: {
         effort: "low" as const,
         format: { type: "json_schema" as const, schema: { type: "object", properties: props, required: Object.keys(props), additionalProperties: false } },

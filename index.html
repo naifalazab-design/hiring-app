@@ -560,13 +560,13 @@
             <label>الاسم (عربي)<input type="text" name="name_ar" dir="rtl"></label>
             <label>الاسم (إنجليزي)<input type="text" name="name_en" class="ltr"></label>
             <label>رقم الهوية / الإقامة<input type="text" name="id_number" class="ltr" inputmode="numeric"></label>
-            <label>نوع الوثيقة<input type="text" name="doc_type"></label>
+            <label hidden>نوع الوثيقة<input type="text" name="doc_type"></label>
             <label>الجنسية<input type="text" name="nationality"></label>
-            <label>المهنة<input type="text" name="occupation"></label>
-            <label>تاريخ الميلاد<input type="date" name="birth_date" max="2012-12-31"></label>
-            <label>صاحب العمل (في الإقامة)<input type="text" name="employer"></label>
-            <label>الديانة<input type="text" name="religion"></label>
-            <label>مكان الإصدار<input type="text" name="issue_place"></label>
+            <label hidden>المهنة<input type="text" name="occupation"></label>
+            <label hidden>تاريخ الميلاد<input type="date" name="birth_date" max="2012-12-31"></label>
+            <label hidden>صاحب العمل (في الإقامة)<input type="text" name="employer"></label>
+            <label hidden>الديانة<input type="text" name="religion"></label>
+            <label hidden>مكان الإصدار<input type="text" name="issue_place"></label>
           </div>
         </div>
       </div>
@@ -585,9 +585,9 @@
           </div>
           <div class="grid review" id="gridBank" hidden>
             <div class="full review-head"><span>البيانات المستخرجة من البنك</span><button type="button" class="btn sm" data-unlock="gridBank">✏ تعديل</button></div>
-            <label class="full">اسم صاحب الحساب (كما في البنك)<input type="text" name="bank_holder"></label>
+            <label hidden class="full">اسم صاحب الحساب (كما في البنك)<input type="text" name="bank_holder"></label>
             <label>اسم البنك<input type="text" name="bank_name"></label>
-            <label>رقم الحساب<input type="text" name="account_number" class="ltr" inputmode="numeric"></label>
+            <label hidden>رقم الحساب<input type="text" name="account_number" class="ltr" inputmode="numeric"></label>
             <label class="full">رقم الآيبان (IBAN)<input type="text" name="iban" class="ltr" placeholder="SA..."><div class="hint" id="ibanHint"></div></label>
           </div>
         </div>
@@ -598,9 +598,9 @@
         <div class="grid">
           <p class="small full" style="margin:0">فترة التعيين: من 1 ديسمبر 2026 إلى 31 مارس 2027</p>
           <p class="full banner" id="stopOnlyNote" style="margin:0" hidden>🔒 يمكنك تعديل تاريخ الإيقاف فقط</p>
-          <label class="full">رقم جوال الموظف<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
-          <label>تاريخ المباشرة<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
-          <label>باشر مع (اسم الشخص)<select name="staff_id" id="staffSel"></select></label>
+          <label class="full">رقم جوال الموظف *<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
+          <label>تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
+          <label>باشر مع (اسم الشخص) *<select name="staff_id" id="staffSel"></select></label>
           <label>القناة<select name="channel" id="channelSel"><option value="">— اختر القناة —</option><option value="MT">MT — أسواق حديثة</option><option value="TT">TT — بقالات</option><option value="WH">WH — جملة</option></select></label>
           <label id="stopRow" hidden>تاريخ الإيقاف<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
           <label>المدينة<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
@@ -925,7 +925,7 @@ const EN = {
   "البيانات المستخرجة من البنك": "Data read from the bank document", "اسم صاحب الحساب (كما في البنك)": "Account holder (as at the bank)",
   "اسم البنك": "Bank name", "رقم الحساب": "Account number", "رقم الآيبان (IBAN)": "IBAN",
   "فترة التعيين: من 1 ديسمبر 2026 إلى 31 مارس 2027": "Hiring period: 1 Dec 2026 to 31 Mar 2027",
-  "تاريخ المباشرة": "Start date", "باشر مع (اسم الشخص)": "Started with (person's name)",
+  "تاريخ المباشرة": "Start date", "باشر مع (اسم الشخص)": "Started with (person's name)", "تاريخ المباشرة *": "Start date *", "باشر مع (اسم الشخص) *": "Started with (person's name) *", "رقم جوال الموظف *": "Employee mobile number *",
   "تاريخ الإيقاف (اختياري)": "Stop date (optional)", "الموقع / الفرع (اختياري)": "Location / branch (optional)",
   "ملاحظات": "Notes", "✔ تأكيد وحفظ": "✔ Confirm & save", "✔ تحديث الموظف": "✔ Update employee", "مسح النموذج": "Clear form",
   "بحث بالاسم أو رقم الهوية…": "Search by name or ID number…", "⬆ إرسال غير المُرسَل": "⬆ Send unsent",
@@ -1897,8 +1897,8 @@ defaultStartDate();
 
 /* ---------------- reading photos (server function) ---------------- */
 const FIELDS = {
-  id: ["name_ar","name_en","id_number","doc_type","nationality","occupation","birth_date","employer","religion","issue_place"],
-  bank: ["bank_holder","bank_name","account_number","iban"],
+  id: ["name_ar","name_en","id_number","nationality"],   // only what the hiring sheet needs
+  bank: ["bank_name","iban"],
 };
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
@@ -3652,7 +3652,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.57";
+const APP_VERSION = "1.58";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
