@@ -127,7 +127,7 @@ const hasProfile = (d: { phone?: string | null } | null) => !!d?.phone;
 
 async function deviceByToken(token: unknown) {
   if (!validToken(token)) return null;
-  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id,employee_no,email,phone,perms,expires_at").eq("token_hash", await sha256(token)).maybeSingle();
+  const { data, error } = await db.from("devices").select("id,name,status,role,region,district,staff_id,employee_no,email,phone,perms,expires_at,kingdom").eq("token_hash", await sha256(token)).maybeSingle();
   if (error) throw error;
   // A phone opened by an activation code stops working when the code's period ends.
   if (data?.status === "approved" && data.expires_at && Date.parse(data.expires_at) < Date.now()) data.status = "expired";
@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
       if (dev || action === "status") {
-        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg), expires_at: dev?.expires_at ?? "",
+        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg), expires_at: dev?.expires_at ?? "", kingdom: !!dev?.kingdom,
           cfg: { back_days: cfg.back_days, ahead_start: cfg.ahead_start, ahead_stop: cfg.ahead_stop, stop_once: cfg.stop_once, lock_core: cfg.lock_core, replace_days: cfg.replace_days } });
       }
       const name = String(body.name ?? "").trim().slice(0, 60);
@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
       const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       const fail = async (error: string) => { await db.from("auth_fail").insert({ ip }); return json({ ok: false, error }); };
       if (code.length !== 8) return fail("bad_code");
-      const { data: inv, error: e0 } = await db.from("invite_codes").select("id,region,role,expires_at,used_at,revoked_at,label").eq("code", code).maybeSingle();
+      const { data: inv, error: e0 } = await db.from("invite_codes").select("id,region,role,expires_at,used_at,revoked_at,label,kingdom").eq("code", code).maybeSingle();
       if (e0) throw e0;
       if (!inv) return fail("bad_code");
       if (inv.revoked_at) return fail("code_revoked");
@@ -215,10 +215,11 @@ Deno.serve(async (req) => {
       if (e2) throw e2;
       if (!claimed) return fail("code_used");
       // Each user is also put on the "started with" list of their region, so hires can name them.
-      const { data: st, error: eS } = await db.from("staff").insert({ name, job_title: inv.role === "manager" ? "Area Manager" : "Supervisor",
+      // (A Kingdom-wide manager, who follows up and does not hire, is not put on the list.)
+      const { data: st, error: eS } = inv.kingdom ? { data: null, error: null } : await db.from("staff").insert({ name, job_title: inv.role === "manager" ? "Area Manager" : "Supervisor",
         region, district: REGION_MAIN[region], role: inv.role === "manager" ? "manager" : "supervisor", phone: p.row.phone, line_manager: inv.label ?? null }).select("id").single();
       if (eS) throw eS;
-      const row = { name, ...p.row, status: "approved", role: inv.role, region, district: null, staff_id: st.id, perms: null,
+      const row = { name, ...p.row, status: "approved", role: inv.role, region, district: null, staff_id: st?.id ?? null, perms: null, kingdom: !!inv.kingdom,
         expires_at: inv.expires_at, invite_id: inv.id, decided_at: nowIso, info: String(body.info ?? "").slice(0, 160) };
       let devId = dev?.id;
       if (dev) {
@@ -328,9 +329,10 @@ Deno.serve(async (req) => {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
       if (!dev.region) return json({ ok: false, error: "no_region" });
-      region = dev.region;
       can = permsOf(dev, cfg);
-      if (!can.all_region) ownDevice = dev.id;
+      // Kingdom-wide management (set by the owner on the activation code): every region, like the owner, for viewing and downloads.
+      region = dev.kingdom && dev.role === "manager" ? null : dev.region;
+      if (!can.all_region && region) ownDevice = dev.id;
       actor = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
       myDevice = dev.id;
     }

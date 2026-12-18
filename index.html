@@ -1197,6 +1197,8 @@ const unlinked = () => !isAdmin() && access === "approved" && !getSetting("regio
 // · supervisor (Supervisor/Team Leader: only their own). Role, region and city come from the staff roster.
 const getRole = () => isAdmin() ? "owner" : getSetting("role") === "manager" ? "manager" : "supervisor";
 const canSeeAll = () => getRole() !== "supervisor";
+// Kingdom-wide management (the owner's choice on the activation code): sees and downloads every region.
+const isKingdom = () => !isAdmin() && getSetting("kingdom") === "1" && getRole() === "manager";
 // What the owner allowed this user (yes/no per item); the owner can do everything.
 const myPerms = () => { try { return JSON.parse(getSetting("perms") || "{}"); } catch { return {}; } };
 const can = (k) => isAdmin() || !!myPerms()[k];
@@ -1378,7 +1380,7 @@ async function checkAccess() {
     if (data.name) setSetting("supervisor", data.name);
     if (getSetting("role") !== (data.role || "")) { setSetting("role", data.role || ""); dashCache.at = 0; }
     if (getSetting("region") !== (data.region || "")) dashCache.at = 0;
-    setSetting("region", data.region || ""); setSetting("district", data.district || ""); setSetting("staff_id", data.staff_id || "");
+    setSetting("region", data.region || ""); setSetting("district", data.district || ""); setSetting("kingdom", data.kingdom ? "1" : ""); setSetting("staff_id", data.staff_id || "");
     setSetting("profile", data.status === "none" || data.profile ? "" : "no");
     if (getSetting("perms") !== JSON.stringify(data.perms || {})) { setSetting("perms", JSON.stringify(data.perms || {})); dashCache.at = 0; }
     setSetting("cfg", JSON.stringify(data.cfg || {}));
@@ -3235,7 +3237,8 @@ async function renderDash() {
   let d;
   try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
   const owner = isAdmin() && d.scope === "all";
-  const reg = owner ? dashRegion : (d.scope === "all" ? getSetting("region") || "" : "");
+  const allKSA = (isAdmin() || isKingdom()) && d.scope === "all";   // may pick any region
+  const reg = allKSA ? dashRegion : (d.scope === "all" ? getSetting("region") || "" : "");
   const from = dashFrom || "2026-12-01", to = dashTo || todayISO();
   const inReg = (x) => !reg || x.region === reg;
   const recs = (d.recs || []).filter(inReg);
@@ -3250,7 +3253,7 @@ async function renderDash() {
         plan.filter(p => x.district ? p.district === x.district || (!p.district && p.region === x.region) : true)))
     : REGIONS.filter(([rc]) => targets.some(x => x.region === rc) || inRange.some(r => r.region === rc)).map(([rc]) => mk(regionName(rc),
         targets.filter(x => x.region === rc).reduce((n, x) => n + x.target, 0), inRange.filter(r => r.region === rc), plan.filter(p => p.region === rc),
-        owner ? `data-reg="${rc}" role="button" tabindex="0" style="cursor:pointer"` : ""));
+        allKSA ? `data-reg="${rc}" role="button" tabindex="0" style="cursor:pointer"` : ""));
   const T = rows.reduce((n, r) => n + r.T, 0), A = inRange.filter(onDuty).length, S = inRange.length - A, P = pctOf(A, T);
   const all = span(plan);
   const fd = (iso) => iso ? fmtDay(iso) : "—";
@@ -3258,7 +3261,7 @@ async function renderDash() {
   const dl = (id, label, show = true) => show ? `<button type="button" class="btn" data-dl="${id}">${t(label)}</button>` : "";
   box.innerHTML = `
     <div class="dash-head" style="flex-wrap:wrap"><h2>🎯 ${t("أهداف التعيين")}</h2>
-      ${owner ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
+      ${allKSA ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
         : reg ? `<span class="pill gold">📍 ${escapeHtml(regionName(reg))}</span>` : ""}
     </div>
     <div class="panel" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
@@ -3269,7 +3272,7 @@ async function renderDash() {
     <div class="kpis">
       ${tile(T, "الهدف", "")}${tile(A, "المتحقق (على رأس العمل)", "ok")}${tile(Math.max(0, T - A), "المتبقي", "warn")}${tile(P + "%", "نسبة الإنجاز", "gold")}${tile(S, "موقوفون", "danger")}
     </div>
-    <div class="panel"><h3>${t(reg ? "حسب المدينة" : "حسب المنطقة")}${owner && !reg ? ` <small class="small">${t("اضغط على منطقة لعرض مدنها")}</small>` : ""}</h3>
+    <div class="panel"><h3>${t(reg ? "حسب المدينة" : "حسب المنطقة")}${allKSA && !reg ? ` <small class="small">${t("اضغط على منطقة لعرض مدنها")}</small>` : ""}</h3>
       ${rows.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t(reg ? "المدينة" : "المنطقة")}</th><th>${t("البداية")}</th><th>${t("النهاية")}</th><th>${t("الهدف")}</th><th>${t("المتحقق")}</th><th>${t("النسبة")}</th></tr></thead><tbody>
         ${rows.map(r => `<tr ${r.attrs}><td><b>${escapeHtml(r.name)}</b></td><td>${fd(r.b)}</td><td>${fd(r.e)}</td><td>${r.T}</td><td><b>${r.a}</b>${r.s ? ` <small style="opacity:.7">(${t("موقوف")} ${r.s})</small>` : ""}</td>
           <td style="min-width:120px"><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100, pctOf(r.a, r.T))}%"></span></span> <b>${pctOf(r.a, r.T)}%</b></td></tr>`).join("")}
@@ -3694,7 +3697,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.65";
+const APP_VERSION = "1.66";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
