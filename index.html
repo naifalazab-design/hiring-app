@@ -84,6 +84,7 @@
   input.ltr { direction: ltr; text-align: left; }
   .flag { border-color: #f0c77a !important; background: var(--warn-soft) !important; }
   .hint { font-size: 12px; color: var(--warn); margin-top: 2px; }
+  .req { color: #d92d20; font-weight: 800; font-size: 1.15em; margin-inline-start: 2px; }
   .full { grid-column: 1 / -1; }
   /* Buttons */
   .btn { font: inherit; font-weight: 600; border-radius: 12px; padding: 10px 18px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: .15s; }
@@ -548,7 +549,7 @@
       <input type="hidden" name="bank_holder_differs">
 
       <div class="card">
-        <h2><span class="step">1</span> الهوية / الإقامة</h2>
+        <h2><span class="step">1</span> الهوية / الإقامة <span class="req" title="إلزامي">*</span></h2>
         <div class="upload">
           <div>
             <div class="drop" id="dropId">
@@ -604,7 +605,7 @@
       </div>
 
       <div class="card">
-        <h2><span class="step">3</span> الحساب البنكي</h2>
+        <h2><span class="step">3</span> الحساب البنكي <span class="req" title="إلزامي">*</span></h2>
         <div class="upload">
           <div>
             <div class="drop" id="dropBank">
@@ -1132,12 +1133,29 @@ function t(s, v) {
   return r;
 }
 // Swap every fixed text on the page between the two languages.
+// Owner's rule (2026-12-21): every required field shows a red star. A label text ending in "*" gets its star
+// turned into a red mark (<span class="req">).
+function markRequired(root = document.body) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement?.closest("label, h2, p.small") && !n.parentElement.closest("script, style, option") && /\s\*\s*$/.test(n.nodeValue) ? 1 : 2 });
+  const list = []; for (let n; (n = w.nextNode());) list.push(n);
+  for (const n of list) {
+    n.nodeValue = n.nodeValue.replace(/\s*\*\s*$/, " ");
+    if (!n.nextSibling?.classList?.contains("req")) { const s = document.createElement("span"); s.className = "req"; s.textContent = "*"; s.title = "إلزامي"; n.after(s); }
+  }
+}
 function applyLang() {
+  markRequired();   // first, so labels are looked up without their star
   const dict = lang === "en" ? EN : AR;
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => /SCRIPT|STYLE/.test(n.parentNode.nodeName) ? 2 : 1 });
-  for (let n; (n = walk.nextNode());) { const k = n.nodeValue.trim(); if (dict[k]) n.nodeValue = n.nodeValue.replace(k, dict[k]); }
+  for (let n; (n = walk.nextNode());) {
+    const k = n.nodeValue.trim();
+    // a required field's label: its star is a separate red mark, so look the label up with " *" too
+    const v = dict[k] ?? (n.nextSibling?.classList?.contains("req") ? dict[k + " *"]?.replace(/\s*\*$/, "") : undefined);
+    if (k && v) n.nodeValue = n.nodeValue.replace(k, v);
+  }
+
   document.querySelectorAll("[placeholder]").forEach(el => { const k = el.placeholder; if (dict[k]) el.placeholder = dict[k]; });
   document.title = lang === "en" ? "Ramadan Season" : "بيانات التعيين";
   $("#btnLang").textContent = lang === "en" ? "عربي" : "English";
@@ -1959,11 +1977,8 @@ function updateAge() {
 const refreshHijri = () => { DATE_FIELDS.forEach(n => showHijri(form.elements[n])); updateAge(); };
 // Tapping anywhere on a date field opens the calendar.
 DATE_FIELDS.forEach(n => form.elements[n].addEventListener("click", (e) => { if (!e.target.readOnly) try { e.target.showPicker(); } catch {} }));
-// Start date defaults to today (local date) when today is inside the hiring period.
-function defaultStartDate() {
-  const el = form.elements.start_date, today = new Date().toLocaleDateString("en-CA");
-  if (!el.value && today >= el.min && today <= el.max) { el.value = today; showHijri(el); }
-}
+// Owner's rule (2026-12-21): the start date is never filled in for the user; it is empty and must be picked.
+function defaultStartDate() {}
 defaultStartDate();
 
 /* ---------------- reading photos (server function) ---------------- */
@@ -3821,7 +3836,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.74";
+const APP_VERSION = "1.75";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
