@@ -331,6 +331,7 @@ Deno.serve(async (req) => {
     let can: Record<string, boolean> = Object.fromEntries(PERM_KEYS.map((k) => [k, true]));   // the owner can do everything
     let actor = "owner";
     let myDevice: string | null = null;   // the calling phone (null = the owner)
+    let myRole = "owner";
     if (!owner && !["config_get", "config_save", "invite_create", "invite_list", "invite_revoke", "staff", "staff_save", "staff_delete", "audit", "photos", "list", "set_role", "set_perms", "decide"].includes(action)) {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
@@ -341,6 +342,7 @@ Deno.serve(async (req) => {
       if (!can.all_region && region) ownDevice = dev.id;
       actor = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
       myDevice = dev.id;
+      myRole = dev.role ?? "supervisor";
     }
 
     // ----- owner (all) or manager (own region): hires -----
@@ -467,6 +469,25 @@ Deno.serve(async (req) => {
       const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, stop_type: "stop", updated_at: now, updated_by: actor }).eq("id", body.id);
       if (e2) throw e2;
       return json({ ok: true });
+    }
+
+    if (action === "change_spv") {
+      // Owner's rule (2026-12-21): while a hire is still at work, the owner or management may change its supervisor
+      // ("started with") to another person on the list of the hire's own region. Every change is kept in the change log.
+      if (!owner && myRole !== "manager") return json({ ok: false, error: "no_permission" });
+      if (!UUID.test(body.id ?? "") || !UUID.test(body.staff_id ?? "")) return json({ ok: false, error: "bad_request" });
+      const { data: e, error } = await db.from("employees").select("id,region,stop_date,staff_id,device_id").eq("id", body.id).maybeSingle();
+      if (error) throw error;
+      if (!e) return json({ ok: false, error: "not_found" });
+      if ((region && e.region !== region) || (ownDevice && e.device_id !== ownDevice)) return json({ ok: false, error: "no_permission" });
+      if (e.stop_date && e.stop_date <= saDay()) return json({ ok: false, error: "stop_locked" });
+      const { data: s, error: e1 } = await db.from("staff").select("id,name,region,removed_at").eq("id", body.staff_id).maybeSingle();
+      if (e1) throw e1;
+      if (!s || s.removed_at || s.region !== e.region) return json({ ok: false, error: "wrong_region" });
+      if (s.id === e.staff_id) return json({ ok: true, started_with: s.name });
+      const { error: e2 } = await db.from("employees").update({ staff_id: s.id, started_with: s.name, updated_at: new Date().toISOString(), updated_by: actor }).eq("id", e.id);
+      if (e2) throw e2;
+      return json({ ok: true, started_with: s.name });
     }
 
     // ----- owner only: roster, phones -----

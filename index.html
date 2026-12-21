@@ -832,6 +832,19 @@
     </div>
   </form>
 </dialog>
+<dialog id="dlgSpv">
+  <form method="dialog">
+    <h3>👤 تغيير المشرف (باشر مع)</h3>
+    <p id="spvWho" style="margin:0 0 4px;font-weight:700"></p>
+    <p class="small" id="spvNow" style="margin:0 0 12px"></p>
+    <label>المشرف الجديد<select id="spvSel" required></select></label>
+    <div class="actions" style="margin-top:16px">
+      <button class="btn primary" value="save" id="btnSpvSave">حفظ التغيير</button>
+      <button class="btn" value="cancel" formnovalidate>إغلاق</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgStop">
   <form method="dialog">
     <h3>⛔ إيقاف الموظف</h3>
@@ -930,6 +943,8 @@ const EN = {
   "معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها في الاستديو.": "The seasonal employee info (image) with the Iqama no., mobile and start date — save it to your photos.",
   "معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها مدة العمل وعدد الأيام — احفظها في الاستديو.": "The seasonal employee info after the stop (image) with the service period and days — save it to your photos.",
   "صورة المعلومات — احفظها في الاستديو.": "The info image — save it to your photos.",
+  "👤 تغيير المشرف": "👤 Change supervisor", "المشرف:": "Supervisor:", "المشرف الحالي:": "Current supervisor:", "لا يوجد مشرفين في هذه المنطقة": "No supervisors in this region", "✓ تم تغيير المشرف إلى {name}": "✓ Supervisor changed to {name}",
+  "👤 تغيير المشرف (باشر مع)": "👤 Change supervisor (started with)", "المشرف الجديد": "New supervisor", "حفظ التغيير": "Save change",
   "💾 حفظ في الاستديو": "💾 Save to photos", "معلومات الموظف الموسمي (صورة) — احفظها في الاستديو.": "Seasonal employee info (image) — save it to your photos.",
   "⚠️ ممنوع مشاركة هذه الصورة مع الموظف أو إرسالها له أو لأي طرف آخر.": "⚠️ Do not share this image with the employee, or send it to them or anyone else.",
   "على الآيفون: اضغط مطوّلاً على الصورة ← «حفظ في الصور».": "On iPhone: press and hold the image → \"Save to Photos\".",
@@ -2568,11 +2583,13 @@ async function renderList() {
           ${r.channel ? `<span>${escapeHtml(chName(r.channel))}</span>` : ""}
           ${r.phone ? `<span dir="ltr">📱 ${escapeHtml(r.phone)}</span>` : ""}
           ${placeName(r.region, r.district) ? `<span>📍 ${escapeHtml(placeName(r.region, r.district))}</span>` : ""}
+          ${r.started_with ? `<span>👤 ${t("المشرف:")} ${escapeHtml(r.started_with)}</span>` : ""}
           ${r.stop_date ? `<span>⛔ ${t("إيقاف:")} ${escapeHtml(r.stop_date)}</span>` : ""}
         </div>
       </div>
       <div class="actions">
         ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("المعلومات")}</button>` : ""}
+        ${mayChangeSpv(r) ? `<button class="btn sm" data-spv="${r.id}">${t("👤 تغيير المشرف")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
         ${r.stop_date || !mayStop(r) ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${canReplace(r) ? `<button class="btn sm gold" data-rep="${r.id}">${t("🔄 استبدال")}</button>` : ""}
@@ -2581,6 +2598,7 @@ async function renderList() {
     </div>`).join("");
   const find = (id) => recs.find(x => x.id === id);
   box.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => replaceHire(find(b.dataset.rep)));
+  box.querySelectorAll("[data-spv]").forEach(b => b.onclick = () => changeSpv(find(b.dataset.spv)));
   box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
     const r = find(b.dataset.stop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -2883,6 +2901,27 @@ async function replaceHire(r) {
 }
 /* ---------------- stop an employee ---------------- */
 // Opens the stop dialog; resolves with the chosen date, or null if closed.
+// Owner's rule (2026-12-21): while a hire is at work, the owner or management may change its supervisor ("started with")
+// to another person on the list of the hire's region. The server checks the same and keeps the change in the log.
+const mayChangeSpv = (r) => !r._local && r.sent !== false && !r.stop_date && (isAdmin() || getRole() === "manager");
+async function changeSpv(r) {
+  if (!r) return;
+  try { roster = (await callFunction("device", { action: "roster" })).staff || roster; } catch (e) { console.warn(e); }
+  const list = roster.filter(s => s.region === r.region);
+  if (!list.length) return toast(t("لا يوجد مشرفين في هذه المنطقة"));
+  const dlg = $("#dlgSpv"), sel = $("#spvSel");
+  $("#spvWho").textContent = whoLine(r);
+  $("#spvNow").textContent = t("المشرف الحالي:") + " " + (r.started_with || "—") + " · " + placeName(r.region, r.district);
+  sel.innerHTML = list.map(s => `<option value="${s.id}"${s.id === r.staff_id ? " selected" : ""}>${escapeHtml(s.name)}${s.phone ? " — " + escapeHtml(s.phone) : ""}</option>`).join("");
+  dlg.returnValue = ""; dlg.showModal();
+  await new Promise(res => { dlg.onclose = res; });
+  if (dlg.returnValue !== "save" || !sel.value || sel.value === r.staff_id) return;
+  try {
+    const out = await callFunction("device", { action: "change_spv", id: r.id, staff_id: sel.value });
+    toast(t("✓ تم تغيير المشرف إلى {name}", { name: out.started_with || "" }));
+  } catch (e) { return toast(e.message); }
+  dashCache.at = 0; renderList();
+}
 function askStopDate(r) {
   return new Promise(res => {
     const dlg = $("#dlgStop"), inp = $("#stopDate");
@@ -3865,7 +3904,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.80";
+const APP_VERSION = "1.81";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
