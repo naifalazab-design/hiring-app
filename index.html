@@ -37,7 +37,7 @@
     background: radial-gradient(400px 160px at 15% 0%, rgba(201,162,39,.28), transparent 70%), linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
     box-shadow: 0 8px 30px rgba(11,37,69,.22); border-radius: 0 0 24px 24px; }
   .bar { max-width: 980px; margin: 0 auto; padding: 14px 18px 8px; display: flex; align-items: center; gap: 12px; }
-  /* version strip: always shows the version; tap = refresh the app (the user stays signed in) */
+  /* version strip: shown only when a newer version is out (owner's rule, 2026-12-21); tap = refresh the app (the user stays signed in) */
   .verbar { display: block; width: 100%; border: 0; margin: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
     padding: 4px 12px; text-align: center; color: #f3e3a8; background: rgba(0,0,0,.22); }
   /* an older copy of the app: a wide red strip that nobody can miss (owner's rule, 2026-12-21) */
@@ -3801,11 +3801,12 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.69";
+const APP_VERSION = "1.70";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
   b.classList.toggle("new", isNew);
+  b.style.display = isNew ? "" : "none";   // nothing shown while the app is up to date
   b.textContent = isNew ? t("⚠ نسختك قديمة ({o}) — اضغط هنا للتحديث إلى الإصدار {v} (بدون تسجيل خروج)", { o: APP_VERSION, v: latestVersion })
     : t("الإصدار {v} · اضغط للتحديث", { v: APP_VERSION });
 }
@@ -3828,7 +3829,7 @@ $("#verBar").onclick = async () => {
 };
 if (/[?&]v=\d/.test(location.search)) history.replaceState(null, "", location.pathname);
 paintVersion(); checkVersion();
-setInterval(checkVersion, 5 * 60e3);
+setInterval(checkVersion, 60e3);   // every minute, so a new version shows soon
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVersion(); });
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
