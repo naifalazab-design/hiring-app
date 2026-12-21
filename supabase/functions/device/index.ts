@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
       if (!validToken(body.device_token)) return json({ ok: false, error: "bad_request" });
       const dev = await deviceByToken(body.device_token);
       if (dev || action === "status") {
-        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg), expires_at: dev?.expires_at ?? "", kingdom: !!dev?.kingdom,
+        return json({ ok: true, status: dev?.status ?? "none", name: dev?.name ?? "", phone: dev?.status === "approved" ? dev?.phone ?? "" : "", role: dev?.role ?? "", region: dev?.region ?? "", district: dev?.district ?? "", staff_id: dev?.staff_id ?? "", profile: hasProfile(dev), perms: permsOf(dev, cfg), expires_at: dev?.expires_at ?? "", kingdom: !!dev?.kingdom,
           cfg: { back_days: cfg.back_days, ahead_start: cfg.ahead_start, ahead_stop: cfg.ahead_stop, stop_once: cfg.stop_once, lock_core: cfg.lock_core, replace_days: cfg.replace_days } });
       }
       const name = String(body.name ?? "").trim().slice(0, 60);
@@ -242,18 +242,19 @@ Deno.serve(async (req) => {
 
     // ----- owner or any approved phone: the staff roster, for the "supervisor" list on the form -----
     if (action === "roster") {
-      let mine: string | null = null;
+      let mine: string | null = null, phones = owner;
       if (!owner) {
         const dev = await deviceByToken(body.device_token);
         if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
         if (!dev.region) return json({ ok: true, staff: [] });   // not linked to a person yet: no region, no names
         mine = dev.region;
+        phones = dev.role === "manager";   // management picks "started with" from the list, with each person's mobile
       }
-      let q = db.from("staff").select("id,name,job_title,region,district,role").is("removed_at", null).order("region").order("name");
+      let q = db.from("staff").select("id,name,job_title,region,district,role,phone").is("removed_at", null).order("region").order("name");
       if (mine) q = q.eq("region", mine);
       const { data, error } = await q;
       if (error) throw error;
-      return json({ ok: true, staff: data });
+      return json({ ok: true, staff: (data ?? []).map((s) => phones ? s : { ...s, phone: null }) });
     }
 
     // ----- any approved phone: the hires it entered, with only what a normal user may see -----

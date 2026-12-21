@@ -1026,7 +1026,7 @@ const EN = {
   "إجمالي التعيينات": "Total hires", "موقوفون": "Stopped", "مباشرة اليوم": "Started today", "آخر 7 أيام": "Last 7 days",
   "حساب باسم شخص آخر": "Account in another name", "لم يُرسل": "Not sent", "تقدم موسم التعيين": "Hiring season progress",
   "يوم {d} من {n}": "Day {d} of {n}", "التعيينات اليومية — آخر 21 يوم": "Daily hires — last 21 days",
-  "📲 تثبيت": "📲 Install", "✓ الإصدار {v}": "✓ Version {v}", "⚠ الإصدار {v}": "⚠ Version {v}", "جاري التحقق…": "Checking…", "✓ عندك آخر إصدار ({v})": "✓ You have the latest version ({v})", "اضغط للتأكد من آخر إصدار": "Tap to check for the latest version", "✓ تم تثبيت التطبيق": "✓ App installed", "تثبيت التطبيق على الآيفون": "Install on iPhone",
+  "📲 تثبيت": "📲 Install", "أنت": "You", "✓ الإصدار {v}": "✓ Version {v}", "⚠ الإصدار {v}": "⚠ Version {v}", "جاري التحقق…": "Checking…", "✓ عندك آخر إصدار ({v})": "✓ You have the latest version ({v})", "اضغط للتأكد من آخر إصدار": "Tap to check for the latest version", "✓ تم تثبيت التطبيق": "✓ App installed", "تثبيت التطبيق على الآيفون": "Install on iPhone",
   "افتح الرابط في متصفح": "Open the link in", "اضغط زر المشاركة": "Tap the Share button", "أسفل الشاشة": "at the bottom",
   "اختر": "Choose", "إضافة إلى الشاشة الرئيسية": "Add to Home Screen", "اضغط": "Tap", "إضافة": "Add",
   "، وبيظهر التطبيق بأيقونته مع تطبيقاتك": " — the app appears with its icon among your apps", "تمام": "OK",
@@ -1302,13 +1302,23 @@ function pickStaff(id) {
   if (!$("#regionSel").disabled) $("#regionSel").value = s.region;
   fillStaff(); $("#staffSel").value = id; fillDistricts(true);
 }
+const selfOnly = () => !isAdmin() && getRole() !== "manager";
 function fillStaff() {
   fillRegion();
   const sel = $("#staffSel"), keep = sel.value, picked = $("#regionSel").value;
+  // Owner's rule (2026-12-21): a normal user hires only for themselves. "Started with" is always that user,
+  // with the name and mobile given when the account was opened (the server sets it, whatever is sent).
+  if (selfOnly()) {
+    const me = rosterById(getSetting("staff_id"));
+    const label = [getSetting("supervisor"), getSetting("my_phone")].filter(Boolean).join(" · ");
+    sel.innerHTML = `<option value="${me ? me.id : "self"}">👤 ${escapeHtml(label || t("أنت"))}</option>`;
+    sel.value = me ? me.id : "self";
+    fillDistricts(); setTimeout(renderBranches); return;
+  }
   const regions = picked ? REGIONS.filter(r => r[0] === picked) : [];
   sel.innerHTML = `<option value="">${t(picked ? "👤 اختر من القائمة" : "👤 اختر المنطقة أولاً")}</option>` + regions.map(([rc]) => {
     const people = roster.filter(s => s.region === rc);
-    return people.length ? `<optgroup label="${regionName(rc)}">${people.map(s => `<option value="${s.id}">${escapeHtml(s.name)} — ${escapeHtml(s.job_title)} · ${districtName(s.district)}</option>`).join("")}</optgroup>` : "";
+    return people.length ? `<optgroup label="${regionName(rc)}">${people.map(s => `<option value="${s.id}">${escapeHtml(s.name)}${s.phone ? " · " + escapeHtml(s.phone) : ""} — ${escapeHtml(s.job_title)} · ${districtName(s.district)}</option>`).join("")}</optgroup>` : "";
   }).join("");
   const own = isAdmin() ? "" : getSetting("staff_id");
   sel.value = keep && rosterById(keep) ? keep : own && rosterById(own) ? own : "";
@@ -1420,7 +1430,7 @@ async function checkAccess() {
     if (data.name) setSetting("supervisor", data.name);
     if (getSetting("role") !== (data.role || "")) { setSetting("role", data.role || ""); dashCache.at = 0; }
     if (getSetting("region") !== (data.region || "")) dashCache.at = 0;
-    setSetting("region", data.region || ""); setSetting("district", data.district || ""); setSetting("kingdom", data.kingdom ? "1" : ""); setSetting("staff_id", data.staff_id || "");
+    setSetting("region", data.region || ""); setSetting("district", data.district || ""); setSetting("kingdom", data.kingdom ? "1" : ""); setSetting("staff_id", data.staff_id || ""); setSetting("my_phone", data.phone || "");
     setSetting("profile", data.status === "none" || data.profile ? "" : "no");
     if (getSetting("perms") !== JSON.stringify(data.perms || {})) { setSetting("perms", JSON.stringify(data.perms || {})); dashCache.at = 0; }
     setSetting("cfg", JSON.stringify(data.cfg || {}));
@@ -2144,7 +2154,7 @@ form.addEventListener("submit", async (ev) => {
   d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
   // Hiring rules: refuse (in red, with every reason) unless the hire is complete. The server checks the same.
   if (!$("#staffSel").disabled) {   // (a supervisor changing only the stop date skips this)
-    const staff = rosterById(d.staff_id);
+    const staff = rosterById(d.staff_id) || (selfOnly() && d.staff_id === "self" ? { name: getSetting("supervisor") } : null);
     const why = [];
     if (!d.name_ar && !d.name_en) why.push(MISSING.name);
     if (!prev) {   // a new hire: every RRs Database field must be answered
@@ -3811,7 +3821,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.73";
+const APP_VERSION = "1.74";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

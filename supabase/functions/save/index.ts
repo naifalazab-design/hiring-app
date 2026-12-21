@@ -40,6 +40,8 @@ const DISTRICT_REGION: Record<string, string> = {
 };
 // Job title, Baladiya card (for the RRs Database). Only the fields that were sent are changed.
 const JOBS = ["Retail Rep", "Team Leader"];
+// A region's main city (a new roster entry for a user starts there).
+const REGION_MAIN: Record<string, string> = { central: "riyadh", west: "jeddah", east: "dammam", south: "asir" };
 function extraFields(r: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
   if ("job_title" in r) out.job_title = JOBS.includes(String(r.job_title)) ? r.job_title : null;
@@ -116,7 +118,7 @@ async function authorize(req: Request, body: { passcode?: string; device_token?:
   if (o === "locked") return "locked" as const;
   if (o) return { admin: true, device: null, actor: "owner" };
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
-  const { data } = await db.from("devices").select("id,name,status,region,role,perms,expires_at").eq("token_hash", await sha256(body.device_token)).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region,role,perms,expires_at,staff_id,phone").eq("token_hash", await sha256(body.device_token)).maybeSingle();
   if (data?.status !== "approved") return null;
   if (data.expires_at && Date.parse(data.expires_at) < Date.now()) return null;   // activation-code period ended
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
@@ -277,7 +279,24 @@ Deno.serve(async (req) => {
     const channel = ["MT", "TT", "WH"].includes(String(record.channel ?? "").toUpperCase()) ? String(record.channel).toUpperCase() : null;
     if (channel) row.channel = channel;
     let staff: { id: string; name: string; region: string; district: string } | null = null;
-    if (UUID.test(record.staff_id ?? "")) {
+    if (!cur && who.device && who.device.role !== "manager") {
+      // Owner's rule (2026-12-21): a normal user's hire always "started with" that user: the name and mobile given
+      // when the account was opened. Whatever the phone sent is ignored. A user without a roster entry gets one now.
+      const d = who.device;
+      if (d.staff_id) {
+        const { data: own, error: eO } = await db.from("staff").select("id,name,region,district,removed_at").eq("id", d.staff_id).maybeSingle();
+        if (eO) throw eO;
+        if (own && !own.removed_at && own.region === d.region) staff = own;
+      }
+      if (!staff) {
+        const { data: made, error: eM } = await db.from("staff").insert({ name: d.name, job_title: "Supervisor", region: d.region,
+          district: REGION_MAIN[d.region as string] ?? null, role: "supervisor", phone: d.phone ?? null }).select("id,name,region,district").single();
+        if (eM) throw eM;
+        staff = made;
+        const { error: eL } = await db.from("devices").update({ staff_id: made.id }).eq("id", d.id);
+        if (eL) throw eL;
+      }
+    } else if (UUID.test(record.staff_id ?? "")) {
       const { data, error: e1 } = await db.from("staff").select("id,name,region,district,removed_at").eq("id", record.staff_id).maybeSingle();
       if (e1) throw e1;
       if (data && (!data.removed_at || cur?.staff_id === data.id)) staff = data;
