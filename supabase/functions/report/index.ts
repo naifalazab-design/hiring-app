@@ -45,7 +45,7 @@ const nice = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7
 // Owner's rule (2026-12-21): the attachment is the RRs Database exactly as in the app's download (same columns, same
 // order, the company's terms: Status OnDuty / Terminate, DOJ, DOT), in English, with the day's movements coloured
 // inside the sheet: green = Hired in the last 24 hours, red = Terminated in the last 24 hours.
-const RRS_HEAD = ["", "ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
+const RRS_HEAD = ["ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
   "SPV Name", "SPV Mobile", "Hi Has Baladyah cards", "Baladyah Card Status", "JobTitle", "Iban Name", "Iban Number", "Bank Name", "Account holder ID number",
   "Iban Owner Name", "Account in Employee's Name"];
 // Owner's notes on the file (2026-12-21): nationality and bank name in English.
@@ -66,15 +66,15 @@ const BANKS: [RegExp, string][] = [
 const toEn = (v: unknown, map: [RegExp, string][]) => { const s = String(v ?? "").trim(); if (!s || !/[\u0600-\u06FF]/.test(s)) return s; return map.find(([re]) => re.test(s))?.[1] ?? s; };
 async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone: string | null }>, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean) {
   const wb = new ExcelJS.Workbook(); wb.creator = "Ramadan Seasonal HC"; wb.created = new Date();
-  // Owner's note: no title line; the sheet starts with the column headers (row 1).
+  // Owner's notes: no title line and no empty first column; the sheet starts at A1 with the column headers.
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
   const H = RRS_HEAD;
-  ws.columns = [3, 14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18].map((w) => ({ width: w }));
+  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18].map((w) => ({ width: w }));
   const nNew = recs.filter(isNew).length, nStop = recs.filter(isStop).length, onDuty = recs.filter((r) => !r.stop_date).length;
   const head = ws.getRow(1); head.values = H; head.height = 32;
   head.eachCell((c: any, col: number) => {
-    const bank = col >= 19 && col <= 24;
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 22 ? "FFFFFF00" : "FFE6C619") : NAVY } };
+    const bank = col >= 18 && col <= 23;
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 21 ? "FFFFFF00" : "FFE6C619") : NAVY } };
     c.font = { name: "Calibri", size: 11, bold: true, color: { argb: bank ? "FF000000" : "FFFFFFFF" } };
     c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     c.border = { bottom: { style: "medium", color: { argb: GOLD } } };
@@ -86,7 +86,7 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
   for (const r of rows) {
     // Owner's note: SPV Name / SPV Mobile = the person the employee started with ("started with"), from the staff list.
     const s = spv[r.staff_id] ?? { name: r.started_with || r.supervisor || "", phone: "" };
-    const row = ws.addRow(["", String(r.id_number || ""), r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", r.stop_date ? "Terminate" : "OnDuty",
+    const row = ws.addRow([String(r.id_number || ""), r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", r.stop_date ? "Terminate" : "OnDuty",
       D0(r.start_date), D0(r.stop_date), toEn(r.nationality, NATION), String(r.phone || ""), REGIONS.find((x) => x[0] === r.region)?.[2] ?? "", CITY[r.district] ?? "",
       r.started_with || s.name, String(s.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "", r.bank_holder || "", r.iban || "", toEn(r.bank_name, BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
@@ -96,17 +96,17 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
     for (let c = 1; c <= H.length; c++) {
       const cell = row.getCell(c);
       cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
-      cell.alignment = { vertical: "middle", horizontal: c === 24 ? "center" : undefined };
+      cell.alignment = { vertical: "middle", horizontal: c === 23 ? "center" : undefined };
       // A plain font on every cell (no strikethrough, bold or italic), set cell by cell rather than per column.
       cell.font = { name: "Calibri", size: 11, bold: false, italic: false, strike: false, color: { argb: "FF000000" } };
       if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
-      if (c === 8 || c === 9) cell.numFmt = "dd/mm/yyyy";
-      if ([2, 11, 15, 20, 22].includes(c)) cell.numFmt = "@";   // IDs, mobiles and IBANs stay text (keeps the leading 0)
+      if (c === 7 || c === 8) cell.numFmt = "dd/mm/yyyy";
+      if ([1, 10, 14, 19, 21].includes(c)) cell.numFmt = "@";   // IDs, mobiles and IBANs stay text (keeps the leading 0)
     }
-    if (fill) row.getCell(7).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
-    if (row.getCell(24).value === "No") row.getCell(24).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
+    if (fill) row.getCell(6).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
+    if (row.getCell(23).value === "No") row.getCell(23).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
   }
-  ws.autoFilter = { from: { row: 1, column: 2 }, to: { row: 1, column: H.length } };
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: H.length } };
   return { b64: encodeBase64(new Uint8Array(await wb.xlsx.writeBuffer())), nNew, nStop, onDuty };
 }
 

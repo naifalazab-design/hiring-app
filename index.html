@@ -3812,7 +3812,7 @@ async function exportMovements(from, to) {
 }
 
 // Owner's notes on the RRs file (2026-12-21), the same as the daily e-mail's file (supabase/functions/report):
-// no title line (headers on row 1), English headers and data (nationality and bank name in English), SPV Name / Mobile =
+// no title line (headers on row 1, starting at column A), English headers and data (nationality and bank name in English), SPV Name / Mobile =
 // the person the employee started with, dates without any strikethrough, mobiles kept as text (leading 0),
 // green row = Hired in the last 24 hours, red row = Terminated in the last 24 hours.
 const RRS_NATION = [
@@ -3839,14 +3839,14 @@ async function exportRRs() {
   const byStaff = new Map(staff.map(s => [s.id, s]));
   const wb = new ExcelJS.Workbook(); wb.creator = "Hiring app"; wb.created = new Date();
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
-  const H = ["", "ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
+  const H = ["ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
     "SPV Name", "SPV Mobile", "Hi Has Baladyah cards", "Baladyah Card Status", "JobTitle", "Iban Name", "Iban Number", "Bank Name", "Account holder ID number",
     "Iban Owner Name", "Account in Employee's Name"];
-  ws.columns = [3, 14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18].map(w => ({ width: w }));
+  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18].map(w => ({ width: w }));
   const head = ws.getRow(1); head.values = H; head.height = 32;
   head.eachCell((c, col) => {
-    const bank = col >= 19 && col <= 24;
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 22 ? "FFFFFF00" : "FFE6C619") : XL_NAVY } };
+    const bank = col >= 18 && col <= 23;
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 21 ? "FFFFFF00" : "FFE6C619") : XL_NAVY } };
     c.font = { name: "Calibri", size: 11, bold: true, color: { argb: bank ? "FF000000" : "FFFFFFFF" } };
     c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     c.border = { bottom: { style: "medium", color: { argb: XL_GOLD } } };
@@ -3860,7 +3860,7 @@ async function exportRRs() {
   const LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
   for (const r of recs) {
     const s = byStaff.get(r.staff_id);
-    const row = ws.addRow(["", String(r.id_number || ""), r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", duty(r), D0(r.start_date), D0(r.stop_date),
+    const row = ws.addRow([String(r.id_number || ""), r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", duty(r), D0(r.start_date), D0(r.stop_date),
       rrsEn(r.nationality, RRS_NATION), String(r.phone || ""), regionName(r.region, true), districtName(r.district, true),
       r.started_with || s?.name || r.supervisor || "", String(s?.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "",
       r.bank_holder || "", r.iban || "", rrsEn(r.bank_name, RRS_BANKS),
@@ -3871,16 +3871,16 @@ async function exportRRs() {
     for (let c = 1; c <= H.length; c++) {
       const cell = row.getCell(c);
       cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
-      cell.alignment = { vertical: "middle", horizontal: c === 24 ? "center" : undefined };
+      cell.alignment = { vertical: "middle", horizontal: c === 23 ? "center" : undefined };
       cell.font = { name: "Calibri", size: 11, bold: false, italic: false, strike: false, color: { argb: "FF000000" } };
       if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
-      if (c === 8 || c === 9) cell.numFmt = "dd/mm/yyyy";
-      if ([2, 11, 15, 20, 22].includes(c)) cell.numFmt = "@";
+      if (c === 7 || c === 8) cell.numFmt = "dd/mm/yyyy";
+      if ([1, 10, 14, 19, 21].includes(c)) cell.numFmt = "@";
     }
-    if (fill) row.getCell(7).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
-    if (row.getCell(24).value === "No") row.getCell(24).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
+    if (fill) row.getCell(6).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
+    if (row.getCell(23).value === "No") row.getCell(23).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
   }
-  ws.autoFilter = { from: { row: 1, column: 2 }, to: { row: 1, column: H.length } };
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: H.length } };
   await saveWb(wb, `Ramadan_2027_RRs_Database_${todayISO()}.xlsx`);
 }
 
@@ -3947,7 +3947,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.83";
+const APP_VERSION = "1.84";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
