@@ -44,6 +44,7 @@
   .verbar.new, header .verbar.new { background: #c62828; color: #fff; font-size: 16px; font-weight: 800; padding: 14px 16px; line-height: 1.5;
     border-bottom: 3px solid #ff8a80; animation: verpulse 1.4s ease-in-out infinite; }
   @keyframes verpulse { 50% { filter: brightness(1.12); } }
+  .ver-chip { font-size: 11.5px; opacity: .85; white-space: nowrap; }
   .logo { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none;
     background: linear-gradient(135deg, #f5d773, var(--gold)); box-shadow: 0 6px 16px rgba(201,162,39,.35), inset 0 1px 0 rgba(255,255,255,.5); }
   .brand { flex: 1; min-width: 0; }
@@ -502,6 +503,7 @@
     <button class="btn sm" id="btnInstall" type="button" hidden>📲 تثبيت</button>
     <button class="btn sm" id="btnLang" type="button" lang="en">English</button>
     <button class="btn sm" id="btnSettings" type="button">⚙ الإعدادات</button>
+    <button class="btn sm ver-chip" id="btnVer" type="button" title="اضغط للتأكد من آخر إصدار"></button>
   </div>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" aria-selected="false" data-tab="home" id="tabHome" hidden>🏠 الرئيسية</button>
@@ -1024,7 +1026,7 @@ const EN = {
   "إجمالي التعيينات": "Total hires", "موقوفون": "Stopped", "مباشرة اليوم": "Started today", "آخر 7 أيام": "Last 7 days",
   "حساب باسم شخص آخر": "Account in another name", "لم يُرسل": "Not sent", "تقدم موسم التعيين": "Hiring season progress",
   "يوم {d} من {n}": "Day {d} of {n}", "التعيينات اليومية — آخر 21 يوم": "Daily hires — last 21 days",
-  "📲 تثبيت": "📲 Install", "✓ تم تثبيت التطبيق": "✓ App installed", "تثبيت التطبيق على الآيفون": "Install on iPhone",
+  "📲 تثبيت": "📲 Install", "✓ الإصدار {v}": "✓ Version {v}", "⚠ الإصدار {v}": "⚠ Version {v}", "جاري التحقق…": "Checking…", "✓ عندك آخر إصدار ({v})": "✓ You have the latest version ({v})", "اضغط للتأكد من آخر إصدار": "Tap to check for the latest version", "✓ تم تثبيت التطبيق": "✓ App installed", "تثبيت التطبيق على الآيفون": "Install on iPhone",
   "افتح الرابط في متصفح": "Open the link in", "اضغط زر المشاركة": "Tap the Share button", "أسفل الشاشة": "at the bottom",
   "اختر": "Choose", "إضافة إلى الشاشة الرئيسية": "Add to Home Screen", "اضغط": "Tap", "إضافة": "Add",
   "، وبيظهر التطبيق بأيقونته مع تطبيقاتك": " — the app appears with its icon among your apps", "تمام": "OK",
@@ -3809,10 +3811,15 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.72";
+const APP_VERSION = "1.73";
 let latestVersion = APP_VERSION;
+// "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
+// so a delayed (older) copy of version.json never asks an up-to-date user to "update".
+const verNum = (v) => String(v).split(".").map(n => parseInt(n, 10) || 0);
+function newerThan(a, b) { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
 function paintVersion() {
-  const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
+  const b = $("#verBar"), isNew = newerThan(latestVersion, APP_VERSION);
+  $("#btnVer").textContent = isNew ? t("⚠ الإصدار {v}", { v: APP_VERSION }) : t("✓ الإصدار {v}", { v: APP_VERSION });
   b.classList.toggle("new", isNew);
   b.style.display = isNew ? "" : "none";   // nothing shown while the app is up to date
   b.textContent = isNew ? t("⚠ نسختك قديمة ({o}) — اضغط هنا للتحديث إلى الإصدار {v} (بدون تسجيل خروج)", { o: APP_VERSION, v: latestVersion })
@@ -3820,18 +3827,30 @@ function paintVersion() {
 }
 async function checkVersion() {
   try {
-    const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
-    if (r.ok) { const v = String((await r.json()).v || ""); if (v) latestVersion = v; }
-  } catch { /* offline: keep what we have */ }
+    const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 8000);   // a slow network never hangs the app
+    const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+    clearTimeout(stop);
+    if (r.ok) { const v = String((await r.json()).v || ""); if (/^\d+(\.\d+)*$/.test(v)) latestVersion = v; }
+  } catch { /* offline or slow: keep what we have */ }
   paintVersion();
 }
+// The version at the top: tap it to check. Up to date = a short "you have the latest" note; otherwise it updates.
+$("#btnVer").onclick = async () => {
+  $("#btnVer").textContent = t("جاري التحقق…");
+  await checkVersion();
+  if (newerThan(latestVersion, APP_VERSION)) $("#verBar").click();
+  else toast(t("✓ عندك آخر إصدار ({v})", { v: APP_VERSION }));
+};
 $("#verBar").onclick = async () => {
   const typing = !$("#tab-new").hidden && [...form.elements].some(e => ["text", "tel", "email"].includes(e.type) && e.value.trim());
   if (typing && !confirm(t("فيه بيانات مكتوبة في النموذج ولم تُحفظ. تحديث الآن؟"))) return;
   $("#verBar").textContent = t("جاري التحديث…");
   try {
-    const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update();
-    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    // At most 4 seconds of clean-up, then the reload happens whatever is left.
+    await Promise.race([(async () => {
+      const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update();
+      if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    })(), new Promise(r => setTimeout(r, 4000))]);
   } catch {}
   location.replace(location.pathname + "?v=" + Date.now());
 };
