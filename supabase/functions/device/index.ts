@@ -217,7 +217,10 @@ Deno.serve(async (req) => {
       if (!claimed) return fail("code_used");
       // Each user is also put on the "started with" list of their region, so hires can name them.
       // (A Kingdom-wide manager, who follows up and does not hire, is not put on the list.)
-      const { data: st, error: eS } = inv.kingdom ? { data: null, error: null } : await db.from("staff").insert({ name, job_title: inv.role === "manager" ? "Area Manager" : "Supervisor",
+      // Someone already on the list with the same mobile and region (e.g. from the Manpower file) is linked, not added twice.
+      const { data: known, error: eK } = inv.kingdom ? { data: null, error: null } : await db.from("staff").select("id").eq("phone", p.row.phone).eq("region", region).is("removed_at", null).limit(1).maybeSingle();
+      if (eK) throw eK;
+      const { data: st, error: eS } = inv.kingdom || known ? { data: known, error: null } : await db.from("staff").insert({ name, job_title: inv.role === "manager" ? "Area Manager" : "Supervisor",
         region, district: REGION_MAIN[region], role: inv.role === "manager" ? "manager" : "supervisor", phone: p.row.phone, line_manager: inv.label ?? null }).select("id").single();
       if (eS) throw eS;
       const row = { name, ...p.row, status: "approved", role: inv.role, region, district: null, staff_id: st?.id ?? null, perms: null, kingdom: !!inv.kingdom,

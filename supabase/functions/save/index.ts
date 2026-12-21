@@ -288,6 +288,16 @@ Deno.serve(async (req) => {
         if (eO) throw eO;
         if (own && !own.removed_at && own.region === d.region) staff = own;
       }
+      if (!staff && d.phone) {
+        // Already on the list (e.g. the Almarai supervisors from the Manpower file): the same mobile in the same region.
+        const { data: byPhone, error: eP } = await db.from("staff").select("id,name,region,district").eq("phone", d.phone).eq("region", d.region).is("removed_at", null).limit(1).maybeSingle();
+        if (eP) throw eP;
+        if (byPhone) {
+          staff = byPhone;
+          const { error: eL } = await db.from("devices").update({ staff_id: byPhone.id }).eq("id", d.id);
+          if (eL) throw eL;
+        }
+      }
       if (!staff) {
         const { data: made, error: eM } = await db.from("staff").insert({ name: d.name, job_title: "Supervisor", region: d.region,
           district: REGION_MAIN[d.region as string] ?? null, role: "supervisor", phone: d.phone ?? null }).select("id,name,region,district").single();
