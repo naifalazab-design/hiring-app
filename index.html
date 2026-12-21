@@ -657,6 +657,7 @@
     <h3 class="section-title" id="listTitle">سجلات هذا الجهاز</h3>
     <div class="toolbar">
       <input type="text" id="search" placeholder="بحث بالاسم أو رقم الهوية…">
+      <select id="cityFilter" style="width:auto;min-width:150px;margin:0" aria-label="المدينة"><option value="">كل المدن</option></select>
       <button class="btn sm primary" type="button" id="btnResend">⬆ إرسال غير المُرسَل</button>
       <!-- Owner's rule (2026-12-21): the only data download is the RRs Database; the others stay hidden. -->
       <button class="btn sm mgr-only" type="button" id="btnXlsx" style="display:none">⬇ Excel</button>
@@ -943,6 +944,7 @@ const EN = {
   "معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها في الاستديو.": "The seasonal employee info (image) with the Iqama no., mobile and start date — save it to your photos.",
   "معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها مدة العمل وعدد الأيام — احفظها في الاستديو.": "The seasonal employee info after the stop (image) with the service period and days — save it to your photos.",
   "صورة المعلومات — احفظها في الاستديو.": "The info image — save it to your photos.",
+  "كل المدن": "All cities",
   "👤 تغيير المشرف": "👤 Change supervisor", "المشرف:": "Supervisor:", "المشرف الحالي:": "Current supervisor:", "لا يوجد مشرفين في هذه المنطقة": "No supervisors in this region", "✓ تم تغيير المشرف إلى {name}": "✓ Supervisor changed to {name}",
   "👤 تغيير المشرف (باشر مع)": "👤 Change supervisor (started with)", "المشرف الجديد": "New supervisor", "حفظ التغيير": "Save change",
   "💾 حفظ في الاستديو": "💾 Save to photos", "معلومات الموظف الموسمي (صورة) — احفظها في الاستديو.": "Seasonal employee info (image) — save it to your photos.",
@@ -2491,6 +2493,16 @@ async function updateCount() {
   try { $("#count").textContent = (await listRecords()).length; } catch { $("#count").textContent = (await allRecords()).length; }
 }
 $("#search").addEventListener("input", renderList);
+$("#cityFilter").addEventListener("change", renderList);
+// Owner's rule (2026-12-21): filter the records by city. The list holds only the cities that have hires (with their count).
+function fillCityFilter(recs) {
+  const sel = $("#cityFilter"), cur = sel.value, n = {};
+  for (const r of recs) if (r.district) n[r.district] = (n[r.district] || 0) + 1;
+  const codes = Object.keys(n).sort((a, b) => districtName(a).localeCompare(districtName(b), lang === "en" ? "en" : "ar"));
+  sel.innerHTML = `<option value="">${t("كل المدن")}</option>` + codes.map(c => `<option value="${c}"${c === cur ? " selected" : ""}>${escapeHtml(districtName(c) || c)} (${n[c]})</option>`).join("");
+  if (cur && !n[cur]) sel.value = "";
+  return sel.value;
+}
 
 /* ---------------- normal users: a simple list of the hires they entered ---------------- */
 // Only the name, the date and whether the person is still at work; the one action is "stop".
@@ -2519,13 +2531,15 @@ async function renderMine() {
   try { mineCache = (await callFunction("device", { action: "mine" })).employees; await pruneLocal(mineCache); } catch (e) { console.warn(e); }
   const local = await allRecords(), ids = new Set((mineCache || []).map(r => r.id));
   const q = normName($("#search").value);
+  const cityQ = fillCityFilter([...new Map([...local, ...(mineCache || [])].map(r => [r.id, r])).values()]);
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
   // Saved on the phone with no connection: shown too, until it's sent.
   const locById = new Map(local.map(r => [r.id, r]));
   const recs = [...(mineCache || local.filter(r => r.sent)).map(r => ({ ...(locById.get(r.id) || {}), ...r })), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))]
     .filter(r => !q || normName([r.name_ar, r.name_en].join(" ")).includes(q))
+    .filter(r => !cityQ || r.district === cityQ)
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
-  if (!q) $("#count").textContent = recs.length;
+  if (!q && !cityQ) $("#count").textContent = recs.length;
   if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
   box.innerHTML = recs.map(r => `
     <div class="rec emp ${r.pending ? "pend" : r.stop_date ? "off" : ""}">
@@ -2562,9 +2576,11 @@ async function renderList() {
   const all = await listRecords();
   $("#count").textContent = all.length;
   const q = $("#search").value.trim().toLowerCase();
+  const cityQ = fillCityFilter(all);
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
   const recs = all.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
-    .filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.phone, r.started_with].join(" ").toLowerCase().includes(q));
+    .filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.phone, r.started_with].join(" ").toLowerCase().includes(q))
+    .filter(r => !cityQ || r.district === cityQ);
   $("#listTitle").textContent = t("كل التعيينات") + ` (${all.length})`;
   const box = $("#records");
   if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
@@ -3904,7 +3920,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.81";
+const APP_VERSION = "1.82";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
