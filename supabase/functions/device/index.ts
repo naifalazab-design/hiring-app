@@ -496,9 +496,10 @@ Deno.serve(async (req) => {
         changed: [String(patch.status), String(patch.role ?? ""), String(patch.region ?? "")].filter(Boolean) });
       return json({ ok: true });
     }
-    if (!owner) return json({ ok: false, error: "unauthorized" });
     if (action === "plan_file_upload") {
-      // Owner only: attach the work plan (Excel, CSV or PDF, up to 10 MB). Nothing is replaced: each upload is kept.
+      // The owner or Kingdom-wide management (owner's rule, 2026-12-21): attach the work plan (Excel, CSV or PDF, up to 10 MB).
+      // Nothing is replaced: each upload is kept.
+      if (!owner && !(myDevice && region === null)) return json({ ok: false, error: "no_permission" });
       const name = String(body.name ?? "").trim().slice(0, 120);
       const ext = (name.match(/\.(xlsx|xlsm|xls|csv|pdf)$/i)?.[1] ?? "").toLowerCase();
       const m = String(body.file ?? "").match(/^data:([\w.+\/-]*);base64,([A-Za-z0-9+/=]+)$/);
@@ -510,9 +511,10 @@ Deno.serve(async (req) => {
         xls: "application/vnd.ms-excel", csv: "text/csv", pdf: "application/pdf" };
       const { error } = await db.storage.from("onboarding").upload(`plans/${Date.now()}__${b64name}.${ext}`, bytes, { contentType: TYPES[ext], upsert: false });
       if (error) throw error;
-      await db.from("audit_log").insert({ tbl: "plan_file", row_id: null, op: "UPLOAD", actor: "owner", changed: [name] });
+      await db.from("audit_log").insert({ tbl: "plan_file", row_id: null, op: "UPLOAD", actor, changed: [name] });
       return json({ ok: true });
     }
+    if (!owner) return json({ ok: false, error: "unauthorized" });
     if (action === "staff") {
       const { data, error } = await db.from("staff").select("id,name,job_title,line_manager,region,district,role,phone").is("removed_at", null).order("region").order("name");
       if (error) throw error;

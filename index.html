@@ -3351,7 +3351,7 @@ async function renderDash() {
     </div>
     <div class="panel"><h3>📎 ${t("خطة العمل")}</h3>
       <div id="planFiles" class="small" style="margin-bottom:8px">${t("جاري التحميل…")}</div>
-      ${owner ? `<button type="button" class="btn primary" id="planUp">📎 ${t("إرفاق ملف خطة العمل")}</button> <span class="small">${t("Excel أو CSV أو PDF — حتى 10 ميجا")}</span>` : ""}
+      ${owner || isKingdom() ? `<button type="button" class="btn primary" id="planUp">📎 ${t("إرفاق ملف خطة العمل")}</button> <span class="small">${t("Excel أو CSV أو PDF — حتى 10 ميجا")}</span>` : ""}
     </div>`;
   loadPlanFiles(box);
   const up = box.querySelector("#planUp");
@@ -3801,7 +3801,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.70";
+const APP_VERSION = "1.71";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
