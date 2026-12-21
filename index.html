@@ -2751,10 +2751,17 @@ async function cardImage(r) {
           ${field("المنطقة / المدينة", "Region / City", place)}
           ${field("الرقم الوظيفي", "Employee No.", r.emp_code != null ? String(r.emp_code) : "", true)}
           ${field("تاريخ المباشرة", "Start Date", r.start_date, true)}
-          ${stopped ? field("تاريخ الإيقاف", "Stop Date", r.stop_date, true) + field("مدة العمل", "Days Worked", days != null ? `${days} يوم` : "—") : ""}
           ${field("المشرف المباشر (باشر مع)", "Direct Supervisor", r.started_with)}
           ${field("المعيِّن في النظام", "Hired By", hiredBy)}
         </div>
+        ${stopped ? `<div style="margin-top:14px;background:#fbecec;border:1px solid #efc7c9;border-radius:16px;padding:14px 16px">
+          <div style="font-size:16px;font-weight:700;color:#b0383e;display:flex;justify-content:space-between;margin-bottom:10px"><span>مدة العمل الموسمي</span><span dir="ltr">Service Period</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+            ${field("من (المباشرة)", "From", r.start_date, true)}
+            ${field("إلى (الإيقاف)", "To", r.stop_date, true)}
+            ${field("عدد الأيام", "Days Worked", days != null ? String(days) : "—", true)}
+          </div>
+        </div>` : ""}
         <div style="margin-top:14px;background:#fbf7ee;border:1px solid #ecdcb8;border-radius:16px;padding:14px 16px">
           <div style="font-size:16px;font-weight:700;color:#9a7434;display:flex;justify-content:space-between;margin-bottom:10px"><span>الحساب البنكي</span><span dir="ltr">Bank Account</span></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -2765,13 +2772,17 @@ async function cardImage(r) {
         </div>
       </div>
     </div>
-    <div style="margin:0 44px 18px;border:1px solid #efc7c9;background:#fdf5f5;border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.75;color:#5b2a2d">
+    ${stopped ? `<div style="margin:0 44px 18px;border:1px solid #c5d3ea;background:#f3f6fc;border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.75;color:#1b2540">
+      <div style="font-weight:700;color:#22305a;margin-bottom:2px">إثبات مدة العمل</div>
+      <div>يُثبت هذا المستند أن الموظف الموسمي المذكور عمل لدى الشركة من تاريخ المباشرة <span dir="ltr" style="white-space:nowrap;unicode-bidi:isolate">${escapeHtml(r.start_date || "—")}</span> حتى تاريخ الإيقاف <span dir="ltr" style="white-space:nowrap;unicode-bidi:isolate">${escapeHtml(r.stop_date || "—")}</span>، بإجمالي ${days ?? "—"} يوماً، وفق ما سُجّل في نظام التعيين. وتُعد هذه المدة المرجع بين الطرفين لاحتساب مستحقات الموظف عنها، وتُحوَّل إلى الحساب البنكي المذكور أعلاه. لا يُعد هذا المستند عقد عمل ولا شهادة خبرة، ولا يُرتّب أي حق أو التزام خارج هذه المدة.</div>
+      <div dir="ltr" style="text-align:left;margin-top:6px;color:#4b5571;font-family:'Segoe UI',Arial,sans-serif;font-size:12.5px;line-height:1.55">Service record: the seasonal employee named above worked for the company from ${escapeHtml(r.start_date || "—")} to ${escapeHtml(r.stop_date || "—")}, ${days ?? "—"} days in total, as recorded in the hiring system. This period is the reference for both parties in calculating the employee's dues for it, paid to the bank account above. This is not a contract or an experience certificate, and creates no right or obligation beyond this period.</div>
+    </div>` : `<div style="margin:0 44px 18px;border:1px solid #efc7c9;background:#fdf5f5;border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.75;color:#5b2a2d">
       <div style="font-weight:700;color:#b0383e;margin-bottom:2px">إخلاء مسؤولية</div>
       <div>هذا المستند بيانات داخلية لتنظيم العمل الموسمي فقط، وليس بطاقة هوية أو بطاقة عمل، ولا يُعد عقد عمل أو إثباتاً لعلاقة عمل أو تعريفاً بالراتب، ولا يُرتّب على الشركة أي التزام أو حق للغير. لا يجوز تسليمه للموظف أو لأي جهة خارجية أو استخدامه لدى أي جهة رسمية أو بنكية. أي استخدام خارج هذا الغرض يتحمّل مسؤوليته مستخدمه وحده، وللشركة الحق في اتخاذ ما تراه من إجراءات نظامية.</div>
       <div dir="ltr" style="text-align:left;margin-top:6px;color:#7a4a4d;font-family:'Segoe UI',Arial,sans-serif;font-size:12.5px;line-height:1.55">Disclaimer: internal seasonal-work data only. This is not an ID or work card, and not a contract, proof of employment or salary certificate; it creates no obligation on the company or any right for third parties. It must not be given to the employee or any outside party, or used with any official or banking body. Any other use is solely the user's responsibility, and the company reserves its legal rights.</div>
-    </div>
+    </div>`}
     <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 44px;background:#f6f8fc;border-top:1px solid #e3e8f1;font-size:13px;color:#8a91a3">
-      <span>بيانات التعيين — سري للاستخدام الداخلي فقط · <span dir="ltr">Ref #${no}</span></span>
+      <span>${stopped ? "سجل مدة العمل الموسمي" : "بيانات التعيين — سري للاستخدام الداخلي فقط"} · <span dir="ltr">Ref #${no}</span></span>
       <span dir="ltr" style="font-family:'Segoe UI',Arial,sans-serif">Issued ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</span>
     </div>`;
   document.body.appendChild(card);
@@ -3836,7 +3847,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.77";
+const APP_VERSION = "1.78";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
