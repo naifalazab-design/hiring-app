@@ -314,7 +314,7 @@
   .btn:active:not(:disabled) { transform: translateY(1px); }
   .card h2 { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .empty::before { content: "🗂"; display: block; font-size: 30px; margin-bottom: 6px; opacity: .7; }
-  /* Employee cards: initials, a status stripe and clear meta chips */
+  /* Seasonal employee infos: initials, a status stripe and clear meta chips */
   .rec.emp { grid-template-columns: auto minmax(0, 1fr) auto; border-inline-start: 4px solid var(--ok); }
   .rec.emp.off { border-inline-start-color: var(--danger); background: linear-gradient(90deg, rgba(253,236,236,.35), #fff 40%); }
   .rec.emp.pend { border-inline-start-color: var(--warn); }
@@ -820,9 +820,9 @@
 
 <dialog id="dlgPdf">
   <form method="dialog">
-    <h3 id="pdfTitle">✓ تم الحفظ — بطاقة الموظف</h3>
+    <h3 id="pdfTitle">✓ تم الحفظ — معلومات الموظف الموسمي</h3>
     <p id="pdfWho" style="margin:0 0 6px;font-weight:700" dir="auto"></p>
-    <p class="small" id="pdfNote" style="margin:0 0 14px">بطاقة الموظف (صورة) — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف.</p>
+    <p class="small" id="pdfNote" style="margin:0 0 14px">معلومات الموظف الموسمي (صورة) — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف.</p>
     <div class="actions">
       <button class="btn primary" type="button" id="pdfGo">حفظ / مشاركة الصورة</button>
       <button class="btn" value="later">إغلاق</button>
@@ -920,13 +920,13 @@ const EN = {
   "صورة الإقامة / الهوية": "Iqama / ID photo", "صورة الحساب البنكي (الآيبان)": "Bank account (IBAN) photo",
   "الروابط صالحة لمدة 10 دقائق. لا تُرسل للموظف.": "Links are valid for 10 minutes. Never sent to the employee.",
   "لم يُعثر على هذا الموظف في النظام": "This employee wasn't found in the system",
-  "البطاقة": "Card", "بطاقة الموظف": "Employee card", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
-  "تعذر تجهيز بطاقة الموظف": "Couldn't prepare the employee card",
-  "✓ تم الحفظ — بطاقة الموظف": "✓ Saved — employee card",
-  "⛔ تم الإيقاف — أرسل البطاقة للمشرف": "⛔ Stopped — send the card to the supervisor",
-  "بطاقة الموظف (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف.": "The employee card (image) with the Iqama no., mobile and start date — save it on your phone or send it to your number. Never sent to the employee.",
-  "بطاقة الموظف بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.": "The employee card after the stop (image) with the start and stop dates — send it to the responsible supervisor {sup}. Never sent to the employee.",
-  "صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.": "The card image — save it or send it to the responsible supervisor. Never sent to the employee.",
+  "المعلومات": "Info", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
+  "تعذر تجهيز معلومات الموظف الموسمي": "Couldn't prepare the seasonal employee info",
+  "✓ تم الحفظ — معلومات الموظف الموسمي": "✓ Saved — employee card",
+  "⛔ تم الإيقاف — أرسل المعلومات للمشرف": "⛔ Stopped — send the info to the supervisor",
+  "معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف.": "The seasonal employee info (image) with the Iqama no., mobile and start date — save it on your phone or send it to your number. Never sent to the employee.",
+  "معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.": "The seasonal employee info after the stop (image) with the start and stop dates — send it to the responsible supervisor {sup}. Never sent to the employee.",
+  "صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.": "The info image — save it or send it to the responsible supervisor. Never sent to the employee.",
   "القناة": "Channel", "— اختر القناة —": "— Choose channel —", "MT — أسواق حديثة": "MT — Modern trade", "TT — بقالات": "TT — Traditional trade", "WH — جملة": "WH — Wholesale", "لم يتم اختيار القناة (MT / TT / WH)": "No channel chosen (MT / TT / WH)",
   "تنزيل الخطة مع الفعلي (Excel)": "Download plan vs actual (Excel)", "جاري تجهيز الملف…": "Preparing the file…",
   "بيانات التعيين — موسم رمضان 2027": "Hiring Records — Ramadan 2027 Season", "سري — للاستخدام الداخلي فقط": "Confidential — internal use only",
@@ -1110,7 +1110,7 @@ const EN = {
   "مقفل — التعديل للمالك فقط": "Locked — owner only", "مفتوح لمن عنده صلاحية التعديل": "Open to users allowed to edit",
   "الإيقاف يُسجّل مرة وحدة": "A stop is set once", "نعم — التغيير للمالك فقط": "Yes — only the owner changes it", "لا — يمكن تعديله ضمن المهلة": "No — can be changed within the grace period",
   "👥 الصلاحيات الافتراضية لكل مستوى": "👥 Default permissions per level", "تنطبق على كل مستخدم ما عدّلت صلاحياته بشكل خاص من تبويب الأجهزة.": "Apply to every user you haven't customised in the Devices tab.",
-  "البند": "Item", "حسب المستوى": "Level default", "🪪 بطاقة الموظف (صورة) بعد الحفظ والإيقاف": "🪪 Employee card (image) after saving and stopping",
+  "البند": "Item", "حسب المستوى": "Level default", "🪪 معلومات الموظف الموسمي (صورة) بعد الحفظ والإيقاف": "🪪 Seasonal employee info (image) after saving and stopping",
   "🖼 فتح صور الإقامة والآيبان من الباركود": "🖼 Open the Iqama and IBAN photos from the QR code", "📊 لوحة المتابعة والتقارير": "📊 Dashboard and reports",
   "🗺 يشوف كل موظفي منطقته (وليس فقط اللي أدخلهم)": "🗺 Sees all hires in their region (not only their own)",
   "التعديل والأهداف لمستوى الإدارة فقط.": "Editing and targets are for management only.", "«حسب المستوى» = يتبع الإعدادات الافتراضية في إعدادات النظام.": "“Level default” follows the defaults in System settings.",
@@ -1749,7 +1749,7 @@ function renderDevices(devs) {
 // [key, label, management only]. The server enforces the same list.
 const PERM_ITEMS = [
   ["gps", "📍 تحديد الموقع (GPS) عند حفظ موظف جديد", false],
-  ["pdf", "🪪 بطاقة الموظف (صورة) بعد الحفظ والإيقاف", false],
+  ["pdf", "🪪 معلومات الموظف الموسمي (صورة) بعد الحفظ والإيقاف", false],
   ["docs", "🖼 فتح صور الإقامة والآيبان من الباركود", false],
   ["stop", "⛔ إيقاف الموظفين", false],
   ["dash", "📊 لوحة المتابعة والتقارير", false],
@@ -2249,7 +2249,7 @@ form.addEventListener("submit", async (ev) => {
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? (rec.route_no ? "✓ تم حفظ وإرسال {name} — رقم خط السير {r}" : "✓ تم حفظ وإرسال {name}") : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name, r: rec.route_no }));
-  if (res.ok && !prev) offerPdf(rec);   // new hire: the employee card image for the person who entered it (never sent to the employee)
+  if (res.ok && !prev) offerPdf(rec);   // new hire: the seasonal employee info image for the person who entered it (never sent to the employee)
 });
 
 /* ---------------- refusals: shown in red, with every reason ---------------- */
@@ -2402,6 +2402,7 @@ async function sendRecord(rec) {
     });
     if (out?.target) showTarget(out.target);
     if (out?.route_no) rec.route_no = out.route_no;   // the route number the server gave this hire (27RAM0001…)
+    if (out?.emp_code != null) rec.emp_code = out.emp_code;   // the employee no. (270001…), shown on the card
     const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded, holder_uploaded: !!holder_image || !!rec.holder_uploaded };
     await putRecord(canSeeAll() ? done : slim(done));   // normal users keep no photos or details on the phone
     return { ok: true };
@@ -2473,7 +2474,7 @@ $("#search").addEventListener("input", renderList);
 /* ---------------- normal users: a simple list of the hires they entered ---------------- */
 // Only the name, the date and whether the person is still at work; the one action is "stop".
 // No contracts, photos or personal details are shown (or kept on the phone once sent).
-const slim = (r) => ({ id: r.id, route_no: r.route_no, name_ar: r.name_ar, name_en: r.name_en, id_number: r.id_number, start_date: r.start_date, stop_date: r.stop_date,
+const slim = (r) => ({ id: r.id, route_no: r.route_no, emp_code: r.emp_code, name_ar: r.name_ar, name_en: r.name_en, id_number: r.id_number, start_date: r.start_date, stop_date: r.stop_date,
   started_with: r.started_with, staff_id: r.staff_id, district: r.district, created_at: r.created_at, sent: true, id_uploaded: true, bank_uploaded: true, holder_uploaded: true });
 async function slimLocal() {
   for (const r of await allRecords()) if (r.sent && (r.id_image || r.bank_image || r.holder_image || r.iban || r.phone)) await putRecord(slim(r));
@@ -2516,11 +2517,11 @@ async function renderMine() {
         <div class="meta">${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span> ` : ""}<span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t(r.stop_type === "replaced" ? "، وتم استبداله بتاريخ {d}." : "، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("البطاقة")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
+      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("المعلومات")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
     </div>`).join("");
   box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
-    offerCard(r, t("بطاقة الموظف"), t("صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف."));
+    offerCard(r, t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف."));
   });
   box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => replaceHire(recs.find(x => x.id === b.dataset.mrep)));
   box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
@@ -2565,7 +2566,7 @@ async function renderList() {
         </div>
       </div>
       <div class="actions">
-        ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("البطاقة")}</button>` : ""}
+        ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("المعلومات")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
         ${r.stop_date || !mayStop(r) ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${canReplace(r) ? `<button class="btn sm gold" data-rep="${r.id}">${t("🔄 استبدال")}</button>` : ""}
@@ -2599,7 +2600,7 @@ async function renderList() {
     await putRecord({ ...loc, ...r, bank_holder_differs: (r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true, holder_uploaded: true });
     editRecord(r.id);
   });
-  box.querySelectorAll("[data-lcard]").forEach(b => b.onclick = () => offerCard(find(b.dataset.lcard), t("بطاقة الموظف"), t("صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.")));
+  box.querySelectorAll("[data-lcard]").forEach(b => b.onclick = () => offerCard(find(b.dataset.lcard), t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.")));
   box.querySelectorAll("[data-lpdf]").forEach(b => b.onclick = () => pdfEmployees([find(b.dataset.lpdf)]));
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
@@ -2683,44 +2684,34 @@ function offerFile(file, who, title, note) {
   $("#dlgPdf").showModal();
 }
 const whoLine = (r) => (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
-// Right after saving a new hire: the employee card image for the person who entered it (never sent to the employee).
+// Right after saving a new hire: the seasonal employee info image for the person who entered it (never sent to the employee).
 function offerPdf(r) {
   if (!can("pdf")) return;
-  return offerCard(r, t("✓ تم الحفظ — بطاقة الموظف"),
-    t("بطاقة الموظف (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف."));
+  return offerCard(r, t("✓ تم الحفظ — معلومات الموظف الموسمي"),
+    t("معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف."));
 }
 // Right after a stop: the card with the stop date, to send to the responsible supervisor.
 function offerStopNotice(r) {
   if (!can("pdf")) return;
-  return offerCard(r, t("⛔ تم الإيقاف — أرسل البطاقة للمشرف"),
-    t("بطاقة الموظف بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.", { sup: supName(r) }));
+  return offerCard(r, t("⛔ تم الإيقاف — أرسل المعلومات للمشرف"),
+    t("معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.", { sup: supName(r) }));
 }
 /* ---------------- employee card: a PNG image (not a PDF) ---------------- */
-// Rule: the card never shows who entered the hire, the user, the supervisor or "started with".
-// It shows the employee's own details (name, Iqama no., mobile…), status, dates and a QR code with the same details.
+// The card goes to the responsible supervisor, never to the employee. Since 2026-12-21 (owner) it shows the employee's
+// details, the employee no., the direct supervisor, who entered the hire and the bank account, plus a QR code to the photos.
 const CARD_FONT = "'Noto Kufi Arabic','IBM Plex Sans Arabic',Tahoma,sans-serif";
 async function cardImage(r) {
-  await Promise.all([
-    window.html2canvas || loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"),
-    window.qrcode || loadScript("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js").catch(() => null),
-  ]);
+  if (!window.html2canvas) await loadScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
   try { await document.fonts?.ready; } catch {}
   const stopped = !!r.stop_date;
   const region = r.region || DISTRICTS.find(x => x[0] === r.district)?.[1];
   const place = placeName(region, r.district) || "—";
   const days = r.start_date ? isoDays(r.start_date, r.stop_date || todayISO()) + 1 : null;
   const no = String(r.id || "").replace(/-/g, "").slice(0, 8).toUpperCase() || "—";
-  const ch = r.channel ? `${r.channel}${CHANNELS[r.channel] ? " — " + CHANNELS[r.channel][1] : ""}` : "—";
-  // QR: a link to this hire's uploaded Iqama and bank photos in the app. The photos open only on an approved
-  // phone allowed to see this hire (the owner, the phone that entered it, or management of its region).
-  let qr = "";
-  if (window.qrcode && r.id) {
-    try {
-      const q = qrcode(0, "M");
-      q.addData(`${location.origin}${location.pathname}?doc=${r.id}`);
-      q.make(); qr = q.createDataURL(5, 0);
-    } catch (e) { console.warn(e); }
-  }
+  // Owner, 2026-12-21: no channel; show the direct supervisor ("started with"), who entered the hire, the bank account and the employee no.
+  const hiredBy = r.supervisor || getSetting("supervisor") || "";
+  const iban = String(r.iban || "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim();
+  // Owner, 2026-12-21: no QR code on the sheet.
   const sky = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='130'><g fill='#f3e2b8'><circle cx='20' cy='24' r='1.3'/><circle cx='80' cy='70' r='1' opacity='.7'/><circle cx='140' cy='18' r='1.5'/><circle cx='186' cy='92' r='1' opacity='.6'/><circle cx='50' cy='110' r='1.1' opacity='.8'/><circle cx='222' cy='44' r='1.2' opacity='.8'/><circle cx='112' cy='104' r='.9' opacity='.6'/></g></svg>`);
   const moon = `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e6c98d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg>`;
   const field = (ar, en, v, ltr) => `<div style="background:#f6f8fc;border:1px solid #e3e8f1;border-radius:14px;padding:12px 16px">
@@ -2732,12 +2723,12 @@ async function cardImage(r) {
   const card = document.createElement("div");
   card.dir = "rtl";
   card.className = "emp-card";
-  card.style.cssText = `position:fixed;left:-12000px;top:0;width:1080px;background:#fff;border-radius:28px;overflow:hidden;font-family:${CARD_FONT};color:#1b2540;box-shadow:0 0 0 1px #e3e8f1`;
+  card.style.cssText = `position:fixed;left:-12000px;top:0;width:900px;background:#fff;border-radius:28px;overflow:hidden;font-family:${CARD_FONT};color:#1b2540;box-shadow:0 0 0 1px #e3e8f1`;
   card.innerHTML = `
     <div style="position:relative;height:150px;background:url(&quot;${sky}&quot;),linear-gradient(160deg,#18213b 0%,#22305a 60%,#2b3d6b 100%);background-size:240px 130px,auto;display:flex;align-items:center;justify-content:space-between;padding:0 44px;color:#fff">
       <div style="display:flex;align-items:center;gap:18px">
         <div style="width:66px;height:66px;border-radius:50%;border:1.5px solid rgba(195,154,82,.7);display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06)">${moon}</div>
-        <div><div style="font-size:32px;font-weight:700">بطاقة موظف</div><div dir="ltr" style="font-size:16px;color:#e6c98d;text-align:right">EMPLOYEE CARD</div></div>
+        <div><div style="font-size:30px;font-weight:700">معلومات موظف موسمي</div><div dir="ltr" style="font-size:16px;color:#e6c98d;text-align:right">SEASONAL EMPLOYEE INFORMATION</div></div>
       </div>
       <div style="text-align:left"><div style="font-size:20px;font-weight:700;color:#e6c98d">موسم رمضان 2027</div><div dir="ltr" style="font-size:15px;color:rgba(255,255,255,.75)">Ramadan Season 2027</div></div>
       <div style="position:absolute;inset-inline:0;bottom:0;height:4px;background:linear-gradient(90deg,transparent,#c39a52 15%,#c39a52 85%,transparent)"></div>
@@ -2758,22 +2749,29 @@ async function cardImage(r) {
           ${field("رقم الجوال", "Mobile No.", r.phone, true)}
           ${field("الجنسية", "Nationality", r.nationality)}
           ${field("المنطقة / المدينة", "Region / City", place)}
-          ${field("القناة", "Channel", ch)}
+          ${field("الرقم الوظيفي", "Employee No.", r.emp_code != null ? String(r.emp_code) : "", true)}
           ${field("تاريخ المباشرة", "Start Date", r.start_date, true)}
           ${stopped ? field("تاريخ الإيقاف", "Stop Date", r.stop_date, true) + field("مدة العمل", "Days Worked", days != null ? `${days} يوم` : "—") : ""}
+          ${field("المشرف المباشر (باشر مع)", "Direct Supervisor", r.started_with)}
+          ${field("المعيِّن في النظام", "Hired By", hiredBy)}
         </div>
-      </div>
-      <div style="width:230px;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:6px">
-        ${qr ? `<div style="background:#fff;border:1px solid #e3e8f1;border-radius:18px;padding:14px"><img src="${qr}" style="width:196px;height:196px;image-rendering:pixelated;display:block"></div>
-        <div style="font-size:14px;color:#6b7388;text-align:center;line-height:1.6">امسح الرمز لعرض صورة الإقامة والحساب البنكي<br><span dir="ltr">Scan for the Iqama &amp; bank photos</span><br><span style="font-size:12px;color:#9aa1b2">من جهاز مخوّل فقط · Authorized devices only</span></div>` : ""}
-        <div style="margin-top:auto;text-align:center;border-top:1px dashed #d7dce7;padding-top:10px;width:100%">
-          <div style="font-size:13px;color:#6b7388">رقم البطاقة · Card No.</div>
-          <div dir="ltr" style="font-size:22px;font-weight:700;letter-spacing:2px;color:#9a7434;font-family:'Segoe UI',Arial,sans-serif">#${no}</div>
+        <div style="margin-top:14px;background:#fbf7ee;border:1px solid #ecdcb8;border-radius:16px;padding:14px 16px">
+          <div style="font-size:16px;font-weight:700;color:#9a7434;display:flex;justify-content:space-between;margin-bottom:10px"><span>الحساب البنكي</span><span dir="ltr">Bank Account</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            ${field("اسم البنك", "Bank", r.bank_name)}
+            ${field("اسم صاحب الحساب", "Account Holder", r.bank_holder)}
+            <div style="grid-column:1/-1">${field("رقم الآيبان", "IBAN", iban, true)}</div>
+          </div>
         </div>
       </div>
     </div>
+    <div style="margin:0 44px 18px;border:1px solid #efc7c9;background:#fdf5f5;border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.75;color:#5b2a2d">
+      <div style="font-weight:700;color:#b0383e;margin-bottom:2px">إخلاء مسؤولية</div>
+      <div>هذا المستند بيانات داخلية لتنظيم العمل الموسمي فقط، وليس بطاقة هوية أو بطاقة عمل، ولا يُعد عقد عمل أو إثباتاً لعلاقة عمل أو تعريفاً بالراتب، ولا يُرتّب على الشركة أي التزام أو حق للغير. لا يجوز تسليمه للموظف أو لأي جهة خارجية أو استخدامه لدى أي جهة رسمية أو بنكية. أي استخدام خارج هذا الغرض يتحمّل مسؤوليته مستخدمه وحده، وللشركة الحق في اتخاذ ما تراه من إجراءات نظامية.</div>
+      <div dir="ltr" style="text-align:left;margin-top:6px;color:#7a4a4d;font-family:'Segoe UI',Arial,sans-serif;font-size:12.5px;line-height:1.55">Disclaimer: internal seasonal-work data only. This is not an ID or work card, and not a contract, proof of employment or salary certificate; it creates no obligation on the company or any right for third parties. It must not be given to the employee or any outside party, or used with any official or banking body. Any other use is solely the user's responsibility, and the company reserves its legal rights.</div>
+    </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 44px;background:#f6f8fc;border-top:1px solid #e3e8f1;font-size:13px;color:#8a91a3">
-      <span>بيانات التعيين — سري للاستخدام الداخلي</span>
+      <span>بيانات التعيين — سري للاستخدام الداخلي فقط · <span dir="ltr">Ref #${no}</span></span>
       <span dir="ltr" style="font-family:'Segoe UI',Arial,sans-serif">Issued ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</span>
     </div>`;
   document.body.appendChild(card);
@@ -2814,7 +2812,7 @@ async function openDocs(id) {
 }
 async function offerCard(r, title, note) {
   let file;
-  try { file = await cardImage(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز بطاقة الموظف")); }
+  try { file = await cardImage(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز معلومات الموظف الموسمي")); }
   offerFile(file, whoLine(r), title, note);
 }
 /* ---------------- replace a new hire ---------------- */
@@ -3838,7 +3836,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.76";
+const APP_VERSION = "1.77";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

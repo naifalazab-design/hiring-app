@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
     if (action === "mine") {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("employees").select("id,route_no,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,district,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status")
+      const { data, error } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,supervisor,district,region,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,bank_name,bank_holder,iban")
         .eq("device_id", dev.id).order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });

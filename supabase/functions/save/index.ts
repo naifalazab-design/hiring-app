@@ -442,8 +442,8 @@ Deno.serve(async (req) => {
     if (holder_image && otherHolder) row.holder_id_image_path = await upload(record.id, "holder", holder_image);
 
     if (row.stop_date !== (cur?.stop_date ?? null)) row.stop_type = row.stop_date ? (cur?.stop_type === "replaced" ? "replaced" : "stop") : null;
-    const { data: saved, error } = cur ? await db.from("employees").update(row).eq("id", record.id).select("route_no").single()
-      : await db.from("employees").insert(row).select("route_no").single();
+    const { data: saved, error } = cur ? await db.from("employees").update(row).eq("id", record.id).select("route_no,emp_code").single()
+      : await db.from("employees").insert(row).select("route_no,emp_code").single();
     if (error?.code === "2200H") return json({ ok: false, error: "route_full" });   // all 5000 route numbers are used
     if (error) throw error;
     if (replaces) {
@@ -451,7 +451,7 @@ Deno.serve(async (req) => {
       if (e5) throw e5;
     }
     const showTarget = !who.device || (who.device.role === "manager" && can!.dash);
-    return json({ ok: true, route_no: saved?.route_no ?? null, target: showTarget ? await targetFor(row.region as string, row.district as string | null) : null });
+    return json({ ok: true, route_no: saved?.route_no ?? null, emp_code: saved?.emp_code ?? null, target: showTarget ? await targetFor(row.region as string, row.district as string | null) : null });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: "server_error" });
