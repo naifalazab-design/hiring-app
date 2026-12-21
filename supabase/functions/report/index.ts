@@ -2,8 +2,8 @@
 // project's Gmail account asks this function for the e-mails to send, one per region:
 //  - To: that region's manager(s); CC: the project team; BCC: the owner. Recipients live in report_recipients
 //    (server only, never in this public code). A region with no manager yet goes to the CC list.
-//  - Attached: the region's full, up-to-date RRs Database (same columns as the app), English; Hired in the last 24 hours in green,
-//    Terminated in the last 24 hours in red. The e-mail is formal English with a short subject.
+//  - Attached: the region's full, up-to-date RRs Database (same columns as the app, no title line), English; Hired in the last 24 hours in green,
+//    Terminated in the last 24 hours in red. The e-mail is formal English with a short subject and no data in the body.
 // The script proves itself with a key; only the key's hash is stored (report_config). Nothing is sent to hired employees.
 // demo: true = the same e-mail with made-up rows, sent to the BCC list only (to check the look).
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -28,7 +28,7 @@ const CITY: Record<string, string> = {
   jeddah_south: "Jeddah South", haram_makkah_east: "Haram - Makkah East", khamis: "Khamis Mushait", muhail: "Muhail", namas: "Namas", bisha: "Bisha",
   darb: "Darb", baljurashi: "Baljurashi", mikhwah: "Mikhwah", qunfudah: "Qunfudah", sharurah: "Sharurah", wadi_dawasir: "Wadi Dawasir",
 };
-const NAVY = "FF0B2545", GOLD = "FFC9A227", GREEN = "FFC6F6D5", RED = "FFFECACA", GREY = "FFF1F5F9";
+const NAVY = "FF0B2545", GOLD = "FFC9A227", GREEN = "FFC6F6D5", RED = "FFFECACA";
 const LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
 
 async function sha256(s: string) {
@@ -48,23 +48,30 @@ const nice = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7
 const RRS_HEAD = ["", "ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
   "SPV Name", "SPV Mobile", "Hi Has Baladyah cards", "Baladyah Card Status", "JobTitle", "Iban Name", "Iban Number", "Bank Name", "Account holder ID number",
   "Iban Owner Name", "Account in Employee's Name"];
-async function buildFile(title: string, recs: Emp[], spv: Record<string, { name: string; phone: string | null }>, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean) {
+// Owner's notes on the file (2026-12-21): nationality and bank name in English.
+const NATION: [RegExp, string][] = [
+  [/سعود/, "Saudi Arabia"], [/مصر/, "Egypt"], [/سوري/, "Syria"], [/لبنان/, "Lebanon"], [/فلسطين/, "Palestine"], [/أردن|اردن/, "Jordan"], [/يمن/, "Yemen"],
+  [/سودان/, "Sudan"], [/عراق/, "Iraq"], [/مغرب/, "Morocco"], [/تونس/, "Tunisia"], [/جزائر/, "Algeria"], [/ليبي/, "Libya"], [/كويت/, "Kuwait"], [/بحرين/, "Bahrain"],
+  [/قطر/, "Qatar"], [/إمارات|امارات/, "United Arab Emirates"], [/عمان|عُمان/, "Oman"], [/موريتاني/, "Mauritania"], [/صومال/, "Somalia"], [/جيبوتي/, "Djibouti"],
+  [/جزر القمر/, "Comoros"], [/باكستان/, "Pakistan"], [/هند/, "India"], [/بنغلاد|بنجلاد/, "Bangladesh"], [/فلبين/, "Philippines"], [/إندونيسي|اندونيسي/, "Indonesia"],
+  [/نيبال/, "Nepal"], [/سريلانك/, "Sri Lanka"], [/أفغان|افغان/, "Afghanistan"], [/إثيوبي|اثيوبي/, "Ethiopia"], [/إريتري|اريتري/, "Eritrea"], [/نيجيري/, "Nigeria"],
+  [/تشاد/, "Chad"], [/ترك/, "Turkey"], [/ميانمار|بورم/, "Myanmar"], [/كيني/, "Kenya"], [/أوغند|اوغند/, "Uganda"],
+];
+const BANKS: [RegExp, string][] = [
+  [/راجحي|rajhi/i, "Al Rajhi Bank"], [/أهلي|اهلي|الوطني السعودي|snb|ncb/i, "Saudi National Bank (SNB)"], [/رياض|riyad/i, "Riyad Bank"],
+  [/إنماء|انماء|inma/i, "Alinma Bank"], [/بلاد|bilad/i, "Bank Albilad"], [/جزيرة|jazira/i, "Bank AlJazira"], [/العربي الوطني|arab national|anb/i, "Arab National Bank"],
+  [/فرنسي|fransi/i, "Banque Saudi Fransi"], [/الأول|الاول|ساب|sab\b|awwal/i, "Saudi Awwal Bank (SAB)"], [/الاستثمار|investment|saib/i, "Saudi Investment Bank"],
+  [/الخليج الدولي|gulf international|gib/i, "Gulf International Bank"], [/stc/i, "STC Bank"], [/d360|دال/i, "D360 Bank"], [/الإمارات دبي|emirates nbd/i, "Emirates NBD"],
+];
+const toEn = (v: unknown, map: [RegExp, string][]) => { const s = String(v ?? "").trim(); if (!s || !/[\u0600-\u06FF]/.test(s)) return s; return map.find(([re]) => re.test(s))?.[1] ?? s; };
+async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone: string | null }>, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean) {
   const wb = new ExcelJS.Workbook(); wb.creator = "Ramadan Seasonal HC"; wb.created = new Date();
-  const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 2, showGridLines: false }] });
+  // Owner's note: no title line; the sheet starts with the column headers (row 1).
+  const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
   const H = RRS_HEAD;
-  ws.columns = [3, 14, 10, 13, 28, 28, 11, 12, 12, 14, 13, 10, 13, 24, 13, 14, 14, 14, 30, 28, 20, 18, 30, 18].map((w) => ({ width: w }));
+  ws.columns = [3, 14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18].map((w) => ({ width: w }));
   const nNew = recs.filter(isNew).length, nStop = recs.filter(isStop).length, onDuty = recs.filter((r) => !r.stop_date).length;
-  ws.mergeCells(1, 2, 1, H.length);
-  const t = ws.getCell(1, 2);
-  t.value = { richText: [
-    { text: `${title}   |   OnDuty: ${onDuty}   |   `, font: { bold: true, size: 12, color: { argb: NAVY } } },
-    { text: `  Hired (last 24h): ${nNew}  `, font: { bold: true, size: 12, color: { argb: "FF15803D" } } },
-    { text: "   |   ", font: { bold: true, size: 12, color: { argb: NAVY } } },
-    { text: `  Terminated (last 24h): ${nStop}  `, font: { bold: true, size: 12, color: { argb: "FFB91C1C" } } },
-    { text: "   (green row = Hired, red row = Terminated, in the last 24 hours)", font: { italic: true, size: 10, color: { argb: "FF64748B" } } },
-  ] };
-  ws.getRow(1).height = 24;
-  const head = ws.getRow(2); head.values = H; head.height = 32;
+  const head = ws.getRow(1); head.values = H; head.height = 32;
   head.eachCell((c: any, col: number) => {
     const bank = col >= 19 && col <= 24;
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 22 ? "FFFFFF00" : "FFE6C619") : NAVY } };
@@ -77,57 +84,47 @@ async function buildFile(title: string, recs: Emp[], spv: Record<string, { name:
   const rank = (r: Emp) => isStop(r) ? 1 : isNew(r) ? 0 : 2;
   const rows = [...recs].sort((a, b) => rank(a) - rank(b) || (a.start_date || "").localeCompare(b.start_date || "") || (a.route_no || "").localeCompare(b.route_no || ""));
   for (const r of rows) {
-    const s = spv[r.device_id] ?? { name: r.supervisor || "", phone: "" };
-    const row = ws.addRow(["", r.id_number || "", r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", r.stop_date ? "Terminate" : "OnDuty",
-      D0(r.start_date), D0(r.stop_date), r.nationality || "", r.phone || "", REGIONS.find((x) => x[0] === r.region)?.[2] ?? "", CITY[r.district] ?? "",
-      s.name, s.phone || "", r.baladiya_card || "", r.baladiya_status || "", r.job_title || "", r.bank_holder || "", r.iban || "", r.bank_name || "",
-      other(r) ? r.holder_id_number || "" : r.id_number || "", other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
+    // Owner's note: SPV Name / SPV Mobile = the person the employee started with ("started with"), from the staff list.
+    const s = spv[r.staff_id] ?? { name: r.started_with || r.supervisor || "", phone: "" };
+    const row = ws.addRow(["", String(r.id_number || ""), r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", r.stop_date ? "Terminate" : "OnDuty",
+      D0(r.start_date), D0(r.stop_date), toEn(r.nationality, NATION), String(r.phone || ""), REGIONS.find((x) => x[0] === r.region)?.[2] ?? "", CITY[r.district] ?? "",
+      r.started_with || s.name, String(s.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "", r.bank_holder || "", r.iban || "", toEn(r.bank_name, BANKS),
+      String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
       r.bank_holder ? (other(r) ? "No" : "Yes") : ""]);
     const fill = isStop(r) ? RED : isNew(r) ? GREEN : null;   // hired and terminated the same day: red
     row.height = 20;
     for (let c = 1; c <= H.length; c++) {
       const cell = row.getCell(c);
       cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
-      cell.alignment = { vertical: "middle" };
+      cell.alignment = { vertical: "middle", horizontal: c === 24 ? "center" : undefined };
+      // A plain font on every cell (no strikethrough, bold or italic), set cell by cell rather than per column.
+      cell.font = { name: "Calibri", size: 11, bold: false, italic: false, strike: false, color: { argb: "FF000000" } };
       if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
+      if (c === 8 || c === 9) cell.numFmt = "dd/mm/yyyy";
+      if ([2, 11, 15, 20, 22].includes(c)) cell.numFmt = "@";   // IDs, mobiles and IBANs stay text (keeps the leading 0)
     }
-    if (fill) row.getCell(7).font = { bold: true, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
-    if (row.getCell(24).value === "No") row.getCell(24).font = { bold: true, color: { argb: "FFB91C1C" } };
+    if (fill) row.getCell(7).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
+    if (row.getCell(24).value === "No") row.getCell(24).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
   }
-  for (const c of [2, 20, 22]) ws.getColumn(c).numFmt = "@";
-  ws.getColumn(8).numFmt = ws.getColumn(9).numFmt = "dd/mm/yyyy";
-  ws.getColumn(24).alignment = { horizontal: "center" };
-  ws.autoFilter = { from: { row: 2, column: 2 }, to: { row: 2, column: H.length } };
+  ws.autoFilter = { from: { row: 1, column: 2 }, to: { row: 1, column: H.length } };
   return { b64: encodeBase64(new Uint8Array(await wb.xlsx.writeBuffer())), nNew, nStop, onDuty };
 }
 
-const TD = "padding:4px 10px;border:1px solid #d5dce6";
-const listHtml = (title: string, color: string, rs: Emp[], date: (r: Emp) => string) => rs.length ? `<p style="margin:16px 0 6px;font-weight:bold;color:${color}">${title} (${rs.length})</p>
-<table style="border-collapse:collapse;font-size:13px"><tr style="background:#0b2545;color:#fff"><th style="${TD}">JR Name</th><th style="${TD}">Name</th><th style="${TD}">Region</th><th style="${TD}">City</th><th style="${TD}">Date</th></tr>
-${rs.map((r) => `<tr><td style="${TD}">${esc(r.route_no)}</td><td style="${TD}">${esc(r.name_en || r.name_ar)}</td><td style="${TD}">${esc(REGIONS.find((x) => x[0] === r.region)?.[2] ?? "")}</td><td style="${TD}">${esc(CITY[r.district] ?? "")}</td><td style="${TD}">${esc(date(r))}</td></tr>`).join("")}</table>` : "";
-
-// The e-mail (owner's rule, 2026-12-21): formal, in English, short subject, no emojis or test markers.
-function mail(scopeEn: string, day: string, recs: Emp[], f: { nNew: number; nStop: number; onDuty: number }, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean) {
+// The e-mail (owner's rules, 2026-12-21): formal English, short subject, and no data in the body (all of it is in the file).
+function mail(scopeEn: string, day: string) {
   const subject = `Daily Hiring Report - ${scopeEn} - ${nice(day)}`;
   const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px;color:#0b2545;line-height:1.5">
 <p>Dear Team,</p>
-<p>Please find attached the updated RRs Database for <b>${esc(scopeEn)}</b> as of 6:00 PM, ${nice(day)}.</p>
-<table style="border-collapse:collapse;font-size:14px;margin:6px 0">
-<tr><td style="${TD}">OnDuty</td><td style="${TD};text-align:center"><b>${f.onDuty}</b></td></tr>
-<tr><td style="${TD};color:#15803d">Hired (last 24 hours)</td><td style="${TD};text-align:center;color:#15803d"><b>${f.nNew}</b></td></tr>
-<tr><td style="${TD};color:#b91c1c">Terminated (last 24 hours)</td><td style="${TD};text-align:center;color:#b91c1c"><b>${f.nStop}</b></td></tr></table>
-${listHtml("Hired", "#15803d", recs.filter(isNew), (r) => r.start_date || "")}${listHtml("Terminated", "#b91c1c", recs.filter(isStop), (r) => r.stop_date || "")}
-<p style="margin-top:16px">In the attached file, green rows are Hired and red rows are Terminated in the last 24 hours.</p>
-<p>Best regards,<br>Ramadan Seasonal HC</p>
-<p style="color:#64748b;font-size:12px">Confidential - for internal use only.</p></div>`;
-  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 6:00 PM, ${nice(day)}.\n\nOnDuty: ${f.onDuty}\nHired (last 24 hours): ${f.nNew}\nTerminated (last 24 hours): ${f.nStop}\n\nIn the attached file, green rows are Hired and red rows are Terminated in the last 24 hours.\n\nBest regards,\nRamadan Seasonal HC\n\nConfidential - for internal use only.`;
+<p>Please find attached the updated RRs Database for ${esc(scopeEn)} as of 6:00 PM, ${nice(day)}.</p>
+<p>Best regards,<br>Ramadan Seasonal HC</p></div>`;
+  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 6:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC`;
   return { subject, html, text };
 }
 
 function demoRows(region: string): Emp[] {
   const today = saDate(Date.now()), now = new Date().toISOString(), old = new Date(Date.now() - 5 * 864e5).toISOString();
   const base = { region, district: region === "central" ? "riyadh" : region === "west" ? "jeddah" : region === "east" ? "dammam" : "asir", nationality: "DEMO", phone: "0500000000",
-    job_title: "Retail Rep", baladiya_card: "No", bank_name: "DEMO BANK", iban: "SA0000000000000000000000", bank_holder_differs: false, device_id: null, supervisor: "DEMO" };
+    job_title: "Retail Rep", baladiya_card: "No", bank_name: "DEMO BANK", iban: "SA0000000000000000000000", bank_holder_differs: false, device_id: null, staff_id: null, started_with: "DEMO", supervisor: "DEMO" };
   return [
     { ...base, route_no: "27RAM-DEMO1", name_en: "DEMO HIRED", name_ar: "تجربة", bank_holder: "DEMO HIRED", id_number: "0000000001", start_date: today, created_at: now, stop_date: null },
     { ...base, route_no: "27RAM-DEMO2", name_en: "DEMO TERMINATED", name_ar: "تجربة", bank_holder: "DEMO TERMINATED", id_number: "0000000002", start_date: saDate(old), created_at: old, stop_date: today, stopped_at: now },
@@ -149,12 +146,13 @@ Deno.serve(async (req) => {
     if (e1) throw e1;
     const cc = (people ?? []).filter((p) => p.kind === "cc").map((p) => p.email);
     const bcc = (people ?? []).filter((p) => p.kind === "bcc").map((p) => p.email);
-    const { data: all, error: e2 } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,nationality,phone,start_date,stop_date,stopped_at,created_at,region,district,supervisor,device_id,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,bank_holder_differs,holder_name,holder_id_number");
+    const { data: all, error: e2 } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,nationality,phone,start_date,stop_date,stopped_at,created_at,region,district,supervisor,device_id,staff_id,started_with,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,bank_holder_differs,holder_name,holder_id_number");
     if (e2) throw e2;
-    const ids = [...new Set((all ?? []).map((e) => e.device_id).filter(Boolean))] as string[];
+    // SPV Name / Mobile: the person each hire started with, from the staff list (owner's note, 2026-12-21).
+    const ids = [...new Set((all ?? []).map((e) => e.staff_id).filter(Boolean))] as string[];
     const spv: Record<string, { name: string; phone: string | null }> = {};
     if (ids.length) {
-      const { data: ds, error: e3 } = await db.from("devices").select("id,name,phone").in("id", ids);
+      const { data: ds, error: e3 } = await db.from("staff").select("id,name,phone").in("id", ids);
       if (e3) throw e3;
       for (const d of ds ?? []) spv[d.id] = { name: d.name, phone: d.phone };
     }
@@ -170,8 +168,8 @@ Deno.serve(async (req) => {
       // demo: the owner (BCC list) only. A region with no manager yet: the project team gets it as "To".
       const send = demo || kingdom ? { to: bcc, cc: [] as string[], bcc: [] as string[] } : to.length ? { to, cc, bcc } : { to: cc, cc: [] as string[], bcc };
       if (!send.to.length) continue;
-      const f = await buildFile(`${scopeEn} - ${nice(day)}`, recs, spv, isNew, isStop);
-      const m = mail(scopeEn, day, recs, f, isNew, isStop);
+      const f = await buildFile(recs, spv, isNew, isStop);
+      const m = mail(scopeEn, day);
       emails.push({ region: code, ...send, ...m, filename: `RRs_Database_${scopeEn.replace(/\s+/g, "_")}_${day}.xlsx`, file_b64: f.b64, new: f.nNew, stopped: f.nStop, total: recs.length });
       await db.from("report_log").insert({ region: code, new_count: f.nNew, stop_count: f.nStop, total: recs.length, recipients: send.to.length + send.cc.length + send.bcc.length, demo });
     }
