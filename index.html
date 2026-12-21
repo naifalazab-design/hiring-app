@@ -584,10 +584,10 @@
           <label class="full">رقم جوال الموظف *<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
           <label>تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>المنطقة *<select id="regionSel"></select></label>
+          <label>المدينة *<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
           <label>باشر مع (اسم الشخص) *<select name="staff_id" id="staffSel"></select></label>
           <label hidden>القناة<select name="channel" id="channelSel"><option value="">— اختر القناة —</option><option value="MT">MT — أسواق حديثة</option><option value="TT">TT — بقالات</option><option value="WH">WH — جملة</option></select></label>
           <label id="stopRow" hidden>تاريخ الإيقاف<input type="date" name="stop_date" min="2026-12-01" max="2027-03-31"></label>
-          <label>المدينة *<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
           <label hidden>الموقع / الفرع (اختياري)<input type="text" name="location"></label>
           <label>المسمى الوظيفي *<select name="job_title" id="jobSel"><option value="">— اختر —</option><option value="Retail Rep">Retail Rep — منسق</option><option value="Team Leader">Team Leader — قائد فريق</option></select></label>
           <label>عنده بطاقة بلدية؟ *<select name="baladiya_card" id="baladiyaSel"><option value="">— اختر —</option><option value="Yes">نعم</option><option value="No">لا</option></select></label>
@@ -1108,7 +1108,7 @@ const EN = {
   "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة": "Your location couldn't be found — turn on Location (GPS), allow the app to use it, then try again",
   "⛔ هذا الحساب البنكي مسجّل لموظف آخر — لا يمكن تسجيل موظفين على نفس الحساب البنكي": "⛔ This bank account belongs to another employee — two employees can't share one bank account",
   "جهازك غير مربوط بمنطقة — تواصل مع المالك": "Your device isn't linked to a region — contact the owner", "اختر الشخص من القائمة أولاً": "Choose the person from the list first",
-  "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد": "The user hasn't entered their employee no., e-mail and mobile yet", "موقع الإدخال": "Entry location", "— اختر المنطقة أولاً —": "— Choose the region first —", "— اختر المدينة —": "— Choose the city —", "👤 اختر المنطقة أولاً": "👤 Choose the region first", "المنطقة *": "Region *",
+  "المستخدم لم يُدخل الرقم الوظيفي والإيميل والجوال بعد": "The user hasn't entered their employee no., e-mail and mobile yet", "موقع الإدخال": "Entry location", "— اختر المنطقة أولاً —": "— Choose the region first —", "— اختر المدينة —": "— Choose the city —", "👤 اختر المنطقة أولاً": "👤 Choose the region first", "مدن أخرى في المنطقة": "Other cities in the region", "لا يوجد مشرف مسجل لهذه المدينة — اختر من المنطقة": "No supervisor listed for this city — choose from the region", "المنطقة *": "Region *",
   "ينفتح واتساب ورسالة العقد جاهزة (عربي وإنجليزي)، اضغط إرسال. بعد ما يرد الموظف بالموافقة، سجّلها من السجلات بزر «✅ سجّل الموافقة».": "WhatsApp opens with the contract message ready (Arabic and English) — tap Send. When the employee replies accepting, record it from Records with “✅ Record acceptance”.",
   "📄 PDF للكل": "📄 PDF of all", "اسمح بالنوافذ المنبثقة لتنزيل PDF": "Allow pop-ups to download the PDF", "جاري تجهيز الملف…": "Preparing the file…",
   "👤 اختر من القائمة": "👤 Choose from the list", "اختر «باشر مع» من القائمة": "Choose \"Started with\" from the list",
@@ -1339,16 +1339,19 @@ function fillRegion() {
   sel.value = mine || (REGIONS.some(r => r[0] === keep) ? keep : "");
   sel.disabled = !!mine;
 }
-// Picks a person on the form: their region first, then the person, then the city list.
+// Picks a person on the form: their region first, then the city list, then the person.
 function pickStaff(id) {
   const s = rosterById(id); if (!s) return;
   if (!$("#regionSel").disabled) $("#regionSel").value = s.region;
-  fillStaff(); $("#staffSel").value = id; fillDistricts(true);
+  fillDistricts(true); fillStaff(); $("#staffSel").value = id;
 }
 const selfOnly = () => !isAdmin() && getRole() !== "manager";
+// Owner's rule (2026-12-21): region, then city, then "started with": choosing a city lists that city's supervisors,
+// team leaders and temporary team leaders (a city with nobody listed yet shows the whole region).
 function fillStaff() {
   fillRegion();
-  const sel = $("#staffSel"), keep = sel.value, picked = $("#regionSel").value;
+  fillDistricts();
+  const sel = $("#staffSel"), keep = sel.value, picked = $("#regionSel").value, city = $("#district").value;
   // Owner's rule (2026-12-21): a normal user hires only for themselves. "Started with" is always that user,
   // with the name and mobile given when the account was opened (the server sets it, whatever is sent).
   if (selfOnly()) {
@@ -1356,22 +1359,27 @@ function fillStaff() {
     const label = [getSetting("supervisor"), getSetting("my_phone")].filter(Boolean).join(" · ");
     sel.innerHTML = `<option value="${me ? me.id : "self"}">👤 ${escapeHtml(label || t("أنت"))}</option>`;
     sel.value = me ? me.id : "self";
-    fillDistricts(); setTimeout(renderBranches); return;
+    setTimeout(renderBranches); return;
   }
   const regions = picked ? REGIONS.filter(r => r[0] === picked) : [];
+  let none = false;
   sel.innerHTML = `<option value="">${t(picked ? "👤 اختر من القائمة" : "👤 اختر المنطقة أولاً")}</option>` + regions.map(([rc]) => {
-    const people = roster.filter(s => s.region === rc);
-    return people.length ? `<optgroup label="${regionName(rc)}">${people.map(s => `<option value="${s.id}">${escapeHtml(s.name)}${s.phone ? " · " + escapeHtml(s.phone) : ""} — ${escapeHtml(s.job_title)} · ${districtName(s.district)}</option>`).join("")}</optgroup>` : "";
+    let people = roster.filter(s => s.region === rc);
+    const inCity = city ? people.filter(s => s.district === city) : people;
+    if (city && !inCity.length) none = true; else people = inCity;
+    const label = city && !none ? `${regionName(rc)} — ${districtName(city)}` : regionName(rc);
+    return people.length ? `<optgroup label="${escapeHtml(label)}">${people.map(s => `<option value="${s.id}">${escapeHtml(s.name)}${s.phone ? " · " + escapeHtml(s.phone) : ""} — ${escapeHtml(s.job_title)} · ${districtName(s.district)}</option>`).join("")}</optgroup>` : "";
   }).join("");
+  if (none) sel.options[0].textContent = t("لا يوجد مشرف مسجل لهذه المدينة — اختر من المنطقة");
   const own = isAdmin() ? "" : getSetting("staff_id");
-  sel.value = keep && rosterById(keep) ? keep : own && rosterById(own) ? own : "";
-  fillDistricts();
+  const has = (v) => v && [...sel.options].some(o => o.value === v);
+  sel.value = has(keep) ? keep : has(own) ? own : "";
   setTimeout(renderBranches);   // the branch list follows the person and city chosen
 }
-// The city list follows the chosen person's region (or, before one is chosen, the phone's own region).
+// The city list follows the chosen region (or the phone's own region).
 function fillDistricts(reset) {
   const sel = $("#district"), keep = reset ? "" : sel.value, s = rosterById($("#staffSel").value);
-  const region = s?.region || $("#regionSel").value || (anyRegion() ? "" : getSetting("region"));
+  const region = $("#regionSel").value || s?.region || (anyRegion() ? "" : getSetting("region"));
   const regions = region ? REGIONS.filter(r => r[0] === region) : [];
   sel.innerHTML = `<option value="">${t(region ? "— اختر المدينة —" : "— اختر المنطقة أولاً —")}</option>` + regions.map(([rc]) =>
     `<optgroup label="${regionName(rc)}">${DISTRICTS.filter(d => d[1] === rc).map(([c]) => `<option value="${c}">${districtName(c)}</option>`).join("")}</optgroup>`).join("");
@@ -1379,8 +1387,13 @@ function fillDistricts(reset) {
   sel.value = has(keep) ? keep : "";   // the city is always chosen by hand (no default)
   $("#districtHint").textContent = region ? "📍 " + regionName(region) : "";
 }
-$("#staffSel").addEventListener("change", () => fillDistricts(true));
-$("#regionSel").addEventListener("change", () => { $("#staffSel").value = ""; fillStaff(); fillDistricts(true); });
+// A person picked before the city: the city becomes that person's city.
+$("#staffSel").addEventListener("change", () => {
+  const s = rosterById($("#staffSel").value), d = $("#district");
+  if (s && !d.value && [...d.options].some(o => o.value === s.district)) { d.value = s.district; fillStaff(); }
+});
+$("#district").addEventListener("change", () => fillStaff());
+$("#regionSel").addEventListener("change", () => { $("#staffSel").value = ""; fillDistricts(true); fillStaff(); });
 
 /* ---------------- branches (stores) the hire covers ---------------- */
 // The region's branch list (from the Almarai file). The list shows the chosen city's branches of the chosen channel;
@@ -2928,7 +2941,10 @@ async function changeSpv(r) {
   const dlg = $("#dlgSpv"), sel = $("#spvSel");
   $("#spvWho").textContent = whoLine(r);
   $("#spvNow").textContent = t("المشرف الحالي:") + " " + (r.started_with || "—") + " · " + placeName(r.region, r.district);
-  sel.innerHTML = list.map(s => `<option value="${s.id}"${s.id === r.staff_id ? " selected" : ""}>${escapeHtml(s.name)}${s.phone ? " — " + escapeHtml(s.phone) : ""}</option>`).join("");
+  // The employee's city first (its supervisors and team leaders), then the rest of the region.
+  const opt = (s) => `<option value="${s.id}"${s.id === r.staff_id ? " selected" : ""}>${escapeHtml(s.name)}${s.phone ? " — " + escapeHtml(s.phone) : ""} · ${escapeHtml(s.job_title || "")}</option>`;
+  const here = list.filter(s => s.district === r.district), rest = list.filter(s => s.district !== r.district);
+  sel.innerHTML = here.length ? `<optgroup label="${escapeHtml(districtName(r.district))}">${here.map(opt).join("")}</optgroup>` + (rest.length ? `<optgroup label="${escapeHtml(t("مدن أخرى في المنطقة"))}">${rest.map(opt).join("")}</optgroup>` : "") : list.map(opt).join("");
   dlg.returnValue = ""; dlg.showModal();
   await new Promise(res => { dlg.onclose = res; });
   if (dlg.returnValue !== "save" || !sel.value || sel.value === r.staff_id) return;
@@ -3956,7 +3972,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.85";
+const APP_VERSION = "1.86";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
