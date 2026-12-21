@@ -3712,10 +3712,11 @@ async function exportRRs() {
   const H = ["", "ID Number\nرقم الهوية", "Code\nالكود", "JR Name\nرقم خط السير", "Name (English)\nالاسم بالإنجليزي", "Name (Arabic)\nالاسم بالعربي", "Status\nالحالة",
     "DOJ\nتاريخ المباشرة", "DOT\nتاريخ الإيقاف", "Nationality\nالجنسية", "Mobile\nالجوال", "Region\nالمنطقة", "City\nالمدينة", "SPV Name\nاسم المشرف", "SPV Mobile\nجوال المشرف",
     "Hi Has Baladyah cards\nعنده بطاقة بلدية", "Baladyah Card Status\nحالة بطاقة البلدية", "JobTitle\nالمسمى الوظيفي",
-    "Iban Name\nالاسم في الآيبان", "Iban Number\nرقم الآيبان", "Bank Name\nاسم البنك", "Account holder ID number\nرقم هوية صاحب الحساب", "Iban Owner Name\nاسم صاحب الآيبان"];
-  ws.columns = [3, 14, 10, 13, 28, 28, 11, 12, 12, 14, 13, 10, 13, 24, 13, 14, 14, 14, 30, 28, 20, 18, 30].map(w => ({ width: w }));
+    "Iban Name\nالاسم في الآيبان", "Iban Number\nرقم الآيبان", "Bank Name\nاسم البنك", "Account holder ID number\nرقم هوية صاحب الحساب", "Iban Owner Name\nاسم صاحب الآيبان",
+    "Account in Employee's Name\nالحساب باسم الموظف"];
+  ws.columns = [3, 14, 10, 13, 28, 28, 11, 12, 12, 14, 13, 10, 13, 24, 13, 14, 14, 14, 30, 28, 20, 18, 30, 18].map(w => ({ width: w }));
   ws.getRow(2).values = H; styleHead(ws.getRow(2)); ws.getRow(2).height = 44;
-  for (let c = 19; c <= 23; c++) {
+  for (let c = 19; c <= 24; c++) {
     const cell = ws.getRow(2).getCell(c);
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: c === 22 ? "FFFFFF00" : "FFE6C619" } };
     cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF000000" } };
@@ -3729,10 +3730,17 @@ async function exportRRs() {
       r.nationality || "", r.phone || "", regionName(r.region, true), districtName(r.district, true), s.name, s.phone || "", r.baladiya_card || "", r.baladiya_status || "", r.job_title || "",
       r.bank_holder || "", r.iban || "", r.bank_name || "",
       other(r) ? r.holder_id_number || "" : r.id_number || "",
-      other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || ""]);
+      other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
+      // Decided by the system from the names (the supervisor can't set it): is the account in the employee's own name?
+      r.bank_holder ? (other(r) ? "No / لا" : "Yes / نعم") : ""]);
   }
+  ws.getColumn(24).alignment = { horizontal: "center" };
   for (const c of [2, 20, 22]) ws.getColumn(c).numFmt = "@";   // ID and IBAN numbers stay as text
   styleBody(ws, 3, (i) => ws.getRow(i).getCell(7).value === "Terminate" ? "FFFEE2E2" : null);
+  for (let i = 3; i <= ws.rowCount; i++) {   // "No": the account is someone else's, marked in red
+    const c = ws.getRow(i).getCell(24);
+    if (String(c.value).startsWith("No")) { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFECACA" } }; c.font = { bold: true, color: { argb: "FFB91C1C" } }; }
+  }
   ws.getColumn(8).numFmt = ws.getColumn(9).numFmt = "dd/mm/yyyy";
   ws.autoFilter = { from: { row: 2, column: 2 }, to: { row: 2, column: H.length } };
   await saveWb(wb, `Ramadan_2027_RRs_Database_${todayISO()}.xlsx`);
@@ -3801,7 +3809,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.71";
+const APP_VERSION = "1.72";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
