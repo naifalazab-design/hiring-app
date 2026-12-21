@@ -1256,6 +1256,8 @@ const getRole = () => isAdmin() ? "owner" : getSetting("role") === "manager" ? "
 const canSeeAll = () => getRole() !== "supervisor";
 // Kingdom-wide management (the owner's choice on the activation code): sees and downloads every region.
 const isKingdom = () => !isAdmin() && getSetting("kingdom") === "1" && getRole() === "manager";
+// Owner's rule (2026-12-21): Wafaa is the project manager: a Kingdom-wide manager hires in any region and any city, like the owner.
+const anyRegion = () => isAdmin() || isKingdom();
 // What the owner allowed this user (yes/no per item); the owner can do everything.
 const myPerms = () => { try { return JSON.parse(getSetting("perms") || "{}"); } catch { return {}; } };
 const can = (k) => isAdmin() || !!myPerms()[k];
@@ -1308,7 +1310,7 @@ async function loadRoster() {
 }
 // The region comes first: it filters the "started with" people and the cities. A phone's own region is fixed.
 function fillRegion() {
-  const sel = $("#regionSel"), keep = sel.value, mine = isAdmin() ? "" : getSetting("region");
+  const sel = $("#regionSel"), keep = sel.value, mine = anyRegion() ? "" : getSetting("region");
   sel.innerHTML = (mine ? "" : `<option value="">${t("— اختر المنطقة أولاً —")}</option>`) +
     (mine ? REGIONS.filter(r => r[0] === mine) : REGIONS).map(([c]) => `<option value="${c}">${regionName(c)}</option>`).join("");
   sel.value = mine || (REGIONS.some(r => r[0] === keep) ? keep : "");
@@ -1346,7 +1348,7 @@ function fillStaff() {
 // The city list follows the chosen person's region (or, before one is chosen, the phone's own region).
 function fillDistricts(reset) {
   const sel = $("#district"), keep = reset ? "" : sel.value, s = rosterById($("#staffSel").value);
-  const region = s?.region || $("#regionSel").value || (isAdmin() ? "" : getSetting("region"));
+  const region = s?.region || $("#regionSel").value || (anyRegion() ? "" : getSetting("region"));
   const regions = region ? REGIONS.filter(r => r[0] === region) : [];
   sel.innerHTML = `<option value="">${t(region ? "— اختر المدينة —" : "— اختر المنطقة أولاً —")}</option>` + regions.map(([rc]) =>
     `<optgroup label="${regionName(rc)}">${DISTRICTS.filter(d => d[1] === rc).map(([c]) => `<option value="${c}">${districtName(c)}</option>`).join("")}</optgroup>`).join("");
@@ -1377,7 +1379,7 @@ async function renderBranches() {
   const all = await loadBranches(), sel = selectedBranches(), byCode = new Map(all.map(b => [b.code, b]));
   chips.innerHTML = sel.map(c => `<span class="chip" data-c="${escapeHtml(c)}"><b dir="ltr">${escapeHtml(c)}</b> ${escapeHtml(byCode.get(c) ? brName(byCode.get(c)) : "")}${branchLocked ? "" : " ✕"}</span>`).join("");
   chips.querySelectorAll(".chip").forEach(ch => ch.onclick = () => { if (!branchLocked) setBranches(selectedBranches().filter(x => x !== ch.dataset.c)); });
-  const s = rosterById($("#staffSel").value), region = s?.region || (isAdmin() ? "" : getSetting("region"));
+  const s = rosterById($("#staffSel").value), region = s?.region || (anyRegion() ? "" : getSetting("region"));
   const district = $("#district").value, chan = $("#channelSel").value, q = normName(search.value || "");
   let list = all.filter(b => !region || b.region === region);
   box.hidden = search.hidden = branchLocked || !list.length;
@@ -2133,7 +2135,7 @@ function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":
 // Supervisors: once a hire is saved, only its stop date can change.
 function lockForStopOnly(on) {
   form.querySelectorAll("input:not([type=hidden]), textarea").forEach(el => { if (el.name !== "stop_date") el.readOnly = on; });
-  $("#staffSel").disabled = on; $("#channelSel").disabled = on; $("#regionSel").disabled = on || (!isAdmin() && !!getSetting("region"));   // the city stays editable (within the region)
+  $("#staffSel").disabled = on; $("#channelSel").disabled = on; $("#regionSel").disabled = on || (!anyRegion() && !!getSetting("region"));   // the city stays editable (within the region)
   branchLocked = on; $("#jobSel").disabled = $("#baladiyaSel").disabled = form.elements.baladiya_status.disabled = on; renderBranches();
   if (on) document.querySelectorAll("[data-unlock]").forEach(b => b.hidden = true);
   document.querySelectorAll(".drop input[type=file]").forEach(i => i.disabled = on);
@@ -3836,7 +3838,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.75";
+const APP_VERSION = "1.76";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

@@ -250,7 +250,7 @@ Deno.serve(async (req) => {
         const dev = await deviceByToken(body.device_token);
         if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
         if (!dev.region) return json({ ok: true, staff: [] });   // not linked to a person yet: no region, no names
-        mine = dev.region;
+        mine = dev.kingdom && dev.role === "manager" ? null : dev.region;   // Kingdom-wide management (project manager): every region
         phones = dev.role === "manager";   // management picks "started with" from the list, with each person's mobile
       }
       let q = db.from("staff").select("id,name,job_title,region,district,role,phone").is("removed_at", null).order("region").order("name");
@@ -278,7 +278,7 @@ Deno.serve(async (req) => {
         const dev = await deviceByToken(body.device_token);
         if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
         if (!dev.region) return json({ ok: true, branches: [] });
-        reg = dev.region;
+        reg = dev.kingdom && dev.role === "manager" ? null : dev.region;
       }
       let q = db.from("branches").select("code,line_no,store_name,name_en,name_ar,region,city,district,segment,classification").order("line_no");
       if (reg) q = q.eq("region", reg);

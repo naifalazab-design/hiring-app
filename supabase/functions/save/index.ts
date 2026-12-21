@@ -118,7 +118,7 @@ async function authorize(req: Request, body: { passcode?: string; device_token?:
   if (o === "locked") return "locked" as const;
   if (o) return { admin: true, device: null, actor: "owner" };
   if (typeof body.device_token !== "string" || !/^[0-9a-f]{64}$/.test(body.device_token)) return null;
-  const { data } = await db.from("devices").select("id,name,status,region,role,perms,expires_at,staff_id,phone").eq("token_hash", await sha256(body.device_token)).maybeSingle();
+  const { data } = await db.from("devices").select("id,name,status,region,role,perms,expires_at,staff_id,phone,kingdom").eq("token_hash", await sha256(body.device_token)).maybeSingle();
   if (data?.status !== "approved") return null;
   if (data.expires_at && Date.parse(data.expires_at) < Date.now()) return null;   // activation-code period ended
   await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", data.id);
@@ -390,7 +390,8 @@ Deno.serve(async (req) => {
       geo_at: now,
     });
     if (who.device) {
-      if (s.region !== who.device.region) return json({ ok: false, error: "wrong_region" });
+      // Kingdom-wide management (the project manager, owner's rule 2026-12-21) hires in any region; everyone else in their own.
+      if (s.region !== who.device.region && !(who.device.kingdom && who.device.role === "manager")) return json({ ok: false, error: "wrong_region" });
       if (cur) row.supervisor = cur.supervisor;   // an edit keeps who entered the hire
       else { row.device_id = who.device.id; row.supervisor = who.device.name; }
     } else row.supervisor = cur?.supervisor || row.supervisor || "المدير";
