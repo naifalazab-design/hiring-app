@@ -923,9 +923,9 @@ const EN = {
   "المعلومات": "Info", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
   "تعذر تجهيز معلومات الموظف الموسمي": "Couldn't prepare the seasonal employee info",
   "✓ تم الحفظ — معلومات الموظف الموسمي": "✓ Saved — employee card",
-  "⛔ تم الإيقاف — أرسل المعلومات للمشرف": "⛔ Stopped — send the info to the supervisor",
+  "⛔ تم الإيقاف — أعطِ الموظف نسخة وأرسلها للمشرف": "⛔ Stopped — give the employee a copy and send it to the supervisor",
   "معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها على جوالك أو أرسلها لرقمك. لا تُرسل للموظف.": "The seasonal employee info (image) with the Iqama no., mobile and start date — save it on your phone or send it to your number. Never sent to the employee.",
-  "معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.": "The seasonal employee info after the stop (image) with the start and stop dates — send it to the responsible supervisor {sup}. Never sent to the employee.",
+  "معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها مدة العمل وعدد الأيام — تُعطى للموظف نسخة منها، وأرسلها للمشرف المسؤول {sup}.": "The seasonal employee info after the stop (image) with the service period and days — give the employee a copy, and send it to the responsible supervisor {sup}.",
   "صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.": "The info image — save it or send it to the responsible supervisor. Never sent to the employee.",
   "القناة": "Channel", "— اختر القناة —": "— Choose channel —", "MT — أسواق حديثة": "MT — Modern trade", "TT — بقالات": "TT — Traditional trade", "WH — جملة": "WH — Wholesale", "لم يتم اختيار القناة (MT / TT / WH)": "No channel chosen (MT / TT / WH)",
   "تنزيل الخطة مع الفعلي (Excel)": "Download plan vs actual (Excel)", "جاري تجهيز الملف…": "Preparing the file…",
@@ -2521,7 +2521,7 @@ async function renderMine() {
     </div>`).join("");
   box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
-    offerCard(r, t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف."));
+    r.stop_date ? offerStopNotice(r) : offerCard(r, t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف."));
   });
   box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => replaceHire(recs.find(x => x.id === b.dataset.mrep)));
   box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
@@ -2600,7 +2600,7 @@ async function renderList() {
     await putRecord({ ...loc, ...r, bank_holder_differs: (r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true, holder_uploaded: true });
     editRecord(r.id);
   });
-  box.querySelectorAll("[data-lcard]").forEach(b => b.onclick = () => offerCard(find(b.dataset.lcard), t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.")));
+  box.querySelectorAll("[data-lcard]").forEach(b => b.onclick = () => { const r = find(b.dataset.lcard); r.stop_date ? offerStopNotice(r) : offerCard(r, t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.")); });
   box.querySelectorAll("[data-lpdf]").forEach(b => b.onclick = () => pdfEmployees([find(b.dataset.lpdf)]));
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
@@ -2693,8 +2693,8 @@ function offerPdf(r) {
 // Right after a stop: the card with the stop date, to send to the responsible supervisor.
 function offerStopNotice(r) {
   if (!can("pdf")) return;
-  return offerCard(r, t("⛔ تم الإيقاف — أرسل المعلومات للمشرف"),
-    t("معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها تاريخ المباشرة وتاريخ الإيقاف — أرسلها للمشرف المسؤول {sup}. لا تُرسل للموظف.", { sup: supName(r) }));
+  return offerCard(r, t("⛔ تم الإيقاف — أعطِ الموظف نسخة وأرسلها للمشرف"),
+    t("معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها مدة العمل وعدد الأيام — تُعطى للموظف نسخة منها، وأرسلها للمشرف المسؤول {sup}.", { sup: supName(r) }));
 }
 /* ---------------- employee card: a PNG image (not a PDF) ---------------- */
 // The card goes to the responsible supervisor, never to the employee. Since 2026-12-21 (owner) it shows the employee's
@@ -3847,7 +3847,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.78";
+const APP_VERSION = "1.79";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
