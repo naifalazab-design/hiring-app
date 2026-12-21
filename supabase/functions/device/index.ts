@@ -58,12 +58,13 @@ async function tooManyFails(ip: string) {
 }
 // What a user may see or do (yes/no). Each level's defaults are set by the owner in the system settings;
 // the owner can also turn any item on or off for one user. "edit" and "target" are for management only.
-const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target"];
+// "approve": may see new access requests and approve or refuse them (set by the owner per user, management only).
+const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target", "approve"];
 const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
-  supervisor: { gps: false, pdf: true, docs: true, stop: true, dash: false, export: false, all_region: false, edit: false, target: false },
-  manager: { gps: false, pdf: true, docs: true, stop: true, dash: true, export: true, all_region: true, edit: true, target: false },
+  supervisor: { gps: false, pdf: true, docs: true, stop: true, dash: false, export: false, all_region: false, edit: false, target: false, approve: false },
+  manager: { gps: false, pdf: true, docs: true, stop: true, dash: true, export: true, all_region: true, edit: true, target: false, approve: false },
 };
-const MGR_ONLY = ["edit", "target"];
+const MGR_ONLY = ["edit", "target", "approve"];
 // System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
 // replace_days: how many days from the start date a new hire may be "replaced" (ended and linked to the next hire) instead of stopped.
 type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; replace_days: number; defaults: Record<string, Record<string, boolean>> };
@@ -292,7 +293,7 @@ Deno.serve(async (req) => {
     // Only for the owner, the phone that entered the hire, or management of the hire's region. Never for the employee.
     if (action === "docs") {
       if (!UUID.test(body.id ?? "")) return json({ ok: false, error: "bad_request" });
-      const { data: e, error } = await db.from("employees").select("id,name_ar,name_en,id_number,region,device_id,id_image_path,bank_image_path").eq("id", body.id).maybeSingle();
+      const { data: e, error } = await db.from("employees").select("id,name_ar,name_en,id_number,region,device_id,id_image_path,bank_image_path,holder_id_image_path,holder_name,holder_id_number").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!e) return json({ ok: false, error: "not_found" });
       let viewer = "owner";
@@ -306,7 +307,7 @@ Deno.serve(async (req) => {
         viewer = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
       }
       await logView(e.id, viewer, "docs");
-      const paths = [e.id_image_path, e.bank_image_path].filter(Boolean) as string[];
+      const paths = [e.id_image_path, e.bank_image_path, e.holder_id_image_path].filter(Boolean) as string[];
       const urls: Record<string, string> = {};
       if (paths.length) {
         const { data: signed, error: e2 } = await db.storage.from("onboarding").createSignedUrls(paths, 600);
@@ -314,7 +315,8 @@ Deno.serve(async (req) => {
         for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
       }
       return json({ ok: true, name_ar: e.name_ar, name_en: e.name_en, id_number: e.id_number,
-        id_url: urls[e.id_image_path ?? ""] ?? "", bank_url: urls[e.bank_image_path ?? ""] ?? "" });
+        id_url: urls[e.id_image_path ?? ""] ?? "", bank_url: urls[e.bank_image_path ?? ""] ?? "",
+        holder_url: urls[e.holder_id_image_path ?? ""] ?? "", holder_name: e.holder_name ?? "", holder_id_number: e.holder_id_number ?? "" });
     }
 
     // ----- who is calling -----
@@ -341,7 +343,7 @@ Deno.serve(async (req) => {
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,emp_code,route_no,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,device_id")
+        .select("id,emp_code,route_no,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,device_id,holder_name,holder_id_number")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       if (ownDevice) q = q.eq("device_id", ownDevice);
@@ -357,6 +359,22 @@ Deno.serve(async (req) => {
       }
       // "own": this user entered the hire, so only this user may stop it (the owner may stop any).
       return json({ ok: true, employees: (data ?? []).map((e) => ({ ...e, own: owner || e.device_id === myDevice })), spv, region, scope: ownDevice ? "own" : region ? "region" : "all" });
+    }
+    if (action === "plan_file") {
+      // The work plan file the owner attached (the latest, plus earlier ones): 10-minute download links.
+      if (!owner && !can.dash && !can.export) return json({ ok: false, error: "no_permission" });
+      const { data, error } = await db.storage.from("onboarding").list("plans", { limit: 50, sortBy: { column: "name", order: "desc" } });
+      if (error) throw error;
+      const files = [];
+      for (const f of (data ?? []).filter((x) => x.name && x.name !== ".emptyFolderPlaceholder").slice(0, 10)) {
+        const m = f.name.match(/^(\d+)__([A-Za-z0-9_-]*)\.(\w+)$/);
+        let name = f.name;
+        try { if (m) name = new TextDecoder().decode(Uint8Array.from(atob(m[2].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))); } catch { /* keep the stored name */ }
+        const { data: s, error: e2 } = await db.storage.from("onboarding").createSignedUrl(`plans/${f.name}`, 600, { download: name });
+        if (e2) throw e2;
+        files.push({ name, at: m ? new Date(Number(m[1])).toISOString() : f.created_at, size: f.metadata?.size ?? null, url: s?.signedUrl ?? "" });
+      }
+      return json({ ok: true, files });
     }
     if (action === "branch_export") {
       // The full branch list (as in the Almarai file) for the Branch List / RRs Database exports.
@@ -448,7 +466,53 @@ Deno.serve(async (req) => {
     }
 
     // ----- owner only: roster, phones -----
+    // Owner's rule (2026-12-21): a user the owner allowed ("approve") sees the access requests waiting and approves or refuses them.
+    // Only waiting requests: users already approved or refused (their level, region and permissions) stay the owner's.
+    if (!owner && (action === "list" || action === "decide")) {
+      const me = await deviceByToken(body.device_token);
+      if (me?.status !== "approved" || !me.region || !permsOf(me, cfg).approve) return json({ ok: false, error: "unauthorized" });
+      if (action === "list") {
+        const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,employee_no,phone,created_at,last_seen,expires_at,invite_id")
+          .eq("status", "pending").order("created_at", { ascending: false }).limit(300);
+        if (error) throw error;
+        return json({ ok: true, devices: data ?? [], approver: true });
+      }
+      if (!UUID.test(body.id ?? "") || !["approved", "rejected"].includes(body.status) || body.id === me.id) return json({ ok: false, error: "bad_request" });
+      const { data: d0, error: eD } = await db.from("devices").select("status,phone,region").eq("id", body.id).maybeSingle();
+      if (eD) throw eD;
+      if (!d0 || d0.status !== "pending") return json({ ok: false, error: "no_permission" });
+      const by = `${me.name} [${String(me.id).slice(0, 8)}]`, nowIso = new Date().toISOString();
+      let patch: Record<string, unknown> = { status: "rejected", decided_at: nowIso };
+      if (body.status === "approved") {
+        if (!hasProfile(d0)) return json({ ok: false, error: "profile_missing" });
+        const region = REGION_CODES.includes(body.region) ? body.region : d0.region;
+        if (!region) return json({ ok: false, error: "need_region" });
+        patch = { status: "approved", decided_at: nowIso, staff_id: null, region, district: null, expires_at: null, perms: null,
+          role: body.role === "manager" ? "manager" : "supervisor" };
+      }
+      const { error } = await db.from("devices").update(patch).eq("id", body.id).eq("status", "pending");
+      if (error) throw error;
+      await db.from("audit_log").insert({ tbl: "devices", row_id: body.id, op: body.status === "approved" ? "APPROVE" : "REJECT", actor: by,
+        changed: [String(patch.status), String(patch.role ?? ""), String(patch.region ?? "")].filter(Boolean) });
+      return json({ ok: true });
+    }
     if (!owner) return json({ ok: false, error: "unauthorized" });
+    if (action === "plan_file_upload") {
+      // Owner only: attach the work plan (Excel, CSV or PDF, up to 10 MB). Nothing is replaced: each upload is kept.
+      const name = String(body.name ?? "").trim().slice(0, 120);
+      const ext = (name.match(/\.(xlsx|xlsm|xls|csv|pdf)$/i)?.[1] ?? "").toLowerCase();
+      const m = String(body.file ?? "").match(/^data:([\w.+\/-]*);base64,([A-Za-z0-9+/=]+)$/);
+      if (!ext || !m) return json({ ok: false, error: "bad_file" });
+      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+      if (!bytes.length || bytes.length > 10 * 1024 * 1024) return json({ ok: false, error: "bad_file" });
+      const b64name = btoa(String.fromCharCode(...new TextEncoder().encode(name))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const TYPES: Record<string, string> = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsm: "application/vnd.ms-excel.sheet.macroEnabled.12",
+        xls: "application/vnd.ms-excel", csv: "text/csv", pdf: "application/pdf" };
+      const { error } = await db.storage.from("onboarding").upload(`plans/${Date.now()}__${b64name}.${ext}`, bytes, { contentType: TYPES[ext], upsert: false });
+      if (error) throw error;
+      await db.from("audit_log").insert({ tbl: "plan_file", row_id: null, op: "UPLOAD", actor: "owner", changed: [name] });
+      return json({ ok: true });
+    }
     if (action === "staff") {
       const { data, error } = await db.from("staff").select("id,name,job_title,line_manager,region,district,role,phone").is("removed_at", null).order("region").order("name");
       if (error) throw error;
@@ -577,17 +641,17 @@ Deno.serve(async (req) => {
       // Owner only: short-lived links to the ID and bank card photos, for the PDF files.
       const ids = Array.isArray(body.ids) ? body.ids.filter((x: unknown) => typeof x === "string" && UUID.test(x)).slice(0, 500) : [];
       if (!ids.length) return json({ ok: false, error: "bad_request" });
-      const { data, error } = await db.from("employees").select("id,id_image_path,bank_image_path").in("id", ids);
+      const { data, error } = await db.from("employees").select("id,id_image_path,bank_image_path,holder_id_image_path").in("id", ids);
       if (error) throw error;
       for (const r of data ?? []) await logView(r.id, "owner", "photos_pdf");
-      const paths = (data ?? []).flatMap((r) => [r.id_image_path, r.bank_image_path]).filter(Boolean) as string[];
+      const paths = (data ?? []).flatMap((r) => [r.id_image_path, r.bank_image_path, r.holder_id_image_path]).filter(Boolean) as string[];
       const urls: Record<string, string> = {};
       if (paths.length) {
         const { data: signed, error: e2 } = await db.storage.from("onboarding").createSignedUrls(paths, 3600);
         if (e2) throw e2;
         for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
       }
-      const photos = Object.fromEntries((data ?? []).map((r) => [r.id, { id: urls[r.id_image_path ?? ""] ?? "", bank: urls[r.bank_image_path ?? ""] ?? "" }]));
+      const photos = Object.fromEntries((data ?? []).map((r) => [r.id, { id: urls[r.id_image_path ?? ""] ?? "", bank: urls[r.bank_image_path ?? ""] ?? "", holder: urls[r.holder_id_image_path ?? ""] ?? "" }]));
       return json({ ok: true, photos });
     }
     if (action === "list") {

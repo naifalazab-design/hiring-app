@@ -40,7 +40,9 @@
   /* version strip: always shows the version; tap = refresh the app (the user stays signed in) */
   .verbar { display: block; width: 100%; border: 0; margin: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
     padding: 4px 12px; text-align: center; color: #f3e3a8; background: rgba(0,0,0,.22); }
-  .verbar.new { background: linear-gradient(90deg, #f5d773, #c9a227); color: #0b2545; animation: verpulse 1.6s ease-in-out infinite; }
+  /* an older copy of the app: a wide red strip that nobody can miss (owner's rule, 2026-12-21) */
+  .verbar.new, header .verbar.new { background: #c62828; color: #fff; font-size: 16px; font-weight: 800; padding: 14px 16px; line-height: 1.5;
+    border-bottom: 3px solid #ff8a80; animation: verpulse 1.4s ease-in-out infinite; }
   @keyframes verpulse { 50% { filter: brightness(1.12); } }
   .logo { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none;
     background: linear-gradient(135deg, #f5d773, var(--gold)); box-shadow: 0 6px 16px rgba(201,162,39,.35), inset 0 1px 0 rgba(255,255,255,.5); }
@@ -620,6 +622,24 @@
           </div>
         </div>
           <div class="full" id="holderResult" style="margin-top:10px;font-weight:700"></div>
+          <!-- Owner's rule: an account in another person's name needs that person's Iqama / ID (photo + number). -->
+          <div class="upload" id="holderBox" style="margin-top:12px" hidden>
+            <div>
+              <p class="small" style="margin:0 0 6px;font-weight:700;color:var(--warn)">🪪 الحساب باسم شخص آخر — ارفع صورة إقامة / هوية صاحب الحساب *</p>
+              <div class="drop" id="dropHolder">
+                <span>🪪<br>اضغط لتصوير أو رفع إقامة صاحب الحساب</span>
+                <img id="imgHolder" alt="" hidden>
+                <input type="file" accept="image/*,application/pdf" data-kind="holder">
+              </div>
+              <div class="pick-row"><button type="button" class="btn sm" data-pick="holder" data-src="camera">📷 تصوير</button><button type="button" class="btn sm" data-pick="holder" data-src="gallery">🖼 الاستديو</button><button type="button" class="btn sm" data-pick="holder" data-src="pdf">📄 ملف PDF</button></div>
+              <div class="status" id="statusHolder"></div>
+            </div>
+            <div class="grid review" id="gridHolder" hidden>
+              <div class="full review-head"><span>بيانات صاحب الحساب</span><button type="button" class="btn sm" data-unlock="gridHolder">✏ تعديل</button></div>
+              <label class="full">اسم صاحب الحساب (كما في الإقامة)<input type="text" name="holder_name"></label>
+              <label class="full">رقم إقامة / هوية صاحب الحساب *<input type="text" name="holder_id_number" class="ltr" inputmode="numeric" maxlength="10"></label>
+            </div>
+          </div>
       </div>
 
       <div class="actions">
@@ -635,12 +655,13 @@
     <div class="toolbar">
       <input type="text" id="search" placeholder="بحث بالاسم أو رقم الهوية…">
       <button class="btn sm primary" type="button" id="btnResend">⬆ إرسال غير المُرسَل</button>
-      <button class="btn sm mgr-only" type="button" id="btnXlsx">⬇ Excel</button>
-      <button class="btn sm mgr-only" type="button" id="btnCsv">⬇ CSV</button>
-      <button class="btn sm mgr-only" type="button" id="btnJson">⬇ JSON</button>
-      <button class="btn sm primary mgr-only" type="button" id="btnMoves">📊 تقرير التعيين والفصل</button>
+      <!-- Owner's rule (2026-12-21): the only data download is the RRs Database; the others stay hidden. -->
+      <button class="btn sm mgr-only" type="button" id="btnXlsx" style="display:none">⬇ Excel</button>
+      <button class="btn sm mgr-only" type="button" id="btnCsv" style="display:none">⬇ CSV</button>
+      <button class="btn sm mgr-only" type="button" id="btnJson" style="display:none">⬇ JSON</button>
+      <button class="btn sm primary mgr-only" type="button" id="btnMoves" style="display:none">📊 تقرير التعيين والفصل</button>
       <button class="btn sm mgr-only" type="button" id="btnRRs">⬇ RRs Database</button>
-      <button class="btn sm mgr-only" type="button" id="btnBranchList">⬇ Branch List</button>
+      <button class="btn sm mgr-only" type="button" id="btnBranchList" style="display:none">⬇ Branch List</button>
     </div>
     <div class="records" id="records"></div>
   </section>
@@ -661,7 +682,7 @@
 
   <!-- Owner only: the management team (who hires) and the daily data -->
   <section id="tab-staff" hidden>
-    <div class="panel">
+    <div class="panel" style="display:none">
       <h3 style="margin-top:0">📥 سحب البيانات</h3>
       <p class="small" style="margin:0 0 10px">ملف Excel ملوّن حسب ما حصل في اليوم المختار: <span class="pill ok">🟩 إضافة</span> <span class="pill warn">🟨 تعديل</span> <span class="pill off">🟥 إيقاف</span></p>
       <div class="toolbar" style="margin:0">
@@ -947,6 +968,22 @@ const EN = {
   "✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ": "✓ Read {n} fields — review before saving",
   "يمكنك إدخال البيانات يدوياً أدناه أو رفع صورة أوضح.": "You can enter the data below by hand or upload a clearer photo.",
   "ℹ الحساب باسم شخص آخر غير الموظف — مسموح، فقط للعلم": "ℹ The account is in someone else's name — allowed, just for your information",
+  "🪪 الحساب باسم شخص آخر — ارفع صورة إقامة / هوية صاحب الحساب *": "🪪 The account is in someone else's name — upload the account owner's Iqama / ID *",
+  "🪪<br>اضغط لتصوير أو رفع إقامة صاحب الحساب": "🪪<br>Tap to photograph or upload the account owner's Iqama",
+  "بيانات صاحب الحساب": "Account owner's details", "اسم صاحب الحساب (كما في الإقامة)": "Account owner's name (as on the Iqama)",
+  "رقم إقامة / هوية صاحب الحساب *": "Account owner's Iqama / ID number *",
+  "⚠ الحساب البنكي باسم شخص آخر ({h}) — لازم ترفع صورة إقامة / هوية صاحب الحساب ورقمها": "⚠ The bank account is in someone else's name ({h}) — upload the account owner's Iqama / ID and its number",
+  "الحساب باسم شخص آخر: رقم إقامة / هوية صاحب الحساب غير موجود": "Account in another name: the account owner's Iqama / ID number is missing",
+  "رقم إقامة / هوية صاحب الحساب غير صحيح — لازم 10 أرقام ويبدأ بـ 1 أو 2": "The account owner's Iqama / ID number is not valid — 10 digits starting with 1 or 2",
+  "رقم هوية صاحب الحساب نفس رقم هوية الموظف — تأكد من اسم صاحب الحساب": "The account owner's ID equals the employee's ID — check the account holder's name",
+  "الحساب باسم شخص آخر: صورة إقامة / هوية صاحب الحساب غير موجودة": "Account in another name: the account owner's Iqama / ID photo is missing",
+  "إقامة / هوية صاحب الحساب": "Account owner's Iqama / ID",
+  "خطة العمل": "Work plan", "إرفاق ملف خطة العمل": "Attach the work plan file", "Excel أو CSV أو PDF — حتى 10 ميجا": "Excel, CSV or PDF — up to 10 MB",
+  "✅ يوافق على طلبات دخول الأجهزة الجديدة أو يرفضها": "✅ Approves or refuses new device access requests",
+  "ملفات سابقة ({n})": "Earlier files ({n})", "لم يُرفق ملف خطة عمل بعد": "No work plan file attached yet",
+  "⏳ جاري رفع الملف…": "⏳ Uploading the file…", "✓ تم إرفاق خطة العمل": "✓ Work plan attached",
+  "الملف غير مقبول — Excel أو CSV أو PDF وبحجم أقل من 10 ميجا": "File not accepted — Excel, CSV or PDF under 10 MB",
+  "⚠ نسختك قديمة ({o}) — اضغط هنا للتحديث إلى الإصدار {v} (بدون تسجيل خروج)": "⚠ Your copy is out of date ({o}) — tap here to update to version {v} (you stay signed in)",
   "مسح كل البيانات في النموذج؟": "Clear all data in the form?", "أدخل اسم الموظف": "Enter the employee's name",
   "أدخل رقم الهوية / الإقامة": "Enter the ID / Iqama number",
   "تاريخ الميلاد غير موجود — لا يمكن التحقق من العمر (18+). حفظ على أي حال؟": "No date of birth — the age (18+) can't be checked. Save anyway?",
@@ -1337,7 +1374,8 @@ function renderGate() {
   document.body.classList.toggle("locked", !open);
   document.body.dataset.role = getRole();
   $("#gate").hidden = open;
-  $("#tabDevices").hidden = !isAdmin();
+  $("#tabDevices").hidden = !(open && can("approve"));   // the owner, or a user the owner allowed to approve access requests
+  $("#invitePanel").hidden = !isAdmin();
   $("#tabStaff").hidden = !open || !(isAdmin() || can("export"));   // the daily report; the owner also manages the team
   $("#staffPanel").hidden = !isAdmin();
   // The general manager (owner) and management with the dashboard open on the home page; normal users never see it.
@@ -1507,11 +1545,11 @@ $("#dlgSettings").addEventListener("close", async () => {
 /* ---------------- manager: approve / reject phones ---------------- */
 let seenPending = null;
 async function loadDevices() {
-  if (!isAdmin()) return;
+  if (!can("approve")) return;   // a user allowed by the owner sees only the requests waiting
   let devs;
   try {
     devs = (await callFunction("device", { action: "list" })).devices;
-    if (!staffList) staffList = (await callFunction("device", { action: "staff" })).staff;
+    if (isAdmin() && !staffList) staffList = (await callFunction("device", { action: "staff" })).staff;
   } catch (e) { console.warn(e); return; }
   const pending = devs.filter(d => d.status === "pending");
   $("#pendingCount").textContent = pending.length;
@@ -1687,6 +1725,7 @@ const PERM_ITEMS = [
   ["all_region", "🗺 يشوف كل موظفي منطقته (وليس فقط اللي أدخلهم)", false],
   ["edit", "✏ تعديل بيانات الموظفين", true],
   ["target", "🎯 تعديل أهداف التعيين (منطقته)", true],
+  ["approve", "✅ يوافق على طلبات دخول الأجهزة الجديدة أو يرفضها", true],
 ];
 // Per user: "level default" (follows System settings), or a fixed yes / no for this user only.
 function openPerms(d) {
@@ -1814,7 +1853,8 @@ function showTab(name) {
 
 /* ---------------- helpers ---------------- */
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
-function setStatus(kind, cls, html) { const el = $(kind === "id" ? "#statusId" : "#statusBank"); el.className = "status " + cls; el.innerHTML = html; }
+const KIND_EL = { id: "Id", bank: "Bank", holder: "Holder" };
+function setStatus(kind, cls, html) { const el = $("#status" + KIND_EL[kind]); el.className = "status " + cls; el.innerHTML = html; }
 
 // Shrink camera photos before sending/storing (max 1600px, JPEG).
 function resizeImage(file, max = 1600, q = 0.85) {
@@ -1918,6 +1958,7 @@ defaultStartDate();
 const FIELDS = {
   id: ["name_ar","name_en","id_number","nationality"],   // only what the hiring sheet needs
   bank: ["bank_holder","bank_name","iban"],
+  holder: ["holder_name","holder_id_number"],   // read from the account owner's Iqama / ID
 };
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
@@ -1947,6 +1988,7 @@ const SERVER_ERRORS = {
   too_far: "التاريخ بعيد جداً في المستقبل — اختر تاريخاً أقرب",
   locked: "🔒 البيانات الأساسية (الاسم، الهوية، الحساب البنكي، تاريخ المباشرة، الصور) مقفلة بعد الحفظ — التعديل للمالك فقط",
   bank_staff: "⛔ الحساب البنكي باسم أحد المشرفين أو المستخدمين — لا يمكن تسجيله لموظف",
+  bad_file: "الملف غير مقبول — Excel أو CSV أو PDF وبحجم أقل من 10 ميجا",
   too_many_tries: "محاولات خاطئة كثيرة — انتظر 15 دقيقة",
 };
 async function callFunction(name, body) {
@@ -1965,11 +2007,11 @@ async function extract(kind, dataUrl) {
   return (await callFunction("extract", { kind, image: dataUrl })).data;
 }
 
-const images = { id: null, bank: null };
+const images = { id: null, bank: null, holder: null };
 
 // Show the pulled data as a read-only summary (locked) or as editable fields.
 function showReview(kind, locked) {
-  const grid = $(kind === "id" ? "#gridId" : "#gridBank");
+  const grid = $("#grid" + KIND_EL[kind]);
   grid.hidden = false;
   grid.querySelectorAll("input").forEach(i => { i.readOnly = locked; if (i.type === "date") i.readOnly = locked; });
   grid.querySelector("[data-unlock]").hidden = !locked;
@@ -2008,13 +2050,14 @@ document.querySelectorAll('.drop input[type=file]').forEach(inp => {
 });
 async function handlePhoto(kind, file, inp) {
   {
-    const img = $(kind === "id" ? "#imgId" : "#imgBank");
+    const img = $("#img" + KIND_EL[kind]);
     try {
       if (isPdf(file)) setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري فتح ملف PDF…"));
       const dataUrl = await resizeImage(isPdf(file) ? await pdfToImage(file) : file);
       images[kind] = dataUrl; img.src = dataUrl; img.hidden = false;
       setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري قراءة البيانات…"));
-      const data = await extract(kind, dataUrl);
+      const data = await extract(kind === "holder" ? "id" : kind, dataUrl);   // the account owner's Iqama is read like an ID
+      if (kind === "holder") { data.holder_name = data.name_ar || data.name_en || ""; data.holder_id_number = String(data.id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, ""); }
       let filled = 0;
       for (const f of FIELDS[kind]) {
         const el = form.elements[f]; if (!el) continue;
@@ -2046,12 +2089,13 @@ function checkNameMatch() {
   const words = nk(holder).split(" ").filter(w => w.length > 2);
   const flag = form.elements.bank_holder_differs, box = $("#holderResult");
   $("#statusBank").querySelector(".holder-note")?.remove();
-  if (!words.length || !names.size) { flag.value = ""; box.textContent = ""; return; }
+  if (!words.length || !names.size) { flag.value = ""; box.textContent = ""; $("#holderBox").hidden = true; return; }
   const differs = !words.some(w => names.has(w));
   flag.value = differs ? "yes" : "";
+  $("#holderBox").hidden = !differs;   // another person's account: their Iqama / ID is required
   box.style.color = differs ? "var(--warn)" : "var(--ok, #1a7f37)";
   box.textContent = differs
-    ? t("⚠ ملاحظة: الحساب البنكي باسم شخص آخر ({h}) — مقبول، وينحفظ كتنبيه", { h: holder })
+    ? t("⚠ الحساب البنكي باسم شخص آخر ({h}) — لازم ترفع صورة إقامة / هوية صاحب الحساب ورقمها", { h: holder })
     : t("✓ الحساب البنكي باسم نفس الموظف");
 }
 ["bank_holder", "name_ar", "name_en"].forEach(n => form.elements[n].addEventListener("input", checkNameMatch));
@@ -2075,8 +2119,9 @@ function resetForm() {
   form.elements.replaces_id.value = ""; $("#replaceBanner").hidden = true;
   form.elements.branch_codes.value = ""; $("#branchSearch").value = ""; $("#baladiyaStatusRow").hidden = true;
   $("#staffSel").value = ""; $("#district").value = ""; fillStaff();   // back to the phone's own person and city
-  images.id = images.bank = null;
-  for (const k of ["Id", "Bank"]) { $("#img" + k).hidden = true; $("#img" + k).removeAttribute("src"); }
+  images.id = images.bank = images.holder = null;
+  $("#holderBox").hidden = true; setStatus("holder", "", ""); $("#gridHolder").hidden = true;
+  for (const k of ["Id", "Bank", "Holder"]) { $("#img" + k).hidden = true; $("#img" + k).removeAttribute("src"); }
   setStatus("id", "", ""); setStatus("bank", "", "");
   document.querySelectorAll(".flag").forEach(e => e.classList.remove("flag"));
   document.querySelectorAll(".hijri, .age").forEach(e => e.textContent = "");
@@ -2114,6 +2159,13 @@ form.addEventListener("submit", async (ev) => {
     if (!d.id_number) why.push(MISSING.id_number);
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
+    if (d.bank_holder_differs === "yes") {   // the account is in another person's name
+      d.holder_id_number = String(d.holder_id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
+      if (!d.holder_id_number) why.push(MISSING.holder_id_number);
+      else if (!/^[12]\d{9}$/.test(d.holder_id_number)) why.push(MISSING.bad_holder_id);
+      else if (d.holder_id_number === String(d.id_number || "").replace(/\D/g, "")) why.push(MISSING.holder_same_id);
+      if (!(images.holder || prev?.holder_image || prev?.holder_uploaded)) why.push(MISSING.holder_id_image);
+    }
     if (!d.iban) why.push(MISSING.iban);
     const ph = normPhone(d.phone);
     if (!String(d.phone || "").trim()) why.push(MISSING.phone);
@@ -2140,7 +2192,7 @@ form.addEventListener("submit", async (ev) => {
     geo = await ensureGeo();
     if (!geo) return;   // the person closed the location helper: nothing is saved
   }
-  const { id_image: _i, bank_image: _b, ...prevFields } = prev || {};
+  const { id_image: _i, bank_image: _b, holder_image: _h, ...prevFields } = prev || {};
   const rec = {
     ...prevFields, ...d,   // fields locked on the form (e.g. "started with") keep their saved value
     id: d.id || crypto.randomUUID(),
@@ -2150,6 +2202,8 @@ form.addEventListener("submit", async (ev) => {
     bank_image: images.bank ?? prev?.bank_image ?? null,
     id_uploaded: images.id ? false : !!prev?.id_uploaded,
     bank_uploaded: images.bank ? false : !!prev?.bank_uploaded,
+    holder_image: images.holder ?? prev?.holder_image ?? null,
+    holder_uploaded: images.holder ? false : !!prev?.holder_uploaded,
     supervisor: prev?.supervisor || getSetting("supervisor"),
     geo,
     sent: false,
@@ -2190,6 +2244,10 @@ const MISSING = {
   baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
+  holder_id_number: "الحساب باسم شخص آخر: رقم إقامة / هوية صاحب الحساب غير موجود",
+  bad_holder_id: "رقم إقامة / هوية صاحب الحساب غير صحيح — لازم 10 أرقام ويبدأ بـ 1 أو 2",
+  holder_same_id: "رقم هوية صاحب الحساب نفس رقم هوية الموظف — تأكد من اسم صاحب الحساب",
+  holder_id_image: "الحساب باسم شخص آخر: صورة إقامة / هوية صاحب الحساب غير موجودة",
   location_gps: "لم يتم تحديد موقعك — فعّل خدمة الموقع (GPS) واسمح للتطبيق بالوصول للموقع ثم أعد المحاولة",
 };
 // Saudi mobile, kept as 05XXXXXXXX (accepts +9665…, 009665…, 9665…, 5…, Arabic digits). "" if not valid.
@@ -2305,16 +2363,17 @@ function showTarget(x) {
   if (s.cls === "over") alert(`⛔ ${targetName(x)}\n${t("الفعلي")} ${x.actual} ${t("من الهدف")} ${x.target}\n${s.text}`);
 }
 async function sendRecord(rec) {
-  const { id_image, bank_image, ...fields } = rec;
+  const { id_image, bank_image, holder_image, ...fields } = rec;
   try {
     const out = await callFunction("save", {
       record: fields,
       id_image: rec.id_uploaded ? null : id_image,
       bank_image: rec.bank_uploaded ? null : bank_image,
+      holder_image: rec.holder_uploaded ? null : holder_image,
     });
     if (out?.target) showTarget(out.target);
     if (out?.route_no) rec.route_no = out.route_no;   // the route number the server gave this hire (27RAM0001…)
-    const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded };
+    const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded, holder_uploaded: !!holder_image || !!rec.holder_uploaded };
     await putRecord(canSeeAll() ? done : slim(done));   // normal users keep no photos or details on the phone
     return { ok: true };
   } catch (e) { console.warn("Send failed:", e); return { ok: false, code: e.code, message: e.message, existing: e.data?.existing }; }
@@ -2347,7 +2406,9 @@ async function editRecord(id) {
   $("#stopRow").hidden = false;   // an existing hire: its stop date can be set or changed here
   if (r.id_image) { $("#imgId").src = r.id_image; $("#imgId").hidden = false; }
   if (r.bank_image) { $("#imgBank").src = r.bank_image; $("#imgBank").hidden = false; }
-  showReview("id", true); showReview("bank", true);
+  if (r.holder_image) { $("#imgHolder").src = r.holder_image; $("#imgHolder").hidden = false; }
+  showReview("id", true); showReview("bank", true); if (r.holder_id_number) showReview("holder", true);
+  checkNameMatch();
   updateIbanHint(); $("#btnSave").textContent = t("✔ تحديث الموظف");
   if (!canSeeAll()) { lockForStopOnly(true); $("#btnSave").textContent = t("✔ حفظ تاريخ الإيقاف"); }
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2384,9 +2445,9 @@ $("#search").addEventListener("input", renderList);
 // Only the name, the date and whether the person is still at work; the one action is "stop".
 // No contracts, photos or personal details are shown (or kept on the phone once sent).
 const slim = (r) => ({ id: r.id, route_no: r.route_no, name_ar: r.name_ar, name_en: r.name_en, id_number: r.id_number, start_date: r.start_date, stop_date: r.stop_date,
-  started_with: r.started_with, staff_id: r.staff_id, district: r.district, created_at: r.created_at, sent: true, id_uploaded: true, bank_uploaded: true });
+  started_with: r.started_with, staff_id: r.staff_id, district: r.district, created_at: r.created_at, sent: true, id_uploaded: true, bank_uploaded: true, holder_uploaded: true });
 async function slimLocal() {
-  for (const r of await allRecords()) if (r.sent && (r.id_image || r.bank_image || r.iban || r.phone)) await putRecord(slim(r));
+  for (const r of await allRecords()) if (r.sent && (r.id_image || r.bank_image || r.holder_image || r.iban || r.phone)) await putRecord(slim(r));
 }
 let mineCache = null;
 // Copies on this phone follow the server: a sent hire that is no longer there (e.g. cleared by the owner) is removed here.
@@ -2506,7 +2567,7 @@ async function renderList() {
   box.querySelectorAll("[data-ledit]").forEach(b => b.onclick = async () => {
     const r = find(b.dataset.ledit); if (!r) return;
     const loc = (await allRecords()).find(x => x.id === r.id) || {};
-    await putRecord({ ...loc, ...r, bank_holder_differs: (r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true });
+    await putRecord({ ...loc, ...r, bank_holder_differs: (r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? "yes" : "", sent: true, id_uploaded: true, bank_uploaded: true, holder_uploaded: true });
     editRecord(r.id);
   });
   box.querySelectorAll("[data-lcard]").forEach(b => b.onclick = () => offerCard(find(b.dataset.lcard), t("بطاقة الموظف"), t("صورة البطاقة — احفظها أو أرسلها للمشرف المسؤول. لا تُرسل للموظف.")));
@@ -2716,6 +2777,7 @@ async function openDocs(id) {
       ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"><img src="${escapeHtml(url)}" alt="" style="max-width:100%;max-height:60vh;object-fit:contain;border-radius:8px"></a>`
         : `<div style="color:var(--danger);padding:20px 0">${t("لا توجد صورة مرفوعة")}</div>`}</figure>`;
     $("#docsBody").innerHTML = fig(d.id_url, t("صورة الإقامة / الهوية")) + fig(d.bank_url, t("صورة الحساب البنكي (الآيبان)")) +
+      (d.holder_url ? fig(d.holder_url, t("إقامة / هوية صاحب الحساب") + (d.holder_id_number ? ` — ${escapeHtml(d.holder_id_number)}` : "")) : "") +
       `<p class="small" style="margin:0">${t("الروابط صالحة لمدة 10 دقائق. لا تُرسل للموظف.")}</p>`;
   } catch (e) {
     $("#docsBody").textContent = e.code === "not_found" ? t("لم يُعثر على هذا الموظف في النظام") : e.message;
@@ -3281,15 +3343,23 @@ async function renderDash() {
     <div class="panel"><h3>⬇ ${t("سحب البيانات")}</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${dl("btnRRs", "⬇ RRs Database", can("export"))}
-        ${dl("btnXlsx", "⬇ Excel كامل", can("export"))}
-        ${dl("btnMoves", "📊 تقرير التعيين والفصل", can("export"))}
-        ${dl("plan", "📈 الخطة مقابل الفعلي", !!(d.plan || []).length)}
         ${dl("audit", "🛡 سجل التدقيق (المستخدم والموقع والوقت)", owner)}
         ${dl("pdf", "📄 PDF للكل", owner && recs.length > 0)}
         ${dl("tgUp", "⬆ رفع ملف الأهداف", isAdmin() || can("target"))}
         ${dl("tgDown", "⬇ الأهداف الحالية", isAdmin() || can("target"))}
       </div>
+    </div>
+    <div class="panel"><h3>📎 ${t("خطة العمل")}</h3>
+      <div id="planFiles" class="small" style="margin-bottom:8px">${t("جاري التحميل…")}</div>
+      ${owner ? `<button type="button" class="btn primary" id="planUp">📎 ${t("إرفاق ملف خطة العمل")}</button> <span class="small">${t("Excel أو CSV أو PDF — حتى 10 ميجا")}</span>` : ""}
     </div>`;
+  loadPlanFiles(box);
+  const up = box.querySelector("#planUp");
+  if (up) up.onclick = () => {
+    const f = document.createElement("input"); f.type = "file"; f.accept = ".xlsx,.xlsm,.xls,.csv,.pdf";
+    f.onchange = () => f.files[0] && uploadPlanFile(f.files[0]).then(() => loadPlanFiles(box)).catch(e => toast(e.message));
+    f.click();
+  };
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
   box.querySelector("#dashFrom").onchange = (e) => { dashFrom = e.target.value; renderDash(); };
@@ -3308,6 +3378,26 @@ async function renderDash() {
     if (k === "tgUp") { const f = $("#tgFile"); f.value = ""; f.onchange = () => f.files[0] && uploadTargets(f.files[0]); return f.click(); }
     $("#" + k)?.click();   // the same downloads as on the records page
   });
+}
+
+/* ---------------- the work plan file: the owner attaches it, management downloads it ---------------- */
+async function loadPlanFiles(box) {
+  const el = box.querySelector("#planFiles"); if (!el) return;
+  try {
+    const { files = [] } = await callFunction("device", { action: "plan_file" });
+    const when = (iso) => new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "ar-SA-u-ca-gregory-nu-latn", { dateStyle: "medium", timeStyle: "short" });
+    const link = (f) => `<a href="${escapeHtml(f.url)}" target="_blank" rel="noopener" style="font-weight:700">⬇ ${escapeHtml(f.name)}</a> <span style="opacity:.7">· ${escapeHtml(when(f.at))}</span>`;
+    el.innerHTML = files.length ? `<div>${link(files[0])}</div>` + (files.length > 1
+      ? `<details style="margin-top:6px"><summary>${t("ملفات سابقة ({n})", { n: files.length - 1 })}</summary>${files.slice(1).map(f => `<div style="margin:4px 0">${link(f)}</div>`).join("")}</details>` : "")
+      : t("لم يُرفق ملف خطة عمل بعد");
+  } catch (e) { el.textContent = e.message; }
+}
+async function uploadPlanFile(file) {
+  if (!/\.(xlsx|xlsm|xls|csv|pdf)$/i.test(file.name) || file.size > 10 * 1024 * 1024) throw new Error(t(SERVER_ERRORS.bad_file));
+  toast(t("⏳ جاري رفع الملف…"));
+  const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+  await callFunction("device", { action: "plan_file_upload", name: file.name, file: dataUrl });
+  toast(t("✓ تم إرفاق خطة العمل"));
 }
 
 /* ---------------- owner only: audit workbook (warnings on hires + full change log) ---------------- */
@@ -3444,7 +3534,7 @@ const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
 async function exportRecords() {
   if (!can("export")) throw new Error(t("التنزيل متاح للمدراء فقط"));
   return (await callFunction("device", { action: "employees" })).employees;
-  return (await allRecords()).map(({ id_image, bank_image, ...r }) => r);
+  return (await allRecords()).map(({ id_image, bank_image, holder_image, ...r }) => r);
 }
 function xlValue(r, [k, , , type]) {
   if (k === "status") return isActive(r) ? "Active" : "Stopped";
@@ -3618,16 +3708,30 @@ async function exportRRs() {
   const d = { recs: e.employees || [], spv: e.spv || {} };
   const wb = new ExcelJS.Workbook(); wb.creator = "Hiring app"; wb.created = new Date();
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 2, showGridLines: false }] });
-  const H = ["", "ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City", "SPV Name", "SPV Mobile",
-    "Hi Has Baladyah cards ", "Baladyah Card Status", "JobTitle"];
-  ws.columns = [3, 14, 10, 13, 28, 28, 11, 12, 12, 14, 13, 10, 13, 24, 13, 11, 12, 12].map(w => ({ width: w }));
-  ws.getRow(2).values = H; styleHead(ws.getRow(2));
+  // Every header in English and Arabic; the bank details (owner's sheet, 2026-12-21) at the end, in yellow.
+  const H = ["", "ID Number\nرقم الهوية", "Code\nالكود", "JR Name\nرقم خط السير", "Name (English)\nالاسم بالإنجليزي", "Name (Arabic)\nالاسم بالعربي", "Status\nالحالة",
+    "DOJ\nتاريخ المباشرة", "DOT\nتاريخ الإيقاف", "Nationality\nالجنسية", "Mobile\nالجوال", "Region\nالمنطقة", "City\nالمدينة", "SPV Name\nاسم المشرف", "SPV Mobile\nجوال المشرف",
+    "Hi Has Baladyah cards\nعنده بطاقة بلدية", "Baladyah Card Status\nحالة بطاقة البلدية", "JobTitle\nالمسمى الوظيفي",
+    "Iban Name\nالاسم في الآيبان", "Iban Number\nرقم الآيبان", "Bank Name\nاسم البنك", "Account holder ID number\nرقم هوية صاحب الحساب", "Iban Owner Name\nاسم صاحب الآيبان"];
+  ws.columns = [3, 14, 10, 13, 28, 28, 11, 12, 12, 14, 13, 10, 13, 24, 13, 14, 14, 14, 30, 28, 20, 18, 30].map(w => ({ width: w }));
+  ws.getRow(2).values = H; styleHead(ws.getRow(2)); ws.getRow(2).height = 44;
+  for (let c = 19; c <= 23; c++) {
+    const cell = ws.getRow(2).getCell(c);
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: c === 22 ? "FFFFFF00" : "FFE6C619" } };
+    cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF000000" } };
+  }
+  // Another person's account: their ID number and name (from their Iqama); otherwise the employee's own.
+  const other = (r) => r.bank_holder_differs === true || r.bank_holder_differs === "yes";
   const recs = [...d.recs].sort((a, b) => (a.start_date || "").localeCompare(b.start_date || "") || (a.route_no || "").localeCompare(b.route_no || ""));
   for (const r of recs) {
     const s = spvOf(d, r);
     ws.addRow(["", r.id_number || "", r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", duty(r), D0(r.start_date), D0(r.stop_date),
-      r.nationality || "", r.phone || "", regionName(r.region, true), districtName(r.district, true), s.name, s.phone || "", r.baladiya_card || "", r.baladiya_status || "", r.job_title || ""]);
+      r.nationality || "", r.phone || "", regionName(r.region, true), districtName(r.district, true), s.name, s.phone || "", r.baladiya_card || "", r.baladiya_status || "", r.job_title || "",
+      r.bank_holder || "", r.iban || "", r.bank_name || "",
+      other(r) ? r.holder_id_number || "" : r.id_number || "",
+      other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || ""]);
   }
+  for (const c of [2, 20, 22]) ws.getColumn(c).numFmt = "@";   // ID and IBAN numbers stay as text
   styleBody(ws, 3, (i) => ws.getRow(i).getCell(7).value === "Terminate" ? "FFFEE2E2" : null);
   ws.getColumn(8).numFmt = ws.getColumn(9).numFmt = "dd/mm/yyyy";
   ws.autoFilter = { from: { row: 2, column: 2 }, to: { row: 2, column: H.length } };
@@ -3697,12 +3801,12 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.66";
+const APP_VERSION = "1.67";
 let latestVersion = APP_VERSION;
 function paintVersion() {
   const b = $("#verBar"), isNew = latestVersion !== APP_VERSION;
   b.classList.toggle("new", isNew);
-  b.textContent = isNew ? t("🔄 إصدار جديد {v} متاح — اضغط هنا للتحديث (بدون تسجيل خروج)", { v: latestVersion })
+  b.textContent = isNew ? t("⚠ نسختك قديمة ({o}) — اضغط هنا للتحديث إلى الإصدار {v} (بدون تسجيل خروج)", { o: APP_VERSION, v: latestVersion })
     : t("الإصدار {v} · اضغط للتحديث", { v: APP_VERSION });
 }
 async function checkVersion() {

@@ -20,11 +20,11 @@ const cors = {
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...cors, "Content-Type": "application/json" } });
 
 const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
-  "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor"];
+  "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor", "holder_name", "holder_id_number"];
 const DATES = ["birth_date", "start_date", "stop_date"];
 // Core facts: once saved, only the owner may change them.
 const LOCKED = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
-  "bank_holder", "bank_name", "account_number", "iban", "birth_date", "start_date", "staff_id"];
+  "bank_holder", "bank_name", "account_number", "iban", "birth_date", "start_date", "staff_id", "holder_name", "holder_id_number"];
 
 const DISTRICT_REGION: Record<string, string> = {
   riyadh: "central", kharj: "central", buraidah: "central", hail: "central", dawadmi: "central",
@@ -62,12 +62,12 @@ async function branchesOk(codes: string[], region: string) {
 }
 // What a user may see or do (yes/no). Each level's defaults are set by the owner in the system settings;
 // the owner can also turn any item on or off for one user. "edit" and "target" are for management only.
-const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target"];
+const PERM_KEYS = ["gps", "pdf", "docs", "stop", "dash", "export", "all_region", "edit", "target", "approve"];
 const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
-  supervisor: { gps: false, pdf: true, docs: true, stop: true, dash: false, export: false, all_region: false, edit: false, target: false },
-  manager: { gps: false, pdf: true, docs: true, stop: true, dash: true, export: true, all_region: true, edit: true, target: false },
+  supervisor: { gps: false, pdf: true, docs: true, stop: true, dash: false, export: false, all_region: false, edit: false, target: false, approve: false },
+  manager: { gps: false, pdf: true, docs: true, stop: true, dash: true, export: true, all_region: true, edit: true, target: false, approve: false },
 };
-const MGR_ONLY = ["edit", "target"];
+const MGR_ONLY = ["edit", "target", "approve"];
 // System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
 // bank_shared: a bank account already used by another hire may be saved again by phones too (always for the owner), with a warning.
 type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; defaults: Record<string, Record<string, boolean>> };
@@ -191,12 +191,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const body = await req.json();
-    const { record, id_image, bank_image } = body;
+    // holder_image: the Iqama / ID of the bank account's owner, required when the account is in another person's name.
+    const { record, id_image, bank_image, holder_image } = body;
     const who = await authorize(req, body);
     if (who === "locked") return json({ ok: false, error: "too_many_tries" });
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
-    for (const img of [id_image, bank_image]) if (img != null && (typeof img !== "string" || !img.startsWith("data:image/jpeg;base64,"))) return json({ ok: false, error: "bad_request" });
+    for (const img of [id_image, bank_image, holder_image]) if (img != null && (typeof img !== "string" || !img.startsWith("data:image/jpeg;base64,"))) return json({ ok: false, error: "bad_request" });
     // Rule: only the owner works across regions. A phone must be linked to a person (and so to a region).
     if (who.device && !who.device.region) return json({ ok: false, error: "no_region" });
     const cfg = await loadCfg();
@@ -240,7 +241,7 @@ Deno.serve(async (req) => {
         // The same hire sent again unchanged (e.g. a resend after a lost reply) is fine; any change is refused.
         const changed = ["name_ar", "name_en", "id_number", "phone", "iban", "bank_name", "bank_holder", "start_date", "job_title", "nationality"]
           .some((k) => k in record && String(record[k] ?? "").trim() !== String(cur[k] ?? "").trim() && !(k === "phone" && digits(record[k]).slice(-9) === digits(cur[k]).slice(-9)));
-        if (changed || id_image || bank_image) return json({ ok: false, error: "no_edit" });
+        if (changed || id_image || bank_image || holder_image) return json({ ok: false, error: "no_edit" });
         return json({ ok: true, stop_only: true, route_no: cur.route_no ?? null });
       }
       if (fix) {
@@ -309,6 +310,17 @@ Deno.serve(async (req) => {
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
     if (!cur && can?.gps && !geoOk) missing.push("location_gps");
+    // Owner's rule (2026-12-21): an account in another person's name needs that person's ID number and a photo of their Iqama / ID.
+    const otherHolder = !!row.bank_holder && holderDiffers(row);
+    if (otherHolder) {
+      // (a hire saved before this rule keeps what it has; the owner may fill it in later)
+      row.holder_id_number = digits(row.holder_id_number) || (cur?.holder_id_number ?? null);
+      if (!row.holder_name) row.holder_name = cur?.holder_name || row.bank_holder;
+      if (!row.holder_id_number) { if (!cur) missing.push("holder_id_number"); }
+      else if (!/^[12]\d{9}$/.test(row.holder_id_number as string)) missing.push("bad_holder_id");
+      else if (row.holder_id_number === digits(row.id_number)) missing.push("holder_same_id");
+      if (!holder_image && !cur) missing.push("holder_id_image");
+    } else if (row.bank_holder) { row.holder_name = null; row.holder_id_number = null; }
     if (missing.length) return json({ ok: false, error: "missing", missing });
 
     // Dates (phones only, owner's settings): no start date too far back or ahead, and the stop rules.
@@ -397,6 +409,7 @@ Deno.serve(async (req) => {
 
     if (id_image) row.id_image_path = await upload(record.id, "id", id_image);
     if (bank_image) row.bank_image_path = await upload(record.id, "bank", bank_image);
+    if (holder_image && otherHolder) row.holder_id_image_path = await upload(record.id, "holder", holder_image);
 
     if (row.stop_date !== (cur?.stop_date ?? null)) row.stop_type = row.stop_date ? (cur?.stop_type === "replaced" ? "replaced" : "stop") : null;
     const { data: saved, error } = cur ? await db.from("employees").update(row).eq("id", record.id).select("route_no").single()
