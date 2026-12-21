@@ -2,7 +2,7 @@
 // The page itself is network-first (so updates show up at once), with the last copy as a fallback.
 // Libraries and fonts from CDNs are versioned, so they're served from the cache once fetched.
 // Nothing sent to Supabase (POST requests: employee data, photos) is ever cached.
-const CACHE = "ramadan-season-v1";
+const CACHE = "ramadan-season-v2";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 const CDN = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 
@@ -20,7 +20,8 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin === location.origin) {
     // Network first: fresh page when online, saved page when offline.
-    e.respondWith(fetch(req).then((res) => {
+    // "no-cache": always ask the site whether the page changed, so a new version shows at once (not after the 10-minute cache).
+    e.respondWith(fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match("./index.html"))));
