@@ -1,9 +1,10 @@
 // Daily hiring report (owner's rule, 2026-12-21): every day at 6 PM (Saudi time) the sender script in the
 // project's Gmail account asks this function for the e-mails to send, one per region:
-//  - To: that region's manager(s); CC: the project team; BCC: the owner. Recipients live in report_recipients
-//    (server only, never in this public code). A region with no manager yet goes to the CC list.
-//  - Attached: the region's full, up-to-date RRs Database (same columns as the app, no title line), English; Hired in the last 24 hours in green,
-//    Terminated in the last 24 hours in red. The e-mail is formal English with a short subject and no data in the body.
+//  - One e-mail per person: the project team (CC list) gets one All Regions e-mail, BCC the owner; each region's
+//    manager(s) get their own region only. Recipients live in report_recipients
+//    (server only, never in this public code).
+//  - Attached: the full, up-to-date RRs Database (same columns as the app, from A1), English; in the last 24 hours the ID Number is green (Hired),
+//    red (Terminated) or yellow (edited, with the edited cells yellow). Formal English e-mail, short subject, no data in the body.
 // The script proves itself with a key; only the key's hash is stored (report_config). Nothing is sent to hired employees.
 // demo: true = the same e-mail with made-up rows, sent to the BCC list only (to check the look).
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -28,7 +29,12 @@ const CITY: Record<string, string> = {
   jeddah_south: "Jeddah South", haram_makkah_east: "Haram - Makkah East", khamis: "Khamis Mushait", muhail: "Muhail", namas: "Namas", bisha: "Bisha",
   darb: "Darb", baljurashi: "Baljurashi", mikhwah: "Mikhwah", qunfudah: "Qunfudah", sharurah: "Sharurah", wadi_dawasir: "Wadi Dawasir",
 };
-const NAVY = "FF0B2545", GOLD = "FFC9A227", GREEN = "FFC6F6D5", RED = "FFFECACA";
+const NAVY = "FF0B2545", GOLD = "FFC9A227", GREEN = "FF92D050", RED = "FFFF0000", YELLOW = "FFFFFF00";
+// Owner's rule (2026-12-21): only the ID Number cell is coloured - green = hired, red = terminated, yellow = edited -
+// and each edited cell is yellow too, for changes in the last 24 hours. Field -> columns it shows in (A = 1).
+const FIELD_COLS: Record<string, number[]> = { id_number: [1, 21], emp_code: [2], route_no: [3], name_en: [4, 22], name_ar: [5], start_date: [7], stop_date: [8],
+  nationality: [9], phone: [10], region: [11], district: [12], started_with: [13], supervisor: [13], staff_id: [13, 14], baladiya_card: [15], baladiya_status: [16],
+  job_title: [17], bank_holder: [18], iban: [19], bank_name: [20], holder_id_number: [21], holder_name: [22], bank_holder_differs: [21, 22, 23] };
 const LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
 
 async function sha256(s: string) {
@@ -64,7 +70,7 @@ const BANKS: [RegExp, string][] = [
   [/الخليج الدولي|gulf international|gib/i, "Gulf International Bank"], [/stc/i, "STC Bank"], [/d360|دال/i, "D360 Bank"], [/الإمارات دبي|emirates nbd/i, "Emirates NBD"],
 ];
 const toEn = (v: unknown, map: [RegExp, string][]) => { const s = String(v ?? "").trim(); if (!s || !/[\u0600-\u06FF]/.test(s)) return s; return map.find(([re]) => re.test(s))?.[1] ?? s; };
-async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone: string | null }>, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean) {
+async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone: string | null }>, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean, edits: Record<string, string[]>) {
   const wb = new ExcelJS.Workbook(); wb.creator = "Ramadan Seasonal HC"; wb.created = new Date();
   // Owner's notes: no title line and no empty first column; the sheet starts at A1 with the column headers.
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
@@ -80,8 +86,8 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
     c.border = { bottom: { style: "medium", color: { argb: GOLD } } };
   });
   const other = (r: Emp) => r.bank_holder_differs === true;
-  // Hired and Terminated today first, then everyone else by DOJ.
-  const rank = (r: Emp) => isStop(r) ? 1 : isNew(r) ? 0 : 2;
+  // Hired, Terminated and edited (last 24 hours) first, then everyone else by DOJ.
+  const rank = (r: Emp) => isStop(r) ? 1 : isNew(r) ? 0 : edits[r.id]?.length ? 2 : 3;
   const rows = [...recs].sort((a, b) => rank(a) - rank(b) || (a.start_date || "").localeCompare(b.start_date || "") || (a.route_no || "").localeCompare(b.route_no || ""));
   for (const r of rows) {
     // Owner's note: SPV Name / SPV Mobile = the person the employee started with ("started with"), from the staff list.
@@ -91,7 +97,9 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
       r.started_with || s.name, String(s.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "", r.bank_holder || "", r.iban || "", toEn(r.bank_name, BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
       r.bank_holder ? (other(r) ? "No" : "Yes") : ""]);
-    const fill = isStop(r) ? RED : isNew(r) ? GREEN : null;   // hired and terminated the same day: red
+    const ed = edits[r.id] ?? [], term = ed.includes("stopped_at");   // a termination also changes stop_date: that is the red, not an edit
+    const yellow = isNew(r) ? new Set<number>() : new Set(ed.filter((f) => !(term && f === "stop_date")).flatMap((f) => FIELD_COLS[f] ?? []));
+    const idFill = isStop(r) ? RED : isNew(r) ? GREEN : yellow.size ? YELLOW : null;   // hired and terminated the same day: red
     row.height = 20;
     for (let c = 1; c <= H.length; c++) {
       const cell = row.getCell(c);
@@ -99,11 +107,11 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
       cell.alignment = { vertical: "middle", horizontal: c === 23 ? "center" : undefined };
       // A plain font on every cell (no strikethrough, bold or italic), set cell by cell rather than per column.
       cell.font = { name: "Calibri", size: 11, bold: false, italic: false, strike: false, color: { argb: "FF000000" } };
-      if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
+      const f = c === 1 ? idFill : yellow.has(c) ? YELLOW : null;
+      if (f) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: f } };
       if (c === 7 || c === 8) cell.numFmt = "dd/mm/yyyy";
       if ([1, 10, 14, 19, 21].includes(c)) cell.numFmt = "@";   // IDs, mobiles and IBANs stay text (keeps the leading 0)
     }
-    if (fill) row.getCell(6).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
     if (row.getCell(23).value === "No") row.getCell(23).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
   }
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: H.length } };
@@ -158,17 +166,29 @@ Deno.serve(async (req) => {
     }
     const isNew = (r: Emp) => !!r.created_at && Date.parse(r.created_at) >= since;
     const isStop = (r: Emp) => !!r.stop_date && !!r.stopped_at && Date.parse(r.stopped_at) >= since;
+    // Fields edited in the last 24 hours (names only), per hire: yellow in the file.
+    const edits: Record<string, string[]> = {};
+    if (!demo) {
+      const { data: log, error: e4 } = await db.from("audit_log").select("row_id,changed").eq("tbl", "employees").eq("op", "UPDATE").gte("at", new Date(since).toISOString()).limit(5000);
+      if (e4) throw e4;
+      for (const l of log ?? []) if (l.changed?.length) edits[l.row_id] = [...new Set([...(edits[l.row_id] ?? []), ...l.changed])];
+    }
     const emails = [];
-    const groups: [string, string, Emp[]][] = kingdom
-      ? [["all", "All Regions", demo ? REGIONS.flatMap(([c]) => demoRows(c)) : all ?? []]]
-      : REGIONS.map(([code, , en]) => [code, `${en} Region`, demo ? demoRows(code) : (all ?? []).filter((e) => e.region === code)]);
-    for (const [code, scopeEn, recs] of groups) {
-      if (!recs.length) continue;   // a region with no hires yet: nothing to send
-      const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email);
-      // demo: the owner (BCC list) only. A region with no manager yet: the project team gets it as "To".
-      const send = demo || kingdom ? { to: bcc, cc: [] as string[], bcc: [] as string[] } : to.length ? { to, cc, bcc } : { to: cc, cc: [] as string[], bcc };
-      if (!send.to.length) continue;
-      const f = await buildFile(recs, spv, isNew, isStop);
+    // Owner's rule (2026-12-21): every person gets ONE e-mail a day. The project team (the CC list) gets one
+    // All Regions e-mail (the owner in BCC); each region's manager(s) get their own region only, with no copies.
+    const none = [] as string[];
+    const groups: [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }][] = [];
+    if (demo) groups.push(...REGIONS.map(([code, , en]) => [code, `${en} Region`, demoRows(code), { to: bcc, cc: none, bcc: none }] as [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }]));
+    else {
+      groups.push(["all", "All Regions", all ?? [], kingdom ? { to: bcc, cc: none, bcc: none } : { to: cc, cc: none, bcc: bcc.filter((x) => !cc.includes(x)) }]);
+      if (!kingdom) for (const [code, , en] of REGIONS) {
+        const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email).filter((x) => !cc.includes(x) && !bcc.includes(x));
+        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: none, bcc: none }]);
+      }
+    }
+    for (const [code, scopeEn, recs, send] of groups) {
+      if (!recs.length || !send.to.length) continue;   // no hires yet, or nobody to send to
+      const f = await buildFile(recs, spv, isNew, isStop, edits);
       const m = mail(scopeEn, day);
       emails.push({ region: code, ...send, ...m, filename: `RRs_Database_${scopeEn.replace(/\s+/g, "_")}_${day}.xlsx`, file_b64: f.b64, new: f.nNew, stopped: f.nStop, total: recs.length });
       await db.from("report_log").insert({ region: code, new_count: f.nNew, stop_count: f.nStop, total: recs.length, recipients: send.to.length + send.cc.length + send.bcc.length, demo });

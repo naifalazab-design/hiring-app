@@ -3829,6 +3829,10 @@ const RRS_BANKS = [
   [/فرنسي|fransi/i, "Banque Saudi Fransi"], [/الأول|الاول|ساب|sab\b|awwal/i, "Saudi Awwal Bank (SAB)"], [/الاستثمار|investment|saib/i, "Saudi Investment Bank"],
   [/الخليج الدولي|gulf international|gib/i, "Gulf International Bank"], [/stc/i, "STC Bank"], [/d360|دال/i, "D360 Bank"], [/الإمارات دبي|emirates nbd/i, "Emirates NBD"],
 ];
+// Field -> the columns it shows in (A = 1), for the yellow "edited" cells (same as the daily e-mail file).
+const RRS_FIELD_COLS = { id_number: [1, 21], emp_code: [2], route_no: [3], name_en: [4, 22], name_ar: [5], start_date: [7], stop_date: [8],
+  nationality: [9], phone: [10], region: [11], district: [12], started_with: [13], supervisor: [13], staff_id: [13, 14], baladiya_card: [15], baladiya_status: [16],
+  job_title: [17], bank_holder: [18], iban: [19], bank_name: [20], holder_id_number: [21], holder_name: [22], bank_holder_differs: [21, 22, 23] };
 const rrsEn = (v, map) => { const s = String(v ?? "").trim(); if (!s || !/[\u0600-\u06FF]/.test(s)) return s; return map.find(([re]) => re.test(s))?.[1] ?? s; };
 async function exportRRs() {
   if (!can("export")) throw new Error(t("التنزيل متاح للمدراء فقط"));
@@ -3851,11 +3855,14 @@ async function exportRRs() {
     c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     c.border = { bottom: { style: "medium", color: { argb: XL_GOLD } } };
   });
-  const since = Date.now() - 24 * 3600e3;
+  // Owner's rule (2026-12-21): colours show what changed since this user's previous download (first time: 24 hours).
+  // Only the ID Number cell is coloured: green = hired, red = terminated, yellow = edited; each edited cell is yellow too.
+  let since = Date.now() - 24 * 3600e3, edits = {};
+  try { const m = await callFunction("rrs", {}); if (m?.ok) { since = Date.parse(m.since); edits = m.edits || {}; } } catch (x) { console.warn(x); }
   const isNew = (r) => !!r.created_at && Date.parse(r.created_at) >= since;
   const isStop = (r) => !!r.stop_date && !!r.stopped_at && Date.parse(r.stopped_at) >= since;
   const other = (r) => r.bank_holder_differs === true || r.bank_holder_differs === "yes";
-  const rank = (r) => isStop(r) ? 1 : isNew(r) ? 0 : 2;
+  const rank = (r) => isStop(r) ? 1 : isNew(r) ? 0 : edits[r.id]?.length ? 2 : 3;
   const recs = [...(e.employees || [])].sort((a, b) => rank(a) - rank(b) || (a.start_date || "").localeCompare(b.start_date || "") || (a.route_no || "").localeCompare(b.route_no || ""));
   const LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
   for (const r of recs) {
@@ -3866,18 +3873,20 @@ async function exportRRs() {
       r.bank_holder || "", r.iban || "", rrsEn(r.bank_name, RRS_BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
       r.bank_holder ? (other(r) ? "No" : "Yes") : ""]);
-    const fill = isStop(r) ? "FFFECACA" : isNew(r) ? "FFC6F6D5" : null;   // hired and terminated the same day: red
+    const ed = edits[r.id] || [], term = ed.includes("stopped_at");   // a termination also changes stop_date: that is the red, not an edit
+    const yellow = isNew(r) ? new Set() : new Set(ed.filter(f => !(term && f === "stop_date")).flatMap(f => RRS_FIELD_COLS[f] || []));
+    const idFill = isStop(r) ? "FFFF0000" : isNew(r) ? "FF92D050" : yellow.size ? "FFFFFF00" : null;   // hired and terminated the same day: red
     row.height = 20;
     for (let c = 1; c <= H.length; c++) {
       const cell = row.getCell(c);
       cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
       cell.alignment = { vertical: "middle", horizontal: c === 23 ? "center" : undefined };
       cell.font = { name: "Calibri", size: 11, bold: false, italic: false, strike: false, color: { argb: "FF000000" } };
-      if (fill) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
+      const f = c === 1 ? idFill : yellow.has(c) ? "FFFFFF00" : null;
+      if (f) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: f } };
       if (c === 7 || c === 8) cell.numFmt = "dd/mm/yyyy";
       if ([1, 10, 14, 19, 21].includes(c)) cell.numFmt = "@";
     }
-    if (fill) row.getCell(6).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: isStop(r) ? "FFB91C1C" : "FF15803D" } };
     if (row.getCell(23).value === "No") row.getCell(23).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
   }
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: H.length } };
@@ -3947,7 +3956,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.84";
+const APP_VERSION = "1.85";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
