@@ -189,6 +189,61 @@ function holderDiffers(row: Record<string, unknown>) {
   return words.length > 0 && names.size > 0 && !words.some((w) => names.has(w));
 }
 
+// ---------- Reserves (owner's request 2026-12-22) ----------
+// A reserve is entered like a hire (same form, same checks) but with no start date and no route number. It is kept in
+// "reserves" until it is hired: then a start date is chosen and the row moves to employees (gets a route number).
+type Who = { admin: boolean; device: Record<string, any> | null; actor: string };
+const SEASON = ["2026-12-01", "2027-03-31"];
+// Who sees which reserves: the owner and Kingdom-wide management all; management its region; a normal user its own.
+function reserveScope(q: any, who: Who) {
+  const d = who.device;
+  if (!d) return q;
+  if (d.role === "manager") return d.kingdom ? q : q.eq("region", d.region);
+  return q.eq("device_id", d.id);
+}
+async function listReserves(who: Who) {
+  const q = db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,bank_name,region,district,started_with,supervisor,created_at,job_title")
+    .is("hired_at", null).order("created_at", { ascending: false });
+  const { data, error } = await reserveScope(q, who);
+  if (error) throw error;
+  return json({ ok: true, reserves: data ?? [] });
+}
+async function hireReserve(who: Who, body: Record<string, any>) {
+  if (!UUID.test(body.id ?? "") || !DATE.test(body.start_date ?? "")) return json({ ok: false, error: "bad_request" });
+  const start = body.start_date as string;
+  const { data: r, error: e0 } = await reserveScope(db.from("reserves").select("*").eq("id", body.id), who).maybeSingle();
+  if (e0) throw e0;
+  if (!r) return json({ ok: false, error: "not_found" });
+  if (r.hired_at) return json({ ok: false, error: "reserve_hired" });
+  if (start < SEASON[0] || start > SEASON[1]) return json({ ok: false, error: "bad_dates" });
+  if (r.birth_date) {
+    const b = new Date(r.birth_date);
+    if (new Date(start) < new Date(Date.UTC(b.getUTCFullYear() + 18, b.getUTCMonth(), b.getUTCDate()))) return json({ ok: false, error: "under_age" });
+  }
+  if (who.device) {
+    const cfg = await loadCfg();
+    if (start < saDay(-cfg.back_days)) return json({ ok: false, error: "backdated", days: cfg.back_days });
+    if (start > saDay(cfg.ahead_start)) return json({ ok: false, error: "too_far", days: cfg.ahead_start });
+  }
+  // The same person may not be at work twice; one IBAN belongs to one person.
+  const dup = await findOverlap({ ...r, start_date: start, stop_date: null });
+  if (dup) return dupError(dup);
+  const { data: same, error: e1 } = await db.from("employees").select("id_number").eq("iban_norm", ibanOf(r.iban));
+  if (e1) throw e1;
+  if ((same ?? []).some((x) => norm(x.id_number) !== norm(r.id_number))) return json({ ok: false, error: "bank_taken" });
+  const now = new Date().toISOString();
+  const row: Record<string, unknown> = { ...r };
+  for (const k of ["hired_at", "hired_employee_id", "hired_by", "route_no", "emp_code", "iban_norm", "account_norm"]) delete row[k];
+  Object.assign(row, { start_date: start, stop_date: null, stopped_at: null, stop_type: null, created_at: now, updated_at: now, updated_by: who.actor,
+    flags: { ...(r.flags ?? {}), from_reserve: true, reserve_entered_at: r.created_at, entered_late_days: 0 } });
+  const { data: saved, error } = await db.from("employees").insert(row).select("id,route_no,emp_code,region,district").single();
+  if (error?.code === "2200H") return json({ ok: false, error: "route_full" });
+  if (error) throw error;
+  const { error: e2 } = await db.from("reserves").update({ hired_at: now, hired_employee_id: saved.id, hired_by: who.actor, updated_at: now }).eq("id", r.id).is("hired_at", null);
+  if (e2) throw e2;
+  return json({ ok: true, route_no: saved.route_no, emp_code: saved.emp_code, name: r.name_ar || r.name_en });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -198,6 +253,8 @@ Deno.serve(async (req) => {
     const who = await authorize(req, body);
     if (who === "locked") return json({ ok: false, error: "too_many_tries" });
     if (!who) return json({ ok: false, error: "unauthorized" });
+    if (body.action === "reserves") return await listReserves(who);
+    if (body.action === "hire_reserve") return await hireReserve(who, body);
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
     for (const img of [id_image, bank_image, holder_image]) if (img != null && (typeof img !== "string" || !img.startsWith("data:image/jpeg;base64,"))) return json({ ok: false, error: "bad_request" });
     // Rule: only the owner works across regions. A phone must be linked to a person (and so to a region).
@@ -211,6 +268,14 @@ Deno.serve(async (req) => {
 
     const { data: cur, error: e0 } = await db.from("employees").select("*").eq("id", record.id).maybeSingle();
     if (e0) throw e0;
+    // A reserve (owner's request 2026-12-22): a new entry saved to the reserve list, with no start date.
+    const reserve = !cur && record.reserve === true;
+    if (reserve) {
+      const { data: had, error: eR } = await db.from("reserves").select("id").eq("id", record.id).maybeSingle();
+      if (eR) throw eR;
+      if (had) return json({ ok: true, reserve: true });   // the same reserve sent again (a resend after a lost reply)
+      record.start_date = null; record.stop_date = null; record.replaces_id = null;
+    }
 
     // Owner's rule (2026-12-18): after a hire is saved, only the user (phone) that entered it may touch it,
     // and only to stop it with a stop date. No one else, in any region, may stop or change it.
@@ -322,7 +387,7 @@ Deno.serve(async (req) => {
     row.phone = m ? "0" + m[1] : null;
     if (!ph) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
-    if (!row.start_date) missing.push("start_date");
+    if (!row.start_date && !reserve) missing.push("start_date");
     // A new hire: every field of the RRs Database sheet must be answered (the channel is no longer asked).
     if (!cur) {
       if (row.name_ar && !row.name_en) missing.push("name_en");
@@ -416,6 +481,13 @@ Deno.serve(async (req) => {
     }
     const sharedWith = [...new Set(sameBank.filter((x) => norm(x.id_number) !== norm(row.id_number)).map((x) => x.emp_code ?? x.id_number))];
     if (sharedWith.length) return json({ ok: false, error: "bank_taken" });   // one IBAN = one person, for everyone
+    if (reserve) {
+      // Not twice in the reserve list, and the reserve's IBAN not used by another person waiting there.
+      const { data: open, error: eO } = await db.from("reserves").select("id_number,iban").is("hired_at", null);
+      if (eO) throw eO;
+      if ((open ?? []).some((x) => norm(x.id_number) === norm(row.id_number))) return json({ ok: false, error: "reserve_dup" });
+      if ((open ?? []).some((x) => ibanOf(x.iban) === ibanN && norm(x.id_number) !== norm(row.id_number))) return json({ ok: false, error: "bank_taken" });
+    }
     // A phone can't put a hire's pay into the account of someone on the roster or a user of the app (holder name).
     if (who.device) {
       const { data: st } = await db.from("staff").select("name");
@@ -480,7 +552,7 @@ Deno.serve(async (req) => {
     flags.holder_differs = row.bank_holder || !cur ? holderDiffers(row) : !!cur.bank_holder_differs;
     row.bank_holder_differs = flags.holder_differs;
     const entered = (cur?.created_at ?? now).slice(0, 10);
-    const late = Math.round((Date.parse(entered) - Date.parse(row.start_date as string)) / 864e5);
+    const late = reserve ? 0 : Math.round((Date.parse(entered) - Date.parse(row.start_date as string)) / 864e5);
     flags.entered_late_days = late > 0 ? late : 0;
     row.flags = flags;
 
@@ -489,6 +561,11 @@ Deno.serve(async (req) => {
     if (holder_image && otherHolder) row.holder_id_image_path = await upload(record.id, "holder", holder_image);
 
     if (row.stop_date !== (cur?.stop_date ?? null)) row.stop_type = row.stop_date ? (cur?.stop_type === "replaced" ? "replaced" : "stop") : null;
+    if (reserve) {
+      const { error: eI } = await db.from("reserves").insert(row);
+      if (eI) throw eI;
+      return json({ ok: true, reserve: true });
+    }
     const { data: saved, error } = cur ? await db.from("employees").update(row).eq("id", record.id).select("route_no,emp_code").single()
       : await db.from("employees").insert(row).select("route_no,emp_code").single();
     if (error?.code === "2200H") return json({ ok: false, error: "route_full" });   // all 5000 route numbers are used

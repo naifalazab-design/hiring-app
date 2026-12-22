@@ -122,6 +122,9 @@
   .pill.gold { background: var(--gold-soft); color: #8a6d0b; }
   .pill.off { background: var(--danger-soft); color: var(--danger); }
   .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .mode-pick { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--brand-soft); font-weight: 700; }
+  .mode-pick label { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+  .mode-pick input { width: auto; margin: 0; }
   .target-banner { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; font-weight: 700; border: 1px solid; }
   .target-banner.under { background: var(--warn-soft); color: var(--warn); }
   .target-banner.over { background: var(--danger-soft); color: var(--danger); }
@@ -510,6 +513,7 @@
     <button class="tab" role="tab" aria-selected="false" data-tab="home" id="tabHome" hidden>🏠 الرئيسية</button>
     <button class="tab" role="tab" aria-selected="true" data-tab="new">تعيين جديد</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="list">السجلات (<span id="count">0</span>)</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="reserve">🧑‍🤝‍🧑 احتياطي (<span id="reserveCount">0</span>)</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="devices" id="tabDevices" hidden>الأجهزة (<span id="pendingCount">0</span>)</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="staff" id="tabStaff" hidden>الإدارة</button>
   </div>
@@ -581,8 +585,14 @@
         <div class="grid">
           <p class="small full" style="margin:0">فترة التعيين: من 1 ديسمبر 2026 إلى 31 مارس 2027</p>
           <p class="full banner" id="stopOnlyNote" style="margin:0" hidden>🔒 يمكنك تعديل تاريخ الإيقاف فقط</p>
+          <div class="full mode-pick" id="modePick">
+            <span>نوع الحفظ:</span>
+            <label><input type="radio" name="save_mode" value="hire" checked> ✅ تعيين</label>
+            <label><input type="radio" name="save_mode" value="reserve"> 🧑‍🤝‍🧑 احتياطي</label>
+            <span class="small" id="modeHint"></span>
+          </div>
           <label class="full">رقم جوال الموظف *<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
-          <label>تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
+          <label id="startRow">تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
           <label>المنطقة *<select id="regionSel"></select></label>
           <label>المدينة *<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
           <label>باشر مع (اسم الشخص) *<select name="staff_id" id="staffSel"></select></label>
@@ -670,6 +680,17 @@
     <div class="records" id="records"></div>
   </section>
 
+  <!-- ===== Reserves (owner's request 2026-12-22): entered like a hire, hired later with a start date ===== -->
+  <section id="tab-reserve" hidden>
+    <h3 class="section-title">الاحتياطي (<span id="reserveCount2">0</span>)</h3>
+    <p class="small" style="margin:0 0 10px">أشخاص جاهزون بكل بياناتهم ومستنداتهم. عند الحاجة اضغط «✅ تعيين» واختر تاريخ المباشرة، فينتقل للسجلات ويأخذ رقم خط سير.</p>
+    <div class="toolbar">
+      <input type="text" id="reserveSearch" placeholder="بحث بالاسم أو رقم الهوية…">
+      <button class="btn sm" type="button" id="btnReserveReload">↻ تحديث</button>
+    </div>
+    <div class="records" id="reserveList"></div>
+  </section>
+
   <!-- Manager only: phones asking for access -->
   <section id="tab-devices" hidden>
     <div class="panel" id="invitePanel">
@@ -754,6 +775,16 @@
       <button class="btn primary" type="button" id="sysSave">✔ حفظ الإعدادات</button>
       <button class="btn" value="cancel">إغلاق</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="dlgHireReserve">
+  <form method="dialog">
+    <h3>✅ تعيين من الاحتياطي</h3>
+    <p id="hrWho" style="margin:0 0 8px;font-weight:700" dir="auto"></p>
+    <label>تاريخ المباشرة *<input type="date" id="hrDate"></label>
+    <p class="small" style="margin:8px 0 0">ينتقل الموظف من الاحتياطي إلى السجلات ويأخذ رقم خط سير جديد.</p>
+    <div class="actions" style="margin-top:14px"><button class="btn primary" type="button" id="hrOk">✅ تعيين</button><button class="btn" value="cancel">إلغاء</button></div>
   </form>
 </dialog>
 
@@ -1927,6 +1958,8 @@ function showTab(name) {
   $("#tab-home").hidden = name !== "home";
   $("#tab-new").hidden = name !== "new";
   $("#tab-list").hidden = name !== "list";
+  $("#tab-reserve").hidden = name !== "reserve";
+  if (name === "reserve") loadReserves();
   $("#tab-devices").hidden = name !== "devices";
   $("#tab-staff").hidden = name !== "staff";
   if (name === "home") renderDash();
@@ -2043,6 +2076,9 @@ const FIELDS = {
 };
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
+  reserve_dup: "هذا الشخص موجود مسبقاً في الاحتياطي",
+  reserve_hired: "هذا الشخص تم تعيينه من الاحتياطي مسبقاً",
+  not_found: "غير موجود — حدّث الصفحة",
   replace_late: "انتهت مهلة الاستبدال (5 أيام من تاريخ المباشرة) — استخدم «إيقاف الموظف»",
   replace_invalid: "الموظف اللي تستبدله غير صالح أو تم استبداله مسبقاً",
   stopped_locked: "الموظف موقوف — لا يمكن التعديل عليه. لإعادته عيّنه من جديد بنفس رقم الهوية (من اليوم التالي لتاريخ الإيقاف)",
@@ -2229,7 +2265,76 @@ function resetForm() {
   defaultStartDate();
   setTimeout(renderBranches);
   $("#ibanHint").textContent = ""; $("#btnSave").textContent = t("✔ تأكيد وحفظ");
+  $("#modePick").hidden = false; applyMode();
 }
+/* ---------------- Reserves (owner's request 2026-12-22) ---------------- */
+// Save as "reserve": the same form and the same checks as a hire, but no start date and no route number.
+function isReserveMode() { return form.elements.save_mode.value === "reserve" && !$("#modePick").hidden && !form.elements.replaces_id.value; }
+function applyMode() {
+  const r = isReserveMode();
+  $("#startRow").hidden = r; form.elements.start_date.required = !r;
+  $("#modeHint").textContent = r ? t("يُحفظ في الاحتياطي بدون تاريخ مباشرة ولا رقم خط سير") : "";
+  if (!form.elements.id.value) $("#btnSave").textContent = r ? t("💾 حفظ في الاحتياطي") : t("✔ تأكيد وحفظ");
+}
+form.querySelectorAll('input[name="save_mode"]').forEach(x => x.onchange = applyMode);
+let reserves = [];
+async function loadReserves() {
+  const box = $("#reserveList");
+  try { reserves = (await callFunction("save", { action: "reserves" })).reserves || []; }
+  catch (e) { box.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; return; }
+  $("#reserveCount").textContent = $("#reserveCount2").textContent = reserves.length;
+  renderReserves();
+}
+function renderReserves() {
+  const q = $("#reserveSearch").value.trim().toLowerCase();
+  const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
+  const list = reserves.filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.phone].join(" ").toLowerCase().includes(q));
+  const box = $("#reserveList");
+  if (!list.length) { box.innerHTML = `<div class="empty">${t("لا يوجد احتياطي بعد")}</div>`; return; }
+  box.innerHTML = list.map(r => `
+    <div class="rec emp">
+      <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
+      <div>
+        <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span></div>
+        <div class="meta">
+          <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
+          ${r.nationality ? `<span>${escapeHtml(r.nationality)}</span>` : ""}
+          ${r.bank_name ? `<span>🏦 ${escapeHtml(r.bank_name)}</span>` : ""}
+          ${r.phone ? `<span dir="ltr">📱 ${escapeHtml(r.phone)}</span>` : ""}
+          ${placeName(r.region, r.district) ? `<span>📍 ${escapeHtml(placeName(r.region, r.district))}</span>` : ""}
+          ${r.started_with ? `<span>👤 ${t("المشرف:")} ${escapeHtml(r.started_with)}</span>` : ""}
+          <span>🗓 ${t("أُضيف:")} ${escapeHtml((r.created_at || "").slice(0, 10))}</span>
+        </div>
+      </div>
+      <div class="actions"><button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button></div>
+    </div>`).join("");
+  box.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => hireReserveUI(b.dataset.hire));
+}
+$("#reserveSearch").oninput = renderReserves;
+$("#btnReserveReload").onclick = loadReserves;
+let hrId = null;
+function hireReserveUI(id) {
+  const r = reserves.find(x => x.id === id); if (!r) return;
+  hrId = id;
+  $("#hrWho").textContent = r.name_ar || r.name_en || "";
+  const [a, b] = dateRange("start"), d = $("#hrDate");
+  d.min = a; d.max = b; d.value = todayISO() < a ? a : todayISO() > b ? b : todayISO();
+  $("#dlgHireReserve").showModal();
+}
+$("#hrOk").onclick = async () => {
+  const start = $("#hrDate").value;
+  if (!start) return toast(t("اختر تاريخ المباشرة"));
+  $("#hrOk").disabled = true;
+  try {
+    const out = await callFunction("save", { action: "hire_reserve", id: hrId, start_date: start });
+    $("#dlgHireReserve").close();
+    toast(t("✓ تم تعيين {name} — رقم خط السير {r}", { name: out.name || "", r: out.route_no || "" }));
+    dashCache.at = 0; await loadReserves(); showTab("list");
+  } catch (e) {
+    $("#dlgHireReserve").close();
+    showReject(e.code ? rejectReasons({ ok: false, code: e.code, message: e.message, existing: e.data?.existing, data: e.data }) : [e.message]);
+  } finally { $("#hrOk").disabled = false; }
+};
 $("#btnReset").onclick = () => { if (confirm(t("مسح كل البيانات في النموذج؟"))) resetForm(); };
 
 form.addEventListener("submit", async (ev) => {
@@ -2272,7 +2377,8 @@ form.addEventListener("submit", async (ev) => {
     else if (!ph) why.push(MISSING.bad_phone);
     else d.phone = ph;
     if (!staff) why.push(MISSING.started_with);
-    if (!d.start_date) why.push(MISSING.start_date);
+    const reserve = !prev && isReserveMode();
+    if (!d.start_date && !reserve) why.push(MISSING.start_date);
     const age = ageOn(d.birth_date, d.start_date);
     if (age != null && age < MIN_AGE) why.push(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
     if (d.stop_date && d.start_date && d.stop_date < d.start_date) why.push("تاريخ الإيقاف قبل تاريخ المباشرة");
@@ -2309,6 +2415,21 @@ form.addEventListener("submit", async (ev) => {
     sent: false,
   };
   const name = rec.name_ar || rec.name_en;
+  if (!prev && isReserveMode()) {
+    // A reserve is saved only on the server (never kept on the phone): with no connection it is refused, not stored.
+    const { id_image, bank_image, holder_image, save_mode: _m, start_date: _s, stop_date: _t, ...fields } = rec;
+    $("#btnSave").disabled = true;
+    toast(t("⏳ جاري حفظ {name} في الاحتياطي…", { name }));
+    try { await callFunction("save", { record: { ...fields, reserve: true }, id_image, bank_image, holder_image }); }
+    catch (e) {
+      $("#btnSave").disabled = false;
+      return showReject(e.code ? rejectReasons({ ok: false, code: e.code, message: e.message, existing: e.data?.existing, data: e.data })
+        : [t("لا يوجد اتصال بالخادم — الاحتياطي يُحفظ فقط مع الإنترنت، حاول مرة أخرى")]);
+    }
+    $("#btnSave").disabled = false;
+    resetForm(); loadReserves();
+    return toast(t("✓ تم حفظ {name} في الاحتياطي", { name }));
+  }
   $("#btnSave").disabled = true;
   toast(t("⏳ جاري إرسال {name}…", { name }));
   const res = await sendRecord(rec);
@@ -2518,6 +2639,7 @@ async function editRecord(id) {
   renderBranches();
   refreshHijri();
   $("#stopRow").hidden = false;   // an existing hire: its stop date can be set or changed here
+  $("#modePick").hidden = true; applyMode();   // an existing hire is never turned into a reserve
   if (r.id_image) { $("#imgId").src = r.id_image; $("#imgId").hidden = false; }
   if (r.bank_image) { $("#imgBank").src = r.bank_image; $("#imgBank").hidden = false; }
   if (r.holder_image) { $("#imgHolder").src = r.holder_image; $("#imgHolder").hidden = false; }
@@ -2973,6 +3095,7 @@ async function replaceHire(r) {
   form.elements.replaces_id.value = r.id;
   $("#replaceBanner").innerHTML = `🔄 ${t("تعيين بديل عن")} <b>${escapeHtml(nmOf(r))}</b> — ${escapeHtml(ans.reason)}<br><span class="small">${t("يأخذ البديل نفس رقم خط السير {r}. أدخل كل بيانات البديل ومستنداته (الهوية، البنك، الصور) — لا تُنقل أي بيانات من الموظف المستبدَل.", { r: r.route_no || "" })}</span>`;
   $("#replaceBanner").hidden = false;
+  $("#modePick").hidden = true; applyMode();   // a replacement is always a hire
   window.scrollTo({ top: 0, behavior: "smooth" });
   toast(t("✓ تم تسجيل استبدال {name} — أدخل بيانات الموظف البديل", { name: nmOf(r) }));
 }
@@ -4059,7 +4182,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.90";
+const APP_VERSION = "1.91";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
@@ -4123,6 +4246,7 @@ if (!isAdmin() && getSetting("role") !== "manager") await slimLocal();   // norm
 updateCount();
 renderGate();
 checkAccess();
+setTimeout(() => loadReserves().catch(() => {}), 2500);   // the reserve count on its tab
 // Opened from an employee card's QR code: show that hire's Iqama and bank photos.
 setTimeout(syncLocal, 2500);   // drop stale copies of hires the server no longer has
 { const d = new URLSearchParams(location.search).get("doc"); if (d && /^[0-9a-f-]{36}$/i.test(d)) setTimeout(() => openDocs(d), 400); }
