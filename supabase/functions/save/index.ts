@@ -430,19 +430,29 @@ Deno.serve(async (req) => {
       const scanOf = async (img: string | null, kind: string) => {
         if (!img) return null;
         const { data } = await db.from("scans").select("data").eq("image_sha", await sha256(img)).eq("kind", kind).order("at", { ascending: false }).limit(1).maybeSingle();
-        return (data?.data ?? null) as Record<string, string> | null;
+        return (data?.data ?? null) as Record<string, any> | null;
       };
       const sId = await scanOf(id_image, "id"), sBank = await scanOf(bank_image, "bank");
+      // Owner's rules (2026-12-22, strict): a photo that is not clear, or whose key fields could not be read, is refused;
+      // and what is saved must be exactly what the photo shows (ID number, names, IBAN, account holder).
+      const same = (a: unknown, b: unknown) => norm(a) === norm(b);
       if (id_image) {
         if (!sId) missing.push("id_unread");
         else if (sId.doc_seen !== "id") missing.push("wrong_doc_id");
-        else if (digits(sId.id_number) && digits(sId.id_number) !== idN) missing.push("id_mismatch");
+        else if (sId.clear === false || !digits(sId.id_number) || !(sId.name_ar || sId.name_en) || !sId.nationality) missing.push("id_unclear");
+        else {
+          if (digits(sId.id_number) !== idN) missing.push("id_mismatch");
+          if ((sId.name_ar && !same(sId.name_ar, row.name_ar)) || (sId.name_en && !same(sId.name_en, row.name_en))) missing.push("name_mismatch");
+        }
       }
       if (bank_image) {
         if (!sBank) missing.push("bank_unread");
         else if (sBank.doc_seen !== "bank") missing.push("wrong_doc_bank");
-        else if (ibanOf(sBank.iban) && ibanOf(sBank.iban) !== ibanN0) missing.push("iban_mismatch");
-        else if (norm(sBank.bank_holder) && !norm(row.bank_holder).split(" ").some((w) => w.length > 2 && norm(sBank.bank_holder).split(" ").includes(w))) missing.push("bank_holder_mismatch");
+        else if (sBank.clear === false || !/^SA\d{22}$/.test(ibanOf(sBank.iban)) || !norm(sBank.bank_holder)) missing.push("bank_unclear");
+        else {
+          if (ibanOf(sBank.iban) !== ibanN0) missing.push("iban_mismatch");
+          if (!same(sBank.bank_holder, row.bank_holder)) missing.push("bank_holder_mismatch");
+        }
       }
       if (otherHolder) {
         const sH = await scanOf(holder_image, "id");
@@ -451,6 +461,7 @@ Deno.serve(async (req) => {
           const hn = new Set(words(`${sH?.name_ar ?? ""} ${sH?.name_en ?? ""}`));
           if (!sH) missing.push("holder_unread");
           else if (sH.doc_seen !== "id") missing.push("wrong_doc_holder");
+          else if (sH.clear === false || !digits(sH.id_number) || !(sH.name_ar || sH.name_en)) missing.push("holder_unclear");
           else if (!digits(sH.id_number) || digits(sH.id_number) !== digits(row.holder_id_number)) missing.push("holder_id_mismatch");
           else if (!words(row.bank_holder).some((w) => hn.has(w))) missing.push("holder_name_mismatch");
         }

@@ -45,7 +45,8 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
 - حوّل الأرقام العربية (٠١٢٣) إلى إنجليزية (0123).
 - إذا لم يظهر حقل أو لم يكن مقروءاً اترك قيمته "" ولا تخمّن.
 - doc_seen: نوع الوثيقة في الصورة فعلاً: "id" إذا كانت هوية وطنية أو إقامة أو جواز، "bank" إذا كانت بطاقة بنكية أو شهادة آيبان أو كشف حساب، "other" لأي شيء آخر.
-- notes: اذكر باختصار فقط ما لم تستطع قراءته بوضوح من هذه الحقول، أو "" إذا كل شيء واضح.`,
+- notes: اذكر باختصار فقط ما لم تستطع قراءته بوضوح من هذه الحقول، أو "" إذا كل شيء واضح.
+- clear: true فقط إذا كانت الصورة واضحة وكل الحقول المطلوبة (الاسم بالعربي، والاسم بالإنجليزي إن كان مطبوعاً في الوثيقة، رقم الهوية، الجنسية) مقروءة بثقة تامة — عدم وجود الاسم الإنجليزي في الوثيقة أصلاً لا يجعلها غير واضحة؛ false إذا كانت الصورة مقصوصة أو مهزوزة أو مظلمة أو فيها انعكاس أو أي حقل غير مؤكد.`,
   },
   bank: {
     fields: ["bank_holder", "bank_name", "iban"],
@@ -56,7 +57,8 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
 - iban: رقم الآيبان بدون مسافات وبحروف كبيرة (يبدأ بـ SA ويتكون من 24 خانة).
 - حوّل الأرقام العربية إلى إنجليزية. لا تخمّن: أي حقل غير واضح اتركه "".
 - doc_seen: نوع الوثيقة في الصورة فعلاً: "bank" إذا كانت بطاقة بنكية أو شهادة آيبان أو كشف حساب، "id" إذا كانت هوية وطنية أو إقامة أو جواز، "other" لأي شيء آخر.
-- notes: اذكر باختصار أي شيء غير واضح في هذه الحقول، أو "".`,
+- notes: اذكر باختصار أي شيء غير واضح في هذه الحقول، أو "".
+- clear: true فقط إذا كانت الصورة واضحة واسم صاحب الحساب والآيبان كاملاً (24 خانة) مقروءين بثقة تامة؛ false إذا كانت الصورة مقصوصة أو مهزوزة أو مظلمة أو أي خانة من الآيبان أو الاسم غير مؤكدة.`,
   },
 };
 
@@ -79,7 +81,7 @@ Deno.serve(async (req) => {
     if (!spec || typeof image !== "string" || !image.startsWith("data:image/jpeg;base64,")) return json({ ok: false, error: "bad_request" });
 
     // doc_seen: what the photo really is, so a bank card put in the ID box (or the reverse) is refused (owner's rule 2026-12-22).
-    const props: Record<string, unknown> = { ...Object.fromEntries([...spec.fields, "notes"].map((f) => [f, { type: "string" }])), doc_seen: { type: "string", enum: ["id", "bank", "other"] } };
+    const props: Record<string, unknown> = { ...Object.fromEntries([...spec.fields, "notes"].map((f) => [f, { type: "string" }])), doc_seen: { type: "string", enum: ["id", "bank", "other"] }, clear: { type: "boolean" } };
     const params = {
       model: "claude-opus-5-5",
       max_tokens: 1500,
