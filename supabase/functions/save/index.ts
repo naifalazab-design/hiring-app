@@ -360,6 +360,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     flags: { ...(r.flags ?? {}), from_reserve: true, reserve_entered_at: r.created_at, entered_late_days: 0 } });
   const { data: saved, error } = await db.from("employees").insert(row).select("id,route_no,emp_code,region,district").single();
   if (error?.code === "2200H") return json({ ok: false, error: "route_full" });
+  if (String(error?.message ?? "").startsWith("budget_full")) return json({ ok: false, error: "target_full" });   // the database lock caught a same-moment hire
   if (error) throw error;
   const { error: e2 } = await db.from("reserves").update({ hired_at: now, hired_employee_id: saved.id, hired_by: who.actor, updated_at: now }).eq("id", r.id).is("hired_at", null);
   if (e2) throw e2;
@@ -728,6 +729,7 @@ Deno.serve(async (req) => {
     const { data: saved, error } = cur ? await db.from("employees").update(row).eq("id", record.id).select("route_no,emp_code").single()
       : await db.from("employees").insert(row).select("route_no,emp_code").single();
     if (error?.code === "2200H") return json({ ok: false, error: "route_full" });   // all 5000 route numbers are used
+    if (String(error?.message ?? "").startsWith("budget_full")) return json({ ok: false, error: "target_full" });   // the database lock caught a same-moment hire
     if (error) throw error;
     if (replaces) {
       const { error: e5 } = await db.from("employees").update({ replaced_by: record.id, updated_at: now, updated_by: who.actor }).eq("id", replaces.id).is("replaced_by", null);

@@ -2174,7 +2174,7 @@ const SERVER_ERRORS = {
   reserve_full: "⛔ وصلت الحد: 5 احتياطي لكل مستخدم بعد بداية المشروع — عيّن من احتياطيك الحالي أولاً",
   daily_limit: "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (40 صورة) — حاول بكرة أو أبلغ المدير",
   system_limit: "⛔ وصل النظام لحد قراءة الصور اليومي — أبلغ المدير",
-  target_full: "⛔ اكتملت ميزانية هذه المدينة لهذا التاريخ — لا يمكن تعيين موظف إضافي (حتى المدير). احفظه في «احتياطي» أو اطلب من المالك تعديل الميزانية",
+  target_full: "⛔ وصلت المدينة للعدد المسموح في الميزانية لهذا التاريخ — يجب أن تفصل أحد في المنطقة حتى تقدر تعيّن شخص آخر",
   budget_date: "⛔ تاريخ المباشرة قبل بداية ميزانية هذه المدينة — اختر تاريخ مباشرة من بداية المشروع في المدينة أو بعده",
   reserve_dup: "هذا الشخص موجود مسبقاً في الاحتياطي",
   reserve_hired: "هذا الشخص تم تعيينه من الاحتياطي مسبقاً",
@@ -4349,7 +4349,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.98";
+const APP_VERSION = "1.99";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
