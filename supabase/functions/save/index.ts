@@ -420,13 +420,19 @@ Deno.serve(async (req) => {
     if (id_image) { const c = await scanCheck("id", id_image, row); flags.id_scan = c.status; flags.id_edited = c.edited; }
     if (bank_image) { const c = await scanCheck("bank", bank_image, row); flags.bank_scan = c.status; flags.bank_edited = c.edited; }
     // A replacement: the new hire is linked to the hire it replaces (ended as "replaced", not yet replaced, same scope).
+    // Owner's rules (2026-12-22): the only thing they share is the route number; the replacement is fully documented
+    // like any hire (ID, photos, bank) and may not reuse the replaced hire's ID, IBAN or mobile.
     let replaces: { id: string } | null = null;
     if (!cur && UUID.test(record.replaces_id ?? "")) {
-      const { data: old, error: e4 } = await db.from("employees").select("id,region,device_id,stop_type,replaced_by").eq("id", record.replaces_id).maybeSingle();
+      const { data: old, error: e4 } = await db.from("employees").select("id,region,device_id,stop_type,replaced_by,route_no,id_number,iban,phone").eq("id", record.replaces_id).maybeSingle();
       if (e4) throw e4;
       if (!old || old.stop_type !== "replaced" || old.replaced_by) return json({ ok: false, error: "replace_invalid" });
       if (who.device && old.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
-      replaces = old; row.replaces_id = old.id;
+      const same = [norm(old.id_number) && norm(old.id_number) === norm(row.id_number) ? "id_number" : "",
+        ibanOf(old.iban) && ibanOf(old.iban) === ibanOf(row.iban) ? "iban" : "",
+        digits(old.phone) && digits(old.phone).slice(-9) === digits(row.phone).slice(-9) ? "phone" : ""].filter(Boolean);
+      if (same.length) return json({ ok: false, error: "replace_same", fields: same });
+      replaces = old; row.replaces_id = old.id; row.route_no = old.route_no;
     }
     flags.bank_shared = sharedWith.length ? sharedWith : false;
     // Decided here from the names, not by the user: another person's account is accepted and flagged.

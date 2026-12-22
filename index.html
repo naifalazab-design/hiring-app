@@ -835,15 +835,16 @@
 </dialog>
 <dialog id="dlgFix">
   <form method="dialog">
-    <h3>✏️ تصحيح بيانات الموظف</h3>
+    <h3>✏️ تعديل بيانات الموظف</h3>
     <p id="fixWho" style="margin:0 0 4px;font-weight:700"></p>
     <p class="small" style="margin:0 0 12px">لتصحيح إدخال خاطئ: يظهر التعديل باللون الأصفر في ملف RRs والإيميل اليومي مع اسم حسابك.</p>
+    <label>المشرف (باشر مع)<select id="fixSpv" class="region-sel"></select></label>
     <label>رقم جوال الموظف<input type="tel" id="fixPhone" class="ltr" inputmode="tel" maxlength="16" placeholder="05XXXXXXXX"></label>
     <label>تاريخ المباشرة<input type="date" id="fixStart" min="2026-12-01" max="2027-03-31"></label>
     <label>تاريخ الإيقاف (الفصل)<input type="date" id="fixStop" min="2026-12-01" max="2027-03-31"></label>
     <p class="small" id="fixNote" style="margin:8px 0 0"></p>
     <div class="actions" style="margin-top:16px">
-      <button class="btn primary" value="save">حفظ التصحيح</button>
+      <button class="btn primary" value="save">حفظ التعديل</button>
       <button class="btn" value="cancel" formnovalidate>إغلاق</button>
     </div>
   </form>
@@ -961,7 +962,7 @@ const EN = {
   "صورة المعلومات — احفظها في الاستديو.": "The info image — save it to your photos.",
   "كل المدن": "All cities",
   "👤 تغيير المشرف": "👤 Change supervisor", "المشرف:": "Supervisor:", "المشرف الحالي:": "Current supervisor:", "لا يوجد مشرفين في هذه المنطقة": "No supervisors in this region", "✓ تم تغيير المشرف إلى {name}": "✓ Supervisor changed to {name}",
-  "👤 تغيير المشرف (باشر مع)": "👤 Change supervisor (started with)", "✏️ تصحيح": "✏️ Correct", "✏️ تصحيح بيانات الموظف": "✏️ Correct employee details", "لتصحيح إدخال خاطئ: يظهر التعديل باللون الأصفر في ملف RRs والإيميل اليومي مع اسم حسابك.": "To correct a wrong entry: the change shows in yellow in the RRs file and the daily e-mail, with your account name.", "رقم جوال الموظف": "Employee mobile", "تاريخ الإيقاف (الفصل)": "Stop date (termination)", "حفظ التصحيح": "Save correction", "إلغاء الإيقاف للمالك فقط.": "Only the owner can undo a stop.", "إضافة تاريخ إيقاف هنا تُسجّل فصلاً للموظف (باللون الأحمر في الملف).": "Adding a stop date here records a termination (red in the file).", "لا يوجد تغيير": "No change", "سيتم تسجيل فصل الموظف بتاريخ {d}. متأكد؟": "This records the employee as terminated on {d}. Are you sure?", "✓ تم حفظ التصحيح": "✓ Correction saved", "المشرف الجديد": "New supervisor", "حفظ التغيير": "Save change",
+  "👤 تغيير المشرف (باشر مع)": "👤 Change supervisor (started with)", "✏️ تصحيح": "✏️ Correct", "✏️ تعديل": "✏️ Edit", "✏️ تعديل بيانات الموظف": "✏️ Edit employee details", "حفظ التعديل": "Save changes", "✓ تم حفظ التعديل": "✓ Changes saved", "المشرف (باشر مع)": "Supervisor (started with)", "يأخذ البديل نفس رقم خط السير {r}. أدخل كل بيانات البديل ومستنداته (الهوية، البنك، الصور) — لا تُنقل أي بيانات من الموظف المستبدَل.": "The replacement keeps route no. {r}. Enter all of the replacement's own details and documents (ID, bank, photos) — nothing is copied from the replaced employee.", "بيانات البديل (الهوية / الآيبان / الجوال) نفس بيانات الموظف المستبدَل — أدخل بيانات البديل نفسه": "The replacement's ID / IBAN / mobile match the replaced employee — enter the replacement's own details", "انتهت مهلة الاستبدال (5 أيام من تاريخ المباشرة) — استخدم «إيقاف الموظف»": "The replacement period (5 days from the start date) has ended — use Stop employee", "✏️ تصحيح بيانات الموظف": "✏️ Correct employee details", "لتصحيح إدخال خاطئ: يظهر التعديل باللون الأصفر في ملف RRs والإيميل اليومي مع اسم حسابك.": "To correct a wrong entry: the change shows in yellow in the RRs file and the daily e-mail, with your account name.", "رقم جوال الموظف": "Employee mobile", "تاريخ الإيقاف (الفصل)": "Stop date (termination)", "حفظ التصحيح": "Save correction", "إلغاء الإيقاف للمالك فقط.": "Only the owner can undo a stop.", "إضافة تاريخ إيقاف هنا تُسجّل فصلاً للموظف (باللون الأحمر في الملف).": "Adding a stop date here records a termination (red in the file).", "لا يوجد تغيير": "No change", "سيتم تسجيل فصل الموظف بتاريخ {d}. متأكد؟": "This records the employee as terminated on {d}. Are you sure?", "✓ تم حفظ التصحيح": "✓ Correction saved", "المشرف الجديد": "New supervisor", "حفظ التغيير": "Save change",
   "💾 حفظ في الاستديو": "💾 Save to photos", "معلومات الموظف الموسمي (صورة) — احفظها في الاستديو.": "Seasonal employee info (image) — save it to your photos.",
   "⚠️ ممنوع مشاركة هذه الصورة مع الموظف أو إرسالها له أو لأي طرف آخر.": "⚠️ Do not share this image with the employee, or send it to them or anyone else.",
   "على الآيفون: اضغط مطوّلاً على الصورة ← «حفظ في الصور».": "On iPhone: press and hold the image → \"Save to Photos\".",
@@ -1593,7 +1594,7 @@ async function openSystem() {
     <h4 style="margin:14px 0 8px">${t("🔒 القفل")}</h4>
     ${row("قفل البيانات الأساسية بعد الحفظ (الاسم، الهوية، البنك، المباشرة، الصور)", sel("sysLock", opt(["yes", "no"], c.lock_core ? "yes" : "no", v => t(v === "yes" ? "مقفل — التعديل للمالك فقط" : "مفتوح لمن عنده صلاحية التعديل"))))}
     ${row("الإيقاف يُسجّل مرة وحدة", sel("sysStopOnce", opt(["yes", "no"], c.stop_once ? "yes" : "no", v => t(v === "yes" ? "نعم — التغيير للمالك فقط" : "لا — يمكن تعديله ضمن المهلة"))))}
-    ${row("مهلة استبدال الموظف الجديد (من تاريخ المباشرة)", sel("sysReplace", opt(withCur([0, 1, 2, 3, 5, 7, 10, 14], c.replace_days ?? 5), c.replace_days ?? 5, n => n === 0 ? t("بدون استبدال") : t("{n} يوم", { n }))))}
+    ${row("مهلة استبدال الموظف الجديد (من تاريخ المباشرة)", sel("sysReplace", opt([0, 1, 2, 3, 4, 5], c.replace_days ?? 5, n => n === 0 ? t("بدون استبدال") : t("{n} يوم", { n }))))}
     ${row("حساب بنكي مسجّل لموظف آخر", sel("sysBankShared", opt(["owner", "all"], c.bank_shared ? "all" : "owner", v => t(v === "owner" ? "يحفظه المالك فقط" : "مسموح للجميع (مع تنبيه)"))))}
     <h4 style="margin:14px 0 4px">${t("👥 الصلاحيات الافتراضية لكل مستوى")}</h4>
     <p class="small" style="margin:0 0 8px">${t("تنطبق على كل مستخدم ما عدّلت صلاحياته بشكل خاص من تبويب الأجهزة.")}</p>
@@ -2042,8 +2043,9 @@ const FIELDS = {
 };
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
-  replace_late: "انتهت مهلة الاستبدال (من تاريخ المباشرة) — استخدم «إيقاف الموظف»",
+  replace_late: "انتهت مهلة الاستبدال (5 أيام من تاريخ المباشرة) — استخدم «إيقاف الموظف»",
   replace_invalid: "الموظف اللي تستبدله غير صالح أو تم استبداله مسبقاً",
+  replace_same: "بيانات البديل (الهوية / الآيبان / الجوال) نفس بيانات الموظف المستبدَل — أدخل بيانات البديل نفسه",
   bad_branch: "فرع غير موجود أو من منطقة ثانية — اختر الفروع من القائمة",
   unauthorized: "هذا الجهاز غير مصرح له — يحتاج موافقة المدير",
   no_supervisor: "اختر «باشر مع» من القائمة",
@@ -2426,7 +2428,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "route_full", "bad_branch", "not_your_hire", "no_edit"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "route_full", "bad_branch", "not_your_hire", "no_edit"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -2633,8 +2635,7 @@ async function renderList() {
       </div>
       <div class="actions">
         ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("المعلومات")}</button>` : ""}
-        ${mayChangeSpv(r) ? `<button class="btn sm" data-spv="${r.id}">${t("👤 تغيير المشرف")}</button>` : ""}
-        ${mayFix(r) ? `<button class="btn sm" data-fix="${r.id}">${t("✏️ تصحيح")}</button>` : ""}
+        ${mayFix(r) ? `<button class="btn sm" data-fix="${r.id}">${t("✏️ تعديل")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
         ${r.stop_date || !mayStop(r) ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${canReplace(r) ? `<button class="btn sm gold" data-rep="${r.id}">${t("🔄 استبدال")}</button>` : ""}
@@ -2914,8 +2915,10 @@ async function offerCard(r, title, note) {
 const nmOf = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
 // Owner's rule: only the user who entered a hire may stop or replace it (the server's "own" flag; the owner may do any).
 const mayStop = (r) => !!r && (isAdmin() || r.own !== false);
+// Owner's rule (2026-12-22): a hire may be replaced from its start date up to 5 days after it, by anyone; then the option is locked.
+const REPLACE_DAYS = 5;
 const canReplace = (r) => !!r && !r.stop_date && !r.pending && !r._local && !!r.start_date && mayStop(r)
-  && (isAdmin() || ((sysCfg().replace_days ?? 5) > 0 && r.start_date >= plusDays(-(sysCfg().replace_days ?? 5))));
+  && todayISO() >= r.start_date && r.start_date >= plusDays(-REPLACE_DAYS);
 function askReplace(r) {
   return new Promise(res => {
     const dlg = $("#dlgReplace"), inp = $("#repDate"), today = todayISO();
@@ -2937,10 +2940,7 @@ async function replaceHire(r) {
   dashCache.at = 0;
   showTab("new"); resetForm();
   form.elements.replaces_id.value = r.id;
-  if (r.staff_id && rosterById(r.staff_id)) pickStaff(r.staff_id);
-  if (r.district && [...$("#district").options].some(o => o.value === r.district)) $("#district").value = r.district;
-  if (r.channel && form.elements.channel) form.elements.channel.value = r.channel;
-  $("#replaceBanner").innerHTML = `🔄 ${t("تعيين بديل عن")} <b>${escapeHtml(nmOf(r))}</b> — ${escapeHtml(ans.reason)}`;
+  $("#replaceBanner").innerHTML = `🔄 ${t("تعيين بديل عن")} <b>${escapeHtml(nmOf(r))}</b> — ${escapeHtml(ans.reason)}<br><span class="small">${t("يأخذ البديل نفس رقم خط السير {r}. أدخل كل بيانات البديل ومستنداته (الهوية، البنك، الصور) — لا تُنقل أي بيانات من الموظف المستبدَل.", { r: r.route_no || "" })}</span>`;
   $("#replaceBanner").hidden = false;
   window.scrollTo({ top: 0, behavior: "smooth" });
   toast(t("✓ تم تسجيل استبدال {name} — أدخل بيانات الموظف البديل", { name: nmOf(r) }));
@@ -2976,10 +2976,19 @@ async function changeSpv(r) {
 const mayFix = (r) => !r._local && r.sent !== false && (isAdmin() || getRole() === "manager");
 async function fixHire(r) {
   if (!r) return;
-  const dlg = $("#dlgFix"), ph = $("#fixPhone"), st = $("#fixStart"), sp = $("#fixStop");
+  const dlg = $("#dlgFix"), ph = $("#fixPhone"), st = $("#fixStart"), sp = $("#fixStop"), sv = $("#fixSpv");
   $("#fixWho").textContent = whoLine(r);
   ph.value = r.phone || ""; st.value = r.start_date || ""; sp.value = r.stop_date || "";
   $("#fixNote").textContent = r.stop_date ? t("إلغاء الإيقاف للمالك فقط.") : t("إضافة تاريخ إيقاف هنا تُسجّل فصلاً للموظف (باللون الأحمر في الملف).");
+  // Owner's rule (2026-12-22): one "Edit" option; the supervisor ("started with") is changed here too, while the hire is at work.
+  const spvOk = mayChangeSpv(r);
+  if (spvOk) { try { roster = (await callFunction("device", { action: "roster" })).staff || roster; } catch (e) { console.warn(e); } }
+  const list = roster.filter(s => s.region === r.region);
+  const opt = (s) => `<option value="${s.id}"${s.id === r.staff_id ? " selected" : ""}>${escapeHtml(s.name)}${s.phone ? " — " + escapeHtml(s.phone) : ""} · ${escapeHtml(s.job_title || "")}</option>`;
+  const here = list.filter(s => s.district === r.district), rest = list.filter(s => s.district !== r.district);
+  sv.innerHTML = (list.some(s => s.id === r.staff_id) ? "" : `<option value="${escapeHtml(r.staff_id || "")}" selected>${escapeHtml(r.started_with || "—")}</option>`)
+    + (here.length ? `<optgroup label="${escapeHtml(districtName(r.district))}">${here.map(opt).join("")}</optgroup>` + (rest.length ? `<optgroup label="${escapeHtml(t("مدن أخرى في المنطقة"))}">${rest.map(opt).join("")}</optgroup>` : "") : list.map(opt).join(""));
+  sv.disabled = !spvOk;
   dlg.returnValue = ""; dlg.showModal();
   await new Promise(res => { dlg.onclose = res; });
   if (dlg.returnValue !== "save") return;
@@ -2987,11 +2996,16 @@ async function fixHire(r) {
   if (ph.value.trim() !== (r.phone || "")) body.phone = ph.value.trim();
   if (st.value !== (r.start_date || "")) body.start_date = st.value;
   if (sp.value !== (r.stop_date || "")) body.stop_date = sp.value;
-  if (Object.keys(body).length === 1) return toast(t("لا يوجد تغيير"));
+  const newSpv = spvOk && sv.value && sv.value !== r.staff_id ? sv.value : null;
+  if (Object.keys(body).length === 1 && !newSpv) return toast(t("لا يوجد تغيير"));
   if (body.stop_date === "" ) return toast(t("🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط"));
   if (body.stop_date && !r.stop_date && !confirm(t("سيتم تسجيل فصل الموظف بتاريخ {d}. متأكد؟", { d: body.stop_date }))) return;
-  try { await callFunction("fix", body); toast(t("✓ تم حفظ التصحيح")); }
-  catch (e) { return toast(e.message); }
+  try {
+    // The supervisor first (it needs the hire at work), then the corrections.
+    if (newSpv) await callFunction("device", { action: "change_spv", id: r.id, staff_id: newSpv });
+    if (Object.keys(body).length > 1) await callFunction("fix", body);
+    toast(t("✓ تم حفظ التعديل"));
+  } catch (e) { dashCache.at = 0; renderList(); return toast(e.message); }
   dashCache.at = 0; renderList();
 }
 function askStopDate(r) {
@@ -4013,7 +4027,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.87";
+const APP_VERSION = "1.88";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
