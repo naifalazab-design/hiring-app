@@ -357,6 +357,15 @@
   .tab { background: transparent; border-radius: 0; color: rgba(255,255,255,.66); padding: 10px 16px 12px; font-weight: 500; border-bottom: 3px solid transparent; }
   .tab:hover { background: transparent; color: #fff; }
   .tab[aria-selected="true"] { background: transparent; color: #fff; box-shadow: none; border-bottom-color: var(--gold); font-weight: 600; }
+  /* Owner's request (2026-12-22): at work green, terminated red, reserve yellow */
+  .tab .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; vertical-align: middle; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  .tab.t-on .dot { background: #22c55e; } .tab.t-off .dot { background: #ef4444; } .tab.t-rsv .dot { background: #eab308; }
+  .tab.t-on[aria-selected="true"] { border-bottom-color: #22c55e; color: #bbf7d0; }
+  .tab.t-off[aria-selected="true"] { border-bottom-color: #ef4444; color: #fecaca; }
+  .tab.t-rsv[aria-selected="true"] { border-bottom-color: #eab308; color: #fef08a; }
+  #tab-list[data-mode="on"] #listTitle { color: #15803d; }
+  #tab-list[data-mode="off"] #listTitle { color: #b91c1c; }
+  #tab-reserve .section-title { color: #a16207; }
   main { padding-top: 26px; }
   /* Surfaces */
   .card, .panel, .kpi, .tg-block, .tg-tile, .rec, .empty, dialog { border-radius: var(--radius); }
@@ -512,8 +521,9 @@
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" aria-selected="false" data-tab="home" id="tabHome" hidden>🏠 الرئيسية</button>
     <button class="tab" role="tab" aria-selected="true" data-tab="new">تعيين جديد</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="list">السجلات (<span id="count">0</span>)</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="reserve">🧑‍🤝‍🧑 احتياطي (<span id="reserveCount">0</span>)</button>
+    <button class="tab t-on" role="tab" aria-selected="false" data-tab="list"><span class="dot"></span>على رأس العمل (<span id="count">0</span>)</button>
+    <button class="tab t-off" role="tab" aria-selected="false" data-tab="off"><span class="dot"></span>مفصول (<span id="countOff">0</span>)</button>
+    <button class="tab t-rsv" role="tab" aria-selected="false" data-tab="reserve"><span class="dot"></span>احتياطي (<span id="reserveCount">0</span>)</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="devices" id="tabDevices" hidden>الأجهزة (<span id="pendingCount">0</span>)</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="staff" id="tabStaff" hidden>الإدارة</button>
   </div>
@@ -1957,13 +1967,15 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name));
   $("#tab-home").hidden = name !== "home";
   $("#tab-new").hidden = name !== "new";
-  $("#tab-list").hidden = name !== "list";
+  // Owner's request (2026-12-22): the records in two lists, at work (green) and terminated (red); reserves (yellow) apart.
+  if (name === "list" || name === "off") listMode = name === "off" ? "off" : "on";
+  $("#tab-list").hidden = name !== "list" && name !== "off";
   $("#tab-reserve").hidden = name !== "reserve";
   if (name === "reserve") loadReserves();
   $("#tab-devices").hidden = name !== "devices";
   $("#tab-staff").hidden = name !== "staff";
   if (name === "home") renderDash();
-  if (name === "list") renderList();
+  if (name === "list" || name === "off") renderList();
   if (name === "devices") loadDevices();
   if (name === "staff") renderStaff(true);
 }
@@ -2664,16 +2676,26 @@ async function listRecords() {
   const ids = new Set(unsent.map(r => r.id));
   return [...unsent, ...server.filter(r => !ids.has(r.id)).map(r => ({ ...r, sent: true }))];
 }
+let listMode = "on";   // "on" = at work, "off" = terminated (stopped or replaced)
+const inMode = (r) => listMode === "off" ? !!r.stop_date : !r.stop_date;
+function setCounts(recs) {
+  $("#count").textContent = recs.filter(r => !r.stop_date).length;
+  $("#countOff").textContent = recs.filter(r => r.stop_date).length;
+}
+function listHeading(n) {
+  $("#listTitle").textContent = (listMode === "off" ? t("🔴 المفصولين") : t("🟢 على رأس العمل")) + ` (${n})`;
+  $("#tab-list").dataset.mode = listMode;
+}
 async function updateCount() {
   if (!canSeeAll()) {
     // The hires this phone entered (from the server), plus any saved here and not sent yet.
     const local = await allRecords();
     if (mineCache === null && access === "approved") { try { mineCache = (await callFunction("device", { action: "mine" })).employees; } catch {} }
     const ids = new Set((mineCache || []).map(r => r.id));
-    $("#count").textContent = mineCache ? mineCache.length + local.filter(r => !r.sent && !ids.has(r.id)).length : local.length;
+    setCounts(mineCache ? [...mineCache, ...local.filter(r => !r.sent && !ids.has(r.id))] : local);
     return;
   }
-  try { $("#count").textContent = (await listRecords()).length; } catch { $("#count").textContent = (await allRecords()).length; }
+  try { setCounts(await listRecords()); } catch { setCounts(await allRecords()); }
 }
 $("#search").addEventListener("input", renderList);
 $("#cityFilter").addEventListener("change", renderList);
@@ -2718,12 +2740,14 @@ async function renderMine() {
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
   // Saved on the phone with no connection: shown too, until it's sent.
   const locById = new Map(local.map(r => [r.id, r]));
-  const recs = [...(mineCache || local.filter(r => r.sent)).map(r => ({ ...(locById.get(r.id) || {}), ...r })), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))]
+  const mineAll = [...(mineCache || local.filter(r => r.sent)).map(r => ({ ...(locById.get(r.id) || {}), ...r })), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))];
+  setCounts(mineAll);
+  const recs = mineAll.filter(inMode)
     .filter(r => !q || normName([r.name_ar, r.name_en].join(" ")).includes(q))
     .filter(r => !cityQ || r.district === cityQ)
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
-  if (!q && !cityQ) $("#count").textContent = recs.length;
-  if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
+  listHeading(recs.length);
+  if (!recs.length) { box.innerHTML = `<div class="empty">${t(listMode === "off" ? "لا يوجد مفصولين" : "لا توجد سجلات بعد")}</div>`; return; }
   box.innerHTML = recs.map(r => `
     <div class="rec emp ${r.pending ? "pend" : r.stop_date ? "off" : ""}">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
@@ -2757,16 +2781,16 @@ async function renderMine() {
 async function renderList() {
   if (!canSeeAll()) return renderMine();
   const all = await listRecords();
-  $("#count").textContent = all.length;
+  setCounts(all);
   const q = $("#search").value.trim().toLowerCase();
   const cityQ = fillCityFilter(all);
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
-  const recs = all.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
+  const recs = all.filter(inMode).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
     .filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.phone, r.started_with].join(" ").toLowerCase().includes(q))
     .filter(r => !cityQ || r.district === cityQ);
-  $("#listTitle").textContent = t("كل التعيينات") + ` (${all.length})`;
+  listHeading(recs.length);
   const box = $("#records");
-  if (!recs.length) { box.innerHTML = `<div class="empty">${t("لا توجد سجلات بعد")}</div>`; return; }
+  if (!recs.length) { box.innerHTML = `<div class="empty">${t(listMode === "off" ? "لا يوجد مفصولين" : "لا توجد سجلات بعد")}</div>`; return; }
   box.innerHTML = recs.map(r => `
     <div class="rec emp ${!r.sent ? "pend" : r.stop_date ? "off" : ""}">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
@@ -4182,7 +4206,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.91";
+const APP_VERSION = "1.92";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
