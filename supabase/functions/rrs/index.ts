@@ -63,15 +63,20 @@ Deno.serve(async (req) => {
     const { data: mine, error: e2 } = await q;
     if (e2) throw e2;
     const ok = new Set((mine ?? []).map((e) => e.id));
-    const { data: log, error: e3 } = await db.from("audit_log").select("row_id,changed").eq("tbl", "employees").eq("op", "UPDATE").gt("at", since).limit(5000);
+    const { data: log, error: e3 } = await db.from("audit_log").select("row_id,changed,actor").eq("tbl", "employees").eq("op", "UPDATE").gt("at", since).limit(5000);
     if (e3) throw e3;
-    const edits: Record<string, string[]> = {};
-    for (const l of log ?? []) if (ok.has(l.row_id) && l.changed?.length) edits[l.row_id] = [...new Set([...(edits[l.row_id] ?? []), ...l.changed])];
+    const edits: Record<string, string[]> = {}, by: Record<string, string[]> = {};
+    // Owner's rule (2026-12-22): the file's last column names the account(s) that made the edits (a termination is the red, not an edit).
+    const editorName = (a: unknown) => { const s = String(a ?? "").replace(/\s*\[[0-9a-f]+\]$/i, "").trim(); return !s || s === "owner" ? "Admin" : s; };
+    for (const l of log ?? []) if (ok.has(l.row_id) && l.changed?.length) {
+      edits[l.row_id] = [...new Set([...(edits[l.row_id] ?? []), ...l.changed])];
+      if (!l.changed.includes("stopped_at")) by[l.row_id] = [...new Set([...(by[l.row_id] ?? []), editorName(l.actor)])];
+    }
     if (body.mark !== false) {
       const { error: e4 } = await db.from("rrs_pulls").upsert({ who, at: now });
       if (e4) throw e4;
     }
-    return json({ ok: true, since, edits });
+    return json({ ok: true, since, edits, by });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: "server_error" });

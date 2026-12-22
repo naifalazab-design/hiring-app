@@ -833,6 +833,21 @@
     </div>
   </form>
 </dialog>
+<dialog id="dlgFix">
+  <form method="dialog">
+    <h3>✏️ تصحيح بيانات الموظف</h3>
+    <p id="fixWho" style="margin:0 0 4px;font-weight:700"></p>
+    <p class="small" style="margin:0 0 12px">لتصحيح إدخال خاطئ: يظهر التعديل باللون الأصفر في ملف RRs والإيميل اليومي مع اسم حسابك.</p>
+    <label>رقم جوال الموظف<input type="tel" id="fixPhone" class="ltr" inputmode="tel" maxlength="16" placeholder="05XXXXXXXX"></label>
+    <label>تاريخ المباشرة<input type="date" id="fixStart" min="2026-12-01" max="2027-03-31"></label>
+    <label>تاريخ الإيقاف (الفصل)<input type="date" id="fixStop" min="2026-12-01" max="2027-03-31"></label>
+    <p class="small" id="fixNote" style="margin:8px 0 0"></p>
+    <div class="actions" style="margin-top:16px">
+      <button class="btn primary" value="save">حفظ التصحيح</button>
+      <button class="btn" value="cancel" formnovalidate>إغلاق</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dlgSpv">
   <form method="dialog">
     <h3>👤 تغيير المشرف (باشر مع)</h3>
@@ -946,7 +961,7 @@ const EN = {
   "صورة المعلومات — احفظها في الاستديو.": "The info image — save it to your photos.",
   "كل المدن": "All cities",
   "👤 تغيير المشرف": "👤 Change supervisor", "المشرف:": "Supervisor:", "المشرف الحالي:": "Current supervisor:", "لا يوجد مشرفين في هذه المنطقة": "No supervisors in this region", "✓ تم تغيير المشرف إلى {name}": "✓ Supervisor changed to {name}",
-  "👤 تغيير المشرف (باشر مع)": "👤 Change supervisor (started with)", "المشرف الجديد": "New supervisor", "حفظ التغيير": "Save change",
+  "👤 تغيير المشرف (باشر مع)": "👤 Change supervisor (started with)", "✏️ تصحيح": "✏️ Correct", "✏️ تصحيح بيانات الموظف": "✏️ Correct employee details", "لتصحيح إدخال خاطئ: يظهر التعديل باللون الأصفر في ملف RRs والإيميل اليومي مع اسم حسابك.": "To correct a wrong entry: the change shows in yellow in the RRs file and the daily e-mail, with your account name.", "رقم جوال الموظف": "Employee mobile", "تاريخ الإيقاف (الفصل)": "Stop date (termination)", "حفظ التصحيح": "Save correction", "إلغاء الإيقاف للمالك فقط.": "Only the owner can undo a stop.", "إضافة تاريخ إيقاف هنا تُسجّل فصلاً للموظف (باللون الأحمر في الملف).": "Adding a stop date here records a termination (red in the file).", "لا يوجد تغيير": "No change", "سيتم تسجيل فصل الموظف بتاريخ {d}. متأكد؟": "This records the employee as terminated on {d}. Are you sure?", "✓ تم حفظ التصحيح": "✓ Correction saved", "المشرف الجديد": "New supervisor", "حفظ التغيير": "Save change",
   "💾 حفظ في الاستديو": "💾 Save to photos", "معلومات الموظف الموسمي (صورة) — احفظها في الاستديو.": "Seasonal employee info (image) — save it to your photos.",
   "⚠️ ممنوع مشاركة هذه الصورة مع الموظف أو إرسالها له أو لأي طرف آخر.": "⚠️ Do not share this image with the employee, or send it to them or anyone else.",
   "على الآيفون: اضغط مطوّلاً على الصورة ← «حفظ في الصور».": "On iPhone: press and hold the image → \"Save to Photos\".",
@@ -2619,6 +2634,7 @@ async function renderList() {
       <div class="actions">
         ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("المعلومات")}</button>` : ""}
         ${mayChangeSpv(r) ? `<button class="btn sm" data-spv="${r.id}">${t("👤 تغيير المشرف")}</button>` : ""}
+        ${mayFix(r) ? `<button class="btn sm" data-fix="${r.id}">${t("✏️ تصحيح")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
         ${r.stop_date || !mayStop(r) ? "" : `<button class="btn sm danger" data-stop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}
         ${canReplace(r) ? `<button class="btn sm gold" data-rep="${r.id}">${t("🔄 استبدال")}</button>` : ""}
@@ -2628,6 +2644,7 @@ async function renderList() {
   const find = (id) => recs.find(x => x.id === id);
   box.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => replaceHire(find(b.dataset.rep)));
   box.querySelectorAll("[data-spv]").forEach(b => b.onclick = () => changeSpv(find(b.dataset.spv)));
+  box.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => fixHire(find(b.dataset.fix)));
   box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
     const r = find(b.dataset.stop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
@@ -2952,6 +2969,29 @@ async function changeSpv(r) {
     const out = await callFunction("device", { action: "change_spv", id: r.id, staff_id: sel.value });
     toast(t("✓ تم تغيير المشرف إلى {name}", { name: out.started_with || "" }));
   } catch (e) { return toast(e.message); }
+  dashCache.at = 0; renderList();
+}
+// Owner's rule (2026-12-22): management (and the owner) may correct a wrong entry: the mobile, the start date and the stop date.
+// Changes are coloured yellow in the RRs file and the daily e-mail, with the account's name in the "Edited By" column.
+const mayFix = (r) => !r._local && r.sent !== false && (isAdmin() || getRole() === "manager");
+async function fixHire(r) {
+  if (!r) return;
+  const dlg = $("#dlgFix"), ph = $("#fixPhone"), st = $("#fixStart"), sp = $("#fixStop");
+  $("#fixWho").textContent = whoLine(r);
+  ph.value = r.phone || ""; st.value = r.start_date || ""; sp.value = r.stop_date || "";
+  $("#fixNote").textContent = r.stop_date ? t("إلغاء الإيقاف للمالك فقط.") : t("إضافة تاريخ إيقاف هنا تُسجّل فصلاً للموظف (باللون الأحمر في الملف).");
+  dlg.returnValue = ""; dlg.showModal();
+  await new Promise(res => { dlg.onclose = res; });
+  if (dlg.returnValue !== "save") return;
+  const body = { id: r.id };
+  if (ph.value.trim() !== (r.phone || "")) body.phone = ph.value.trim();
+  if (st.value !== (r.start_date || "")) body.start_date = st.value;
+  if (sp.value !== (r.stop_date || "")) body.stop_date = sp.value;
+  if (Object.keys(body).length === 1) return toast(t("لا يوجد تغيير"));
+  if (body.stop_date === "" ) return toast(t("🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط"));
+  if (body.stop_date && !r.stop_date && !confirm(t("سيتم تسجيل فصل الموظف بتاريخ {d}. متأكد؟", { d: body.stop_date }))) return;
+  try { await callFunction("fix", body); toast(t("✓ تم حفظ التصحيح")); }
+  catch (e) { return toast(e.message); }
   dashCache.at = 0; renderList();
 }
 function askStopDate(r) {
@@ -3861,20 +3901,20 @@ async function exportRRs() {
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
   const H = ["ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
     "SPV Name", "SPV Mobile", "Hi Has Baladyah cards", "Baladyah Card Status", "JobTitle", "Iban Name", "Iban Number", "Bank Name", "Account holder ID number",
-    "Iban Owner Name", "Account in Employee's Name"];
-  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18].map(w => ({ width: w }));
+    "Iban Owner Name", "Account in Employee's Name", "Edited By"];
+  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18, 26].map(w => ({ width: w }));
   const head = ws.getRow(1); head.values = H; head.height = 32;
   head.eachCell((c, col) => {
-    const bank = col >= 18 && col <= 23;
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 21 ? "FFFFFF00" : "FFE6C619") : XL_NAVY } };
-    c.font = { name: "Calibri", size: 11, bold: true, color: { argb: bank ? "FF000000" : "FFFFFFFF" } };
+    const bank = col >= 18 && col <= 23, edBy = col === 24;
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: edBy ? "FFFFFF00" : bank ? (col === 21 ? "FFFFFF00" : "FFE6C619") : XL_NAVY } };
+    c.font = { name: "Calibri", size: 11, bold: true, color: { argb: bank || edBy ? "FF000000" : "FFFFFFFF" } };
     c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     c.border = { bottom: { style: "medium", color: { argb: XL_GOLD } } };
   });
   // Owner's rule (2026-12-21): colours show what changed since this user's previous download (first time: 24 hours).
   // Only the ID Number cell is coloured: green = hired, red = terminated, yellow = edited; each edited cell is yellow too.
-  let since = Date.now() - 24 * 3600e3, edits = {};
-  try { const m = await callFunction("rrs", {}); if (m?.ok) { since = Date.parse(m.since); edits = m.edits || {}; } } catch (x) { console.warn(x); }
+  let since = Date.now() - 24 * 3600e3, edits = {}, by = {};
+  try { const m = await callFunction("rrs", {}); if (m?.ok) { since = Date.parse(m.since); edits = m.edits || {}; by = m.by || {}; } } catch (x) { console.warn(x); }
   const isNew = (r) => !!r.created_at && Date.parse(r.created_at) >= since;
   const isStop = (r) => !!r.stop_date && !!r.stopped_at && Date.parse(r.stopped_at) >= since;
   const other = (r) => r.bank_holder_differs === true || r.bank_holder_differs === "yes";
@@ -3888,10 +3928,11 @@ async function exportRRs() {
       r.started_with || s?.name || r.supervisor || "", String(s?.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "",
       r.bank_holder || "", r.iban || "", rrsEn(r.bank_name, RRS_BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
-      r.bank_holder ? (other(r) ? "No" : "Yes") : ""]);
+      r.bank_holder ? (other(r) ? "No" : "Yes") : "", ""]);
     const ed = edits[r.id] || [], term = ed.includes("stopped_at");   // a termination also changes stop_date: that is the red, not an edit
     const yellow = isNew(r) ? new Set() : new Set(ed.filter(f => !(term && f === "stop_date")).flatMap(f => RRS_FIELD_COLS[f] || []));
     const idFill = isStop(r) ? "FFFF0000" : isNew(r) ? "FF92D050" : yellow.size ? "FFFFFF00" : null;   // hired and terminated the same day: red
+    if (yellow.size) row.getCell(24).value = (by[r.id] || []).join(", ");   // owner's rule (2026-12-22): who made the yellow edits
     row.height = 20;
     for (let c = 1; c <= H.length; c++) {
       const cell = row.getCell(c);
@@ -3972,7 +4013,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.86";
+const APP_VERSION = "1.87";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

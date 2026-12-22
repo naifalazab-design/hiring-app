@@ -42,6 +42,8 @@ async function sha256(s: string) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 const saDate = (iso: string | number) => new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().slice(0, 10);
+// The account that made a change, without its id tag ("Name [1a2b3c4d]" -> "Name"); the owner shows as "Admin".
+const editorName = (a: unknown) => { const s = String(a ?? "").replace(/\s*\[[0-9a-f]+\]$/i, "").trim(); return !s || s === "owner" ? "Admin" : s; };
 const D0 = (iso: string | null) => iso ? new Date(String(iso).slice(0, 10) + "T00:00:00Z") : null;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
@@ -53,7 +55,7 @@ const nice = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7
 // inside the sheet: green = Hired in the last 24 hours, red = Terminated in the last 24 hours.
 const RRS_HEAD = ["ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
   "SPV Name", "SPV Mobile", "Hi Has Baladyah cards", "Baladyah Card Status", "JobTitle", "Iban Name", "Iban Number", "Bank Name", "Account holder ID number",
-  "Iban Owner Name", "Account in Employee's Name"];
+  "Iban Owner Name", "Account in Employee's Name", "Edited By"];
 // Owner's notes on the file (2026-12-21): nationality and bank name in English.
 const NATION: [RegExp, string][] = [
   [/سعود/, "Saudi Arabia"], [/مصر/, "Egypt"], [/سوري/, "Syria"], [/لبنان/, "Lebanon"], [/فلسطين/, "Palestine"], [/أردن|اردن/, "Jordan"], [/يمن/, "Yemen"],
@@ -70,18 +72,18 @@ const BANKS: [RegExp, string][] = [
   [/الخليج الدولي|gulf international|gib/i, "Gulf International Bank"], [/stc/i, "STC Bank"], [/d360|دال/i, "D360 Bank"], [/الإمارات دبي|emirates nbd/i, "Emirates NBD"],
 ];
 const toEn = (v: unknown, map: [RegExp, string][]) => { const s = String(v ?? "").trim(); if (!s || !/[\u0600-\u06FF]/.test(s)) return s; return map.find(([re]) => re.test(s))?.[1] ?? s; };
-async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone: string | null }>, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean, edits: Record<string, string[]>) {
+async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone: string | null }>, isNew: (r: Emp) => boolean, isStop: (r: Emp) => boolean, edits: Record<string, string[]>, by: Record<string, string[]> = {}) {
   const wb = new ExcelJS.Workbook(); wb.creator = "Ramadan Seasonal HC"; wb.created = new Date();
   // Owner's notes: no title line and no empty first column; the sheet starts at A1 with the column headers.
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
   const H = RRS_HEAD;
-  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18].map((w) => ({ width: w }));
+  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18, 26].map((w) => ({ width: w }));
   const nNew = recs.filter(isNew).length, nStop = recs.filter(isStop).length, onDuty = recs.filter((r) => !r.stop_date).length;
   const head = ws.getRow(1); head.values = H; head.height = 32;
   head.eachCell((c: any, col: number) => {
-    const bank = col >= 18 && col <= 23;
-    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 21 ? "FFFFFF00" : "FFE6C619") : NAVY } };
-    c.font = { name: "Calibri", size: 11, bold: true, color: { argb: bank ? "FF000000" : "FFFFFFFF" } };
+    const bank = col >= 18 && col <= 23, edBy = col === 24;
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: edBy ? "FFFFFF00" : bank ? (col === 21 ? "FFFFFF00" : "FFE6C619") : NAVY } };
+    c.font = { name: "Calibri", size: 11, bold: true, color: { argb: bank || edBy ? "FF000000" : "FFFFFFFF" } };
     c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     c.border = { bottom: { style: "medium", color: { argb: GOLD } } };
   });
@@ -96,10 +98,12 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
       D0(r.start_date), D0(r.stop_date), toEn(r.nationality, NATION), String(r.phone || ""), REGIONS.find((x) => x[0] === r.region)?.[2] ?? "", CITY[r.district] ?? "",
       r.started_with || s.name, String(s.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "", r.bank_holder || "", r.iban || "", toEn(r.bank_name, BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
-      r.bank_holder ? (other(r) ? "No" : "Yes") : ""]);
+      r.bank_holder ? (other(r) ? "No" : "Yes") : "", ""]);
     const ed = edits[r.id] ?? [], term = ed.includes("stopped_at");   // a termination also changes stop_date: that is the red, not an edit
     const yellow = isNew(r) ? new Set<number>() : new Set(ed.filter((f) => !(term && f === "stop_date")).flatMap((f) => FIELD_COLS[f] ?? []));
     const idFill = isStop(r) ? RED : isNew(r) ? GREEN : yellow.size ? YELLOW : null;   // hired and terminated the same day: red
+    // Owner's rule (2026-12-22): the last column names the account(s) that made the yellow edits.
+    if (yellow.size) row.getCell(24).value = (by[r.id] ?? []).join(", ");
     row.height = 20;
     for (let c = 1; c <= H.length; c++) {
       const cell = row.getCell(c);
@@ -167,11 +171,15 @@ Deno.serve(async (req) => {
     const isNew = (r: Emp) => !!r.created_at && Date.parse(r.created_at) >= since;
     const isStop = (r: Emp) => !!r.stop_date && !!r.stopped_at && Date.parse(r.stopped_at) >= since;
     // Fields edited in the last 24 hours (names only), per hire: yellow in the file.
-    const edits: Record<string, string[]> = {};
+    const edits: Record<string, string[]> = {}, by: Record<string, string[]> = {};
     if (!demo) {
-      const { data: log, error: e4 } = await db.from("audit_log").select("row_id,changed").eq("tbl", "employees").eq("op", "UPDATE").gte("at", new Date(since).toISOString()).limit(5000);
+      const { data: log, error: e4 } = await db.from("audit_log").select("row_id,changed,actor").eq("tbl", "employees").eq("op", "UPDATE").gte("at", new Date(since).toISOString()).limit(5000);
       if (e4) throw e4;
-      for (const l of log ?? []) if (l.changed?.length) edits[l.row_id] = [...new Set([...(edits[l.row_id] ?? []), ...l.changed])];
+      for (const l of log ?? []) if (l.changed?.length) {
+        edits[l.row_id] = [...new Set([...(edits[l.row_id] ?? []), ...l.changed])];
+        // Who edited (a termination is the red, not an edit).
+        if (!l.changed.includes("stopped_at")) by[l.row_id] = [...new Set([...(by[l.row_id] ?? []), editorName(l.actor)])];
+      }
     }
     const emails = [];
     // Owner's rule (2026-12-21): every person gets ONE e-mail a day. The project team (the CC list) gets one
@@ -188,7 +196,7 @@ Deno.serve(async (req) => {
     }
     for (const [code, scopeEn, recs, send] of groups) {
       if (!recs.length || !send.to.length) continue;   // no hires yet, or nobody to send to
-      const f = await buildFile(recs, spv, isNew, isStop, edits);
+      const f = await buildFile(recs, spv, isNew, isStop, edits, by);
       const m = mail(scopeEn, day);
       emails.push({ region: code, ...send, ...m, filename: `RRs_Database_${scopeEn.replace(/\s+/g, "_")}_${day}.xlsx`, file_b64: f.b64, new: f.nNew, stopped: f.nStop, total: recs.length });
       await db.from("report_log").insert({ region: code, new_count: f.nNew, stop_count: f.nStop, total: recs.length, recipients: send.to.length + send.cc.length + send.bcc.length, demo });
