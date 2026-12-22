@@ -341,9 +341,6 @@ Deno.serve(async (req) => {
     if (!cur && can?.gps && !geoOk) missing.push("location_gps");
     // Owner's rule (2026-12-21): an account in another person's name needs that person's ID number and a photo of their Iqama / ID.
     const otherHolder = !!row.bank_holder && holderDiffers(row);
-    // Owner's rule (2026-12-22): the bank account must be the employee's own. Another person's account is never saved
-    // (the earlier rule that allowed it with the owner's Iqama is withdrawn).
-    if (otherHolder && !cur) return json({ ok: false, error: "missing", missing: ["bank_not_own"] });
     if (otherHolder) {
       // (a hire saved before this rule keeps what it has; the owner may fill it in later)
       row.holder_id_number = digits(row.holder_id_number) || (cur?.holder_id_number ?? null);
@@ -353,7 +350,48 @@ Deno.serve(async (req) => {
       else if (row.holder_id_number === digits(row.id_number)) missing.push("holder_same_id");
       if (!holder_image && !cur) missing.push("holder_id_image");
     } else if (row.bank_holder) { row.holder_name = null; row.holder_id_number = null; }
-    if (missing.length) return json({ ok: false, error: "missing", missing });
+
+    // Owner's fixed rules (2026-12-22), a new hire is never saved unless all of these hold:
+    //  - the ID number is an ID / Iqama number and the IBAN is an IBAN (one is never typed in the other's place);
+    //  - every photo was read, and is what its box asks for: the ID box an ID, the bank box a bank document,
+    //    the account owner's box an ID (doc_seen from the photo reader);
+    //  - what was typed matches the photo: the ID number on the ID, the IBAN on the bank document;
+    //  - an account in another person's name: that person's ID photo is required, and the ID number and the name on it
+    //    must match the typed account owner's ID number and the account holder's name on the bank document.
+    if (!cur) {
+      const idN = digits(row.id_number), ibanN0 = ibanOf(row.iban);
+      if (row.id_number && !/^[12]\d{9}$/.test(idN)) missing.push("bad_id_number");
+      if (row.iban && !/^SA\d{22}$/.test(ibanN0)) missing.push("bad_iban");
+      const scanOf = async (img: string | null, kind: string) => {
+        if (!img) return null;
+        const { data } = await db.from("scans").select("data").eq("image_sha", await sha256(img)).eq("kind", kind).order("at", { ascending: false }).limit(1).maybeSingle();
+        return (data?.data ?? null) as Record<string, string> | null;
+      };
+      const sId = await scanOf(id_image, "id"), sBank = await scanOf(bank_image, "bank");
+      if (id_image) {
+        if (!sId) missing.push("id_unread");
+        else if (sId.doc_seen !== "id") missing.push("wrong_doc_id");
+        else if (digits(sId.id_number) && digits(sId.id_number) !== idN) missing.push("id_mismatch");
+      }
+      if (bank_image) {
+        if (!sBank) missing.push("bank_unread");
+        else if (sBank.doc_seen !== "bank") missing.push("wrong_doc_bank");
+        else if (ibanOf(sBank.iban) && ibanOf(sBank.iban) !== ibanN0) missing.push("iban_mismatch");
+        else if (norm(sBank.bank_holder) && !norm(row.bank_holder).split(" ").some((w) => w.length > 2 && norm(sBank.bank_holder).split(" ").includes(w))) missing.push("bank_holder_mismatch");
+      }
+      if (otherHolder) {
+        const sH = await scanOf(holder_image, "id");
+        if (holder_image) {
+          const words = (s: unknown) => norm(s).split(" ").filter((w) => w.length > 2);
+          const hn = new Set(words(`${sH?.name_ar ?? ""} ${sH?.name_en ?? ""}`));
+          if (!sH) missing.push("holder_unread");
+          else if (sH.doc_seen !== "id") missing.push("wrong_doc_holder");
+          else if (!digits(sH.id_number) || digits(sH.id_number) !== digits(row.holder_id_number)) missing.push("holder_id_mismatch");
+          else if (!words(row.bank_holder).some((w) => hn.has(w))) missing.push("holder_name_mismatch");
+        }
+      }
+    }
+    if (missing.length) return json({ ok: false, error: "missing", missing: [...new Set(missing)] });
 
     // Dates (phones only, owner's settings): no start date too far back or ahead, and the stop rules.
     if (who.device) {

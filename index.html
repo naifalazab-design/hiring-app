@@ -2188,11 +2188,11 @@ function checkNameMatch() {
   if (!words.length || !names.size) { flag.value = ""; box.textContent = ""; $("#holderBox").hidden = true; return; }
   const differs = !words.some(w => names.has(w));
   flag.value = differs ? "yes" : "";
-  // Owner's rule (2026-12-22): the account must be the employee's own; another person's account blocks the save.
-  $("#holderBox").hidden = true;
-  box.style.color = differs ? "#b91c1c" : "var(--ok, #1a7f37)"; box.style.fontWeight = differs ? "700" : "";
+  // Another person's account: that person's Iqama / ID is required and must match the account holder (owner's rule 2026-12-22).
+  $("#holderBox").hidden = !differs;
+  box.style.color = differs ? "var(--warn)" : "var(--ok, #1a7f37)"; box.style.fontWeight = "";
   box.textContent = differs
-    ? t("⛔ الحساب البنكي باسم {h} وليس باسم الموظف — لا يمكن الحفظ. ارفع حساباً بنكياً باسم الموظف نفسه", { h: holder })
+    ? t("⚠ الحساب البنكي باسم شخص آخر ({h}) — لازم ترفع صورة إقامة / هوية صاحب الحساب ورقمها", { h: holder })
     : t("✓ الحساب البنكي باسم نفس الموظف");
 }
 ["bank_holder", "name_ar", "name_en"].forEach(n => form.elements[n].addEventListener("input", checkNameMatch));
@@ -2256,8 +2256,7 @@ form.addEventListener("submit", async (ev) => {
     if (!d.id_number) why.push(MISSING.id_number);
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
-    if (d.bank_holder_differs === "yes") why.push(MISSING.bank_not_own);   // owner's rule 2026-12-22: never saved
-    if (false) {   // (old rule: another person's account with their Iqama — no longer allowed)
+    if (d.bank_holder_differs === "yes") {   // the account is in another person's name: their ID is required and must match
       d.holder_id_number = String(d.holder_id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
       if (!d.holder_id_number) why.push(MISSING.holder_id_number);
       else if (!/^[12]\d{9}$/.test(d.holder_id_number)) why.push(MISSING.bad_holder_id);
@@ -2265,6 +2264,9 @@ form.addEventListener("submit", async (ev) => {
       if (!(images.holder || prev?.holder_image || prev?.holder_uploaded)) why.push(MISSING.holder_id_image);
     }
     if (!d.iban) why.push(MISSING.iban);
+    else if (!/^SA\d{22}$/.test(String(d.iban).replace(/\s+/g, "").toUpperCase())) why.push(MISSING.bad_iban);
+    if (d.id_number && !/^[12]\d{9}$/.test(String(d.id_number).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, ""))) why.push(MISSING.bad_id_number);
+    if (d.bank_holder_differs === "yes" && d.holder_name && d.bank_holder && !normName(d.holder_name).split(" ").some(w => w.length > 2 && normName(d.bank_holder).split(" ").includes(w))) why.push(MISSING.holder_name_mismatch);
     const ph = normPhone(d.phone);
     if (!String(d.phone || "").trim()) why.push(MISSING.phone);
     else if (!ph) why.push(MISSING.bad_phone);
@@ -2311,8 +2313,8 @@ form.addEventListener("submit", async (ev) => {
   toast(t("⏳ جاري إرسال {name}…", { name }));
   const res = await sendRecord(rec);
   $("#btnSave").disabled = false;
-  if (!res.ok && HARD_ERRORS.includes(res.code)) {
-    // Refused by a hiring rule: nothing is saved, the form stays as it is.
+  if (!res.ok && (res.code || HARD_ERRORS.includes(res.code))) {
+    // Refused by the server (any reason): nothing is saved, the form stays as it is. Only a lost connection is kept.
     return showReject(rejectReasons(res));
   }
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
@@ -2342,7 +2344,19 @@ const MISSING = {
   baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
-  bank_not_own: "⛔ الحساب البنكي ليس باسم الموظف — لا يُقبل حساب باسم شخص آخر. ارفع حساباً بنكياً باسم الموظف نفسه",
+  bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (10 أرقام تبدأ بـ 1 أو 2) — لا تكتب الآيبان أو أي رقم آخر مكانه",
+  bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة) — لا تكتب رقم الهوية أو أي رقم آخر مكانه",
+  id_unread: "⛔ صورة الهوية لم تُقرأ — ارفع صورة أوضح للهوية / الإقامة",
+  bank_unread: "⛔ صورة الحساب البنكي لم تُقرأ — ارفع صورة أوضح للبطاقة البنكية / شهادة الآيبان",
+  holder_unread: "⛔ صورة إقامة / هوية صاحب الحساب لم تُقرأ — ارفع صورة أوضح",
+  wrong_doc_id: "⛔ الصورة في خانة الهوية ليست هوية / إقامة — ارفعها في خانتها الصحيحة",
+  wrong_doc_bank: "⛔ الصورة في خانة الحساب البنكي ليست بطاقة بنكية / آيبان — ارفعها في خانتها الصحيحة",
+  wrong_doc_holder: "⛔ الصورة في خانة هوية صاحب الحساب ليست هوية / إقامة",
+  id_mismatch: "⛔ رقم الهوية المكتوب لا يطابق رقم الهوية في الصورة",
+  iban_mismatch: "⛔ رقم الآيبان المكتوب لا يطابق الآيبان في صورة الحساب البنكي",
+  bank_holder_mismatch: "⛔ اسم صاحب الحساب المكتوب لا يطابق الاسم في صورة الحساب البنكي",
+  holder_id_mismatch: "⛔ رقم هوية صاحب الحساب المكتوب لا يطابق الرقم في صورة هويته",
+  holder_name_mismatch: "⛔ هوية صاحب الحساب لا تطابق الحساب البنكي: الاسم في الهوية غير اسم صاحب الحساب — ارفع هوية صاحب الحساب نفسه",
   holder_id_number: "الحساب باسم شخص آخر: رقم إقامة / هوية صاحب الحساب غير موجود",
   bad_holder_id: "رقم إقامة / هوية صاحب الحساب غير صحيح — لازم 10 أرقام ويبدأ بـ 1 أو 2",
   holder_same_id: "رقم هوية صاحب الحساب نفس رقم هوية الموظف — تأكد من اسم صاحب الحساب",
@@ -2415,7 +2429,7 @@ async function ensureGeo() {
 }
 function rejectReasons(res) {
   if (res.code === "duplicate") return [duplicateMessage(res.existing || {})];
-  if (res.code === "missing") return (res.data?.missing || []).map(k => MISSING[k] || k);
+  if (res.code === "missing") { const m = (res.data?.missing || []).map(k => MISSING[k] || k); return m.length ? m : [res.message]; }
   return [res.message];
 }
 function showReject(reasons) {
@@ -2476,7 +2490,7 @@ async function sendRecord(rec) {
     const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded, holder_uploaded: !!holder_image || !!rec.holder_uploaded };
     await putRecord(canSeeAll() ? done : slim(done));   // normal users keep no photos or details on the phone
     return { ok: true };
-  } catch (e) { console.warn("Send failed:", e); return { ok: false, code: e.code, message: e.message, existing: e.data?.existing }; }
+  } catch (e) { console.warn("Send failed:", e); return { ok: false, code: e.code, message: e.message, existing: e.data?.existing, data: e.data }; }
 }
 $("#btnResend").onclick = async () => {
   const pending = (await allRecords()).filter(r => !r.sent);
@@ -4045,7 +4059,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.89";
+const APP_VERSION = "1.90";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
