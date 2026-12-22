@@ -2174,7 +2174,8 @@ const SERVER_ERRORS = {
   reserve_full: "⛔ وصلت الحد: 5 احتياطي لكل مستخدم بعد بداية المشروع — عيّن من احتياطيك الحالي أولاً",
   daily_limit: "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (40 صورة) — حاول بكرة أو أبلغ المدير",
   system_limit: "⛔ وصل النظام لحد قراءة الصور اليومي — أبلغ المدير",
-  target_full: "⛔ اكتمل التارقت لهذه المدينة — لا يمكن تعيين موظف إضافي. احفظه في «احتياطي» أو كلّم المالك لرفع التارقت",
+  target_full: "⛔ اكتملت ميزانية هذه المدينة لهذا التاريخ — لا يمكن تعيين موظف إضافي (حتى المدير). احفظه في «احتياطي» أو اطلب من المالك تعديل الميزانية",
+  budget_date: "⛔ تاريخ المباشرة قبل بداية ميزانية هذه المدينة — اختر تاريخ مباشرة من بداية المشروع في المدينة أو بعده",
   reserve_dup: "هذا الشخص موجود مسبقاً في الاحتياطي",
   reserve_hired: "هذا الشخص تم تعيينه من الاحتياطي مسبقاً",
   not_found: "غير موجود — حدّث الصفحة",
@@ -2719,7 +2720,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full", "reserve_full", "reserve_expired"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full", "budget_date", "reserve_full", "reserve_expired"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -4348,7 +4349,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.97";
+const APP_VERSION = "1.98";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

@@ -149,11 +149,41 @@ function idValid(s: unknown) {
   for (let i = 0; i < 10; i++) { let d = Number(v[i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
   return sum % 10 === 0;
 }
-// Owner's rule (2026-12-22): no hire above the city's (or region's) target. The owner is not limited.
-async function targetFull(region: string, district: string | null) {
-  const t = await targetFor(region, district);
-  return t && t.target > 0 && t.actual >= t.target ? t : null;
+// Owner's rule (2026-12-22): no hire above the budget, by date. The budget is the launch plan (hc_plan):
+// a city may hold, on a start date S, the new hires of its waves that have started by S (the whole region's
+// waves when the city has none of its own). Nobody before the first wave. Managers too; only the owner is free.
+// A city with no plan at all falls back to the targets table. Change the budget in hc_plan and hiring follows.
+async function targetFull(region: string, district: string | null, start?: string | null) {
+  const S = start || saDay();
+  const { data, error } = await db.from("hc_plan").select("district,start_date,new_hire").eq("region", region);
+  if (error) throw error;
+  let rows = (data ?? []).filter((p) => p.start_date);
+  const own = rows.filter((p) => district && p.district === district);
+  const city = own.length ? district : null;
+  if (own.length) rows = own;
+  if (!rows.length) {
+    const t = await targetFor(region, district);
+    return t && t.target > 0 && t.actual >= t.target ? t : null;
+  }
+  const first = rows.map((p) => p.start_date as string).sort()[0];
+  const total = rows.reduce((s, p) => s + (p.new_hire ?? 0), 0);
+  const byDate = rows.filter((p) => (p.start_date as string) <= S).reduce((s, p) => s + (p.new_hire ?? 0), 0);
+  if (S < first) return { key: city ?? region, region, district: city, target: 0, actual: 0, from: first, early: true };
+  const count = async (onDate: boolean) => {
+    let q = db.from("employees").select("id", { count: "exact", head: true }).eq("region", region);
+    if (city) q = q.eq("district", city);
+    q = onDate ? q.lte("start_date", S).or(`stop_date.is.null,stop_date.gte.${S}`) : q.or(`stop_date.is.null,stop_date.gte.${S}`);
+    const { count: n, error: e } = await q;
+    if (e) throw e;
+    return n ?? 0;
+  };
+  const onDate = await count(true), all = await count(false);
+  if (onDate >= byDate) return { key: city ?? region, region, district: city, target: byDate, actual: onDate, from: first };
+  if (all >= total) return { key: city ?? region, region, district: city, target: total, actual: all, from: first };
+  return null;
 }
+const budgetError = (f: { target: number; actual: number; from?: string; early?: boolean }) =>
+  json({ ok: false, error: f.early ? "budget_date" : "target_full", target: f.target, actual: f.actual, from: f.from ?? null });
 // Rule: one person can't be hired twice anywhere at the same time. A re-hire is allowed only
 // for a period that doesn't overlap an earlier one (it must start after that one's stop date).
 async function findOverlap(row: Record<string, string | null>) {
@@ -314,8 +344,8 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   if (!r.id_expiry) return json({ ok: false, error: "missing", missing: ["id_expiry"] });
   if (r.id_expiry < start) return json({ ok: false, error: "missing", missing: ["id_expired"] });
   if (who.device) {
-    const full = await targetFull(r.region, r.district);
-    if (full) return json({ ok: false, error: "target_full", target: full.target, actual: full.actual });
+    const full = await targetFull(r.region, r.district, start);
+    if (full) return budgetError(full);
   }
   if (who.device) {
     const cfg = await loadCfg();
@@ -652,8 +682,8 @@ Deno.serve(async (req) => {
     if (dup) return dupError(dup);
     // The target cap: a new hire by a phone (not a reserve, not a replacement, which keeps the count) above the target is refused.
     if (!cur && !reserve && who.device && !UUID.test(record.replaces_id ?? "")) {
-      const full = await targetFull(row.region as string, row.district as string | null);
-      if (full) return json({ ok: false, error: "target_full", target: full.target, actual: full.actual });
+      const full = await targetFull(row.region as string, row.district as string | null, (row.start_date as string | null) ?? null);
+      if (full) return budgetError(full);
     }
     // At most 5 open reserves per city once its project has started (the owner is not limited).
     if (reserve && who.device) {
