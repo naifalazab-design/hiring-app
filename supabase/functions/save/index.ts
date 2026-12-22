@@ -20,7 +20,7 @@ const cors = {
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...cors, "Content-Type": "application/json" } });
 
 const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
-  "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor", "holder_name", "holder_id_number"];
+  "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor", "holder_name", "holder_id_number", "stop_reason"];
 const DATES = ["birth_date", "start_date", "stop_date", "id_expiry"];
 // Core facts: once saved, only the owner may change them.
 const LOCKED = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
@@ -208,6 +208,48 @@ function holderDiffers(row: Record<string, unknown>) {
 // "reserves" until it is hired: then a start date is chosen and the row moves to employees (gets a route number).
 type Who = { admin: boolean; device: Record<string, any> | null; actor: string };
 const SEASON = ["2026-12-01", "2027-03-31"];
+// Owner's rules (2026-12-22): a reserve is valid for 30 days (then it must be entered again, with fresh photos);
+// once a city's project has started (its first wave in the launch plan), it may hold at most 5 open reserves.
+const RESERVE_DAYS = 30, RESERVE_MAX = 5;
+const reserveCutoff = () => new Date(Date.now() - RESERVE_DAYS * 864e5).toISOString();
+async function projectStart(region: string, district: string | null) {
+  const { data, error } = await db.from("hc_plan").select("district,start_date").eq("region", region);
+  if (error) throw error;
+  const rows = (data ?? []).filter((p) => p.start_date);
+  const own = rows.filter((p) => district && p.district === district);
+  const pick = (own.length ? own : rows).map((p) => p.start_date as string).sort()[0];
+  return pick ?? SEASON[0];
+}
+async function reserveCapHit(region: string, district: string | null) {
+  if (saDay() < (await projectStart(region, district))) return null;
+  let q = db.from("reserves").select("id", { count: "exact", head: true }).is("hired_at", null).gte("created_at", reserveCutoff()).eq("region", region);
+  q = district ? q.eq("district", district) : q.is("district", null);
+  const { count, error } = await q;
+  if (error) throw error;
+  return (count ?? 0) >= RESERVE_MAX ? count : null;
+}
+// Stop a hire: a date and a reason are required (owner's rule 2026-12-22). Only the user who entered it (or the owner).
+async function stopHire(who: Who, body: Record<string, any>) {
+  if (!UUID.test(body.id ?? "") || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
+  const reason = String(body.reason ?? "").trim().slice(0, 160);
+  if (reason.length < 3) return json({ ok: false, error: "missing", missing: ["stop_reason"] });
+  const { data: cur, error } = await db.from("employees").select("start_date,stop_date,device_id").eq("id", body.id).maybeSingle();
+  if (error) throw error;
+  if (!cur) return json({ ok: false, error: "not_found" });
+  if (who.device && cur.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
+  if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
+  if (who.device) {
+    const cfg = await loadCfg();
+    if (cur.stop_date && cfg.stop_once) return json({ ok: false, error: "stop_locked" });
+    if (body.stop_date < saDay(-cfg.back_days)) return json({ ok: false, error: "backdated", days: cfg.back_days });
+    if (body.stop_date > saDay(cfg.ahead_stop)) return json({ ok: false, error: "too_far", days: cfg.ahead_stop });
+  }
+  const now = new Date().toISOString();
+  const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, stop_type: "stop", stop_reason: reason,
+    updated_at: now, updated_by: who.actor }).eq("id", body.id);
+  if (e2) throw e2;
+  return json({ ok: true });
+}
 // Who sees which reserves: the owner and Kingdom-wide management all; management its region; a normal user its own.
 function reserveScope(q: any, who: Who) {
   const d = who.device;
@@ -216,11 +258,12 @@ function reserveScope(q: any, who: Who) {
   return q.eq("device_id", d.id);
 }
 async function listReserves(who: Who) {
+  // Expired reserves (older than 30 days) are shown for 7 more days, marked, so the user knows to enter them again.
   const q = db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,bank_name,region,district,started_with,supervisor,created_at,job_title")
-    .is("hired_at", null).order("created_at", { ascending: false });
+    .is("hired_at", null).gte("created_at", new Date(Date.now() - (RESERVE_DAYS + 7) * 864e5).toISOString()).order("created_at", { ascending: false });
   const { data, error } = await reserveScope(q, who);
   if (error) throw error;
-  return json({ ok: true, reserves: data ?? [] });
+  return json({ ok: true, reserves: data ?? [], valid_days: RESERVE_DAYS, max: RESERVE_MAX });
 }
 async function hireReserve(who: Who, body: Record<string, any>) {
   if (!UUID.test(body.id ?? "") || !DATE.test(body.start_date ?? "")) return json({ ok: false, error: "bad_request" });
@@ -229,6 +272,32 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   if (e0) throw e0;
   if (!r) return json({ ok: false, error: "not_found" });
   if (r.hired_at) return json({ ok: false, error: "reserve_hired" });
+  if (r.created_at < reserveCutoff()) return json({ ok: false, error: "reserve_expired" });
+  // Everything is checked again before the hire (owner's rule 2026-12-22): nothing incomplete or wrong reaches the records.
+  {
+    const miss: string[] = [];
+    if (!r.name_ar) miss.push("name_ar");
+    if (!r.name_en) miss.push("name_en");
+    if (!/^[12]\d{9}$/.test(digits(r.id_number))) miss.push("bad_id_number");
+    if (!r.nationality) miss.push("nationality");
+    if (!/^05\d{8}$/.test(String(r.phone ?? ""))) miss.push("bad_phone");
+    if (!r.district) miss.push("district");
+    if (!r.job_title) miss.push("job_title");
+    if (!r.baladiya_card) miss.push("baladiya_card");
+    else if (r.baladiya_card === "Yes" && !r.baladiya_status) miss.push("baladiya_status");
+    if (!r.bank_name) miss.push("bank_name");
+    if (!r.bank_holder) miss.push("bank_holder");
+    if (!ibanValid(r.iban)) miss.push("bad_iban");
+    if (!r.id_image_path) miss.push("id_image");
+    if (!r.bank_image_path) miss.push("bank_image");
+    if (r.bank_holder_differs && (!r.holder_id_number || !r.holder_id_image_path)) miss.push("holder_id_image");
+    if (!r.staff_id) miss.push("started_with");
+    if (miss.length) return json({ ok: false, error: "missing", missing: miss });
+    if (r.staff_id) {
+      const { data: st } = await db.from("staff").select("removed_at,region").eq("id", r.staff_id).maybeSingle();
+      if (!st || st.removed_at || st.region !== r.region) return json({ ok: false, error: "missing", missing: ["started_with"] });
+    }
+  }
   if (start < SEASON[0] || start > SEASON[1]) return json({ ok: false, error: "bad_dates" });
   if (!r.birth_date) return json({ ok: false, error: "missing", missing: ["birth_date"] });
   {
@@ -276,6 +345,7 @@ Deno.serve(async (req) => {
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (body.action === "reserves") return await listReserves(who);
     if (body.action === "hire_reserve") return await hireReserve(who, body);
+    if (body.action === "stop") return await stopHire(who, body);
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
     for (const img of [id_image, bank_image, holder_image]) if (img != null && (typeof img !== "string" || !img.startsWith("data:image/jpeg;base64,"))) return json({ ok: false, error: "bad_request" });
     // Rule: only the owner works across regions. A phone must be linked to a person (and so to a region).
@@ -324,6 +394,11 @@ Deno.serve(async (req) => {
         const bad = stopCheck(stop);
         if (bad) return bad;
         Object.assign(patch, { stop_date: stop, stopped_at: stop ? now : null, stop_type: stop ? "stop" : null });
+        if (stop) {
+          const reason = String(record.stop_reason ?? "").trim().slice(0, 160);
+          if (reason.length < 3) return json({ ok: false, error: "missing", missing: ["stop_reason"] });
+          patch.stop_reason = reason;
+        }
       }
       if (!("stop_date" in patch)) {
         // The same hire sent again unchanged (e.g. a resend after a lost reply) is fine; any change is refused.
@@ -524,10 +599,10 @@ Deno.serve(async (req) => {
     if (sharedWith.length) return json({ ok: false, error: "bank_taken" });   // one IBAN = one person, for everyone
     if (reserve) {
       // Not twice in the reserve list, and the reserve's IBAN not used by another person waiting there.
-      const { data: open, error: eO } = await db.from("reserves").select("id_number,iban").is("hired_at", null);
+      const { data: open, error: eO } = await db.from("reserves").select("id_number,iban,created_at").is("hired_at", null);
       if (eO) throw eO;
-      if ((open ?? []).some((x) => norm(x.id_number) === norm(row.id_number))) return json({ ok: false, error: "reserve_dup" });
-      if ((open ?? []).some((x) => ibanOf(x.iban) === ibanN && norm(x.id_number) !== norm(row.id_number))) return json({ ok: false, error: "bank_taken" });
+      if ((open ?? []).some((x) => norm(x.id_number) === norm(row.id_number) && x.created_at >= reserveCutoff())) return json({ ok: false, error: "reserve_dup" });
+      if ((open ?? []).some((x) => ibanOf(x.iban) === ibanN && norm(x.id_number) !== norm(row.id_number) && x.created_at >= reserveCutoff())) return json({ ok: false, error: "bank_taken" });
     }
     // A phone can't put a hire's pay into the account of someone on the roster or a user of the app (holder name).
     if (who.device) {
@@ -571,6 +646,11 @@ Deno.serve(async (req) => {
     if (!cur && !reserve && who.device && !UUID.test(record.replaces_id ?? "")) {
       const full = await targetFull(row.region as string, row.district as string | null);
       if (full) return json({ ok: false, error: "target_full", target: full.target, actual: full.actual });
+    }
+    // At most 5 open reserves per city once its project has started (the owner is not limited).
+    if (reserve && who.device) {
+      const n = await reserveCapHit(row.region as string, row.district as string | null);
+      if (n != null) return json({ ok: false, error: "reserve_full", max: RESERVE_MAX });
     }
     row.stopped_at = row.stop_date === (cur?.stop_date ?? null) ? (cur?.stopped_at ?? null) : row.stop_date ? now : null;
 

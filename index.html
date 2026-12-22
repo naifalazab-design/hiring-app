@@ -957,6 +957,16 @@
     <p class="small" id="stopSince" style="margin:0 0 12px"></p>
     <label>تاريخ الإيقاف<input type="date" id="stopDate" max="2027-03-31" required></label>
     <div class="small" id="stopHijri"></div>
+    <label style="margin-top:10px">سبب الإيقاف *<select id="stopReason" required>
+      <option value="">— اختر السبب —</option>
+      <option>غياب / انقطاع عن العمل</option>
+      <option>استقالة / رغبة الموظف</option>
+      <option>ضعف الأداء</option>
+      <option>مخالفة سلوكية</option>
+      <option>انتهاء الحاجة / نهاية الموسم</option>
+      <option value="other">سبب آخر (اكتبه)</option>
+    </select></label>
+    <label id="stopNoteRow" hidden>اكتب السبب *<input type="text" id="stopNote" maxlength="140"></label>
     <div class="actions" style="margin-top:16px">
       <button class="btn primary" value="stop" id="btnStopConfirm" style="background:var(--danger);border-color:var(--danger)">⛔ تأكيد الإيقاف</button>
       <button class="btn" value="cancel" formnovalidate>إغلاق</button>
@@ -2144,6 +2154,8 @@ const FIELDS = {
 };
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
+  reserve_expired: "⛔ انتهت صلاحية هذا الاحتياطي (30 يوماً) — أدخله من جديد بصور جديدة",
+  reserve_full: "⛔ اكتمل الاحتياطي لهذه المدينة (5 بعد بداية المشروع) — عيّن من الاحتياطي الحالي أولاً",
   target_full: "⛔ اكتمل التارقت لهذه المدينة — لا يمكن تعيين موظف إضافي. احفظه في «احتياطي» أو كلّم المالك لرفع التارقت",
   reserve_dup: "هذا الشخص موجود مسبقاً في الاحتياطي",
   reserve_hired: "هذا الشخص تم تعيينه من الاحتياطي مسبقاً",
@@ -2383,11 +2395,13 @@ function renderReserves() {
   const list = reserves.filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.phone].join(" ").toLowerCase().includes(q));
   const box = $("#reserveList");
   if (!list.length) { box.innerHTML = `<div class="empty">${t("لا يوجد احتياطي بعد")}</div>`; return; }
+  // Owner's rule (2026-12-22): a reserve is valid for 30 days, then it must be entered again with fresh photos.
+  const left = (r) => 30 - Math.floor((Date.now() - Date.parse(r.created_at)) / 864e5);
   box.innerHTML = list.map(r => `
     <div class="rec emp">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
       <div>
-        <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span></div>
+        <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span> ${left(r) > 0 ? `<span class="pill">${t("صالح {n} يوم", { n: left(r) })}</span>` : `<span class="pill off">${t("⛔ انتهت صلاحيته — أدخله من جديد")}</span>`}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
           ${r.nationality ? `<span>${escapeHtml(r.nationality)}</span>` : ""}
@@ -2398,7 +2412,7 @@ function renderReserves() {
           <span>🗓 ${t("أُضيف:")} ${escapeHtml((r.created_at || "").slice(0, 10))}</span>
         </div>
       </div>
-      <div class="actions"><button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button></div>
+      <div class="actions">${left(r) > 0 ? `<button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button>` : ""}</div>
     </div>`).join("");
   box.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => hireReserveUI(b.dataset.hire));
 }
@@ -2565,6 +2579,7 @@ const MISSING = {
   bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (10 أرقام تبدأ بـ 1 أو 2) — لا تكتب الآيبان أو أي رقم آخر مكانه",
   bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة وأرقام التحقق صحيحة) — راجع كل خانة، ولا تكتب رقم الهوية أو أي رقم آخر مكانه",
   birth_date: "تاريخ الميلاد غير موجود — يُقرأ من صورة الهوية",
+  stop_reason: "سبب الإيقاف مطلوب",
   id_expiry: "تاريخ انتهاء الهوية / الإقامة غير موجود — يُقرأ من صورة الهوية",
   id_expired: "⛔ الهوية / الإقامة منتهية قبل تاريخ المباشرة — لا يمكن التعيين حتى تُجدَّد",
   id_dates_mismatch: "⛔ تاريخ الميلاد أو تاريخ الانتهاء المكتوب لا يطابق صورة الهوية",
@@ -2686,7 +2701,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full", "reserve_full", "reserve_expired"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -2863,9 +2878,10 @@ async function renderMine() {
   box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
     const r = recs.find(x => x.id === b.dataset.mstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
-    const res = await sendRecord({ ...slim(r), stop_date: date });
+    const reason = askStopDate.reason;
+    const res = await sendRecord({ ...slim(r), stop_date: date, stop_reason: reason });
     if (!res.ok && HARD_ERRORS.includes(res.code)) return toast(res.message);
-    if (!res.ok) await putRecord({ ...slim(r), stop_date: date, sent: false });   // offline: send later
+    if (!res.ok) await putRecord({ ...slim(r), stop_date: date, stop_reason: reason, sent: false });   // offline: send later
     toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
     renderList();
     if (res.ok) offerStopNotice({ ...r, stop_date: date });
@@ -2902,6 +2918,7 @@ async function renderList() {
           ${placeName(r.region, r.district) ? `<span>📍 ${escapeHtml(placeName(r.region, r.district))}</span>` : ""}
           ${r.started_with ? `<span>👤 ${t("المشرف:")} ${escapeHtml(r.started_with)}</span>` : ""}
           ${r.stop_date ? `<span>⛔ ${t("إيقاف:")} ${escapeHtml(r.stop_date)}</span>` : ""}
+          ${r.stop_reason ? `<span>📝 ${t("السبب:")} ${escapeHtml(r.stop_reason)}</span>` : ""}
         </div>
       </div>
       <div class="actions">
@@ -2920,14 +2937,15 @@ async function renderList() {
   box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
     const r = find(b.dataset.stop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
+    const reason = askStopDate.reason;
     if (r._local) {   // not on the server yet: send it with the stop date
-      const res = await sendRecord({ ...r, stop_date: date });
+      const res = await sendRecord({ ...r, stop_date: date, stop_reason: reason });
       if (!res.ok && HARD_ERRORS.includes(res.code)) return toast(res.message);
-      if (!res.ok) await putRecord({ ...r, _local: undefined, stop_date: date, sent: false });
+      if (!res.ok) await putRecord({ ...r, _local: undefined, stop_date: date, stop_reason: reason, sent: false });
       toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
       if (res.ok) offerStopNotice({ ...r, stop_date: date });
     } else {
-      try { await callFunction("device", { action: "stop", id: r.id, stop_date: date }); }
+      try { await callFunction("save", { action: "stop", id: r.id, stop_date: date, reason }); }
       catch (e) { return toast(e.message); }
       const loc = (await allRecords()).find(x => x.id === r.id);
       if (loc) await putRecord({ ...loc, stop_date: date });
@@ -3272,7 +3290,10 @@ async function fixHire(r) {
   const newSpv = spvOk && sv.value && sv.value !== r.staff_id ? sv.value : null;
   if (Object.keys(body).length === 1 && !newSpv) return toast(t("لا يوجد تغيير"));
   if (body.stop_date === "" ) return toast(t("🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط"));
-  if (body.stop_date && !r.stop_date && !confirm(t("سيتم تسجيل فصل الموظف بتاريخ {d}. متأكد؟", { d: body.stop_date }))) return;
+  if (body.stop_date && !r.stop_date) {   // a termination: the reason is required (owner's rule 2026-12-22)
+    const d = await askStopDate(r, body.stop_date); if (!d) return;
+    body.stop_reason = askStopDate.reason;
+  }
   try {
     // The supervisor first (it needs the hire at work), then the corrections.
     if (newSpv) await callFunction("device", { action: "change_spv", id: r.id, staff_id: newSpv });
@@ -3281,7 +3302,7 @@ async function fixHire(r) {
   } catch (e) { dashCache.at = 0; renderList(); return toast(e.message); }
   dashCache.at = 0; renderList();
 }
-function askStopDate(r) {
+function askStopDate(r, preset) {
   return new Promise(res => {
     const dlg = $("#dlgStop"), inp = $("#stopDate");
     $("#stopWho").textContent = (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
@@ -3292,7 +3313,16 @@ function askStopDate(r) {
     const hij = () => { $("#stopHijri").textContent = inp.value ? t("الموافق:") + " " + (lang === "en" ? hijriTextEn : hijriText).format(new Date(inp.value + "T00:00:00Z")) : ""; };
     hij(); inp.oninput = hij;
     inp.onclick = () => { try { inp.showPicker(); } catch {} };
-    dlg.onclose = () => res(dlg.returnValue === "stop" && inp.value ? inp.value : null);
+    // Owner's rule (2026-12-22): a stop always has a reason.
+    const rs = $("#stopReason"), note = $("#stopNote");
+    rs.value = ""; note.value = ""; $("#stopNoteRow").hidden = true; note.required = false;
+    rs.onchange = () => { const o = rs.value === "other"; $("#stopNoteRow").hidden = !o; note.required = o; };
+    if (preset) { inp.value = preset; inp.readOnly = true; } else inp.readOnly = false;
+    hij();
+    dlg.onclose = () => {
+      askStopDate.reason = rs.value === "other" ? note.value.trim() : rs.value;
+      res(dlg.returnValue === "stop" && inp.value && askStopDate.reason.length >= 3 ? inp.value : null);
+    };
     dlg.returnValue = ""; dlg.showModal();
   });
 }
@@ -4300,7 +4330,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.94";
+const APP_VERSION = "1.95";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

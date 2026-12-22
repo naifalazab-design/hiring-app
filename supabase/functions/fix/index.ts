@@ -81,7 +81,11 @@ Deno.serve(async (req) => {
     if (stop !== (cur.stop_date ?? null)) {
       if (!stop) return json({ ok: false, error: "stop_locked" });   // undoing a stop is for the owner only
       patch.stop_date = stop;
-      if (!cur.stop_date) Object.assign(patch, { stopped_at: now, stop_type: "stop" });   // a new termination
+      if (!cur.stop_date) {   // a new termination: a reason is required (owner's rule 2026-12-22)
+        const reason = String(body.stop_reason ?? "").trim().slice(0, 160);
+        if (reason.length < 3) return json({ ok: false, error: "missing", missing: ["stop_reason"] });
+        Object.assign(patch, { stopped_at: now, stop_type: "stop", stop_reason: reason });
+      }
     }
     if (!Object.keys(patch).length) return json({ ok: true, unchanged: true });
 
@@ -101,7 +105,7 @@ Deno.serve(async (req) => {
 
     const { error } = await db.from("employees").update({ ...patch, updated_at: now, updated_by: actor }).eq("id", cur.id);
     if (error) throw error;
-    return json({ ok: true, changed: Object.keys(patch).filter((k) => !["stopped_at", "stop_type"].includes(k)) });
+    return json({ ok: true, changed: Object.keys(patch).filter((k) => !["stopped_at", "stop_type", "stop_reason"].includes(k)) });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: "server_error" });
