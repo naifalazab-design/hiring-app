@@ -141,6 +141,14 @@ function ibanValid(s: unknown) {
   for (const ch of n) r = (r * 10 + Number(ch)) % 97;
   return r === 1;
 }
+// A Saudi ID / Iqama number: 10 digits starting 1 or 2, and its last digit is a check digit (Luhn): a misread digit fails.
+function idValid(s: unknown) {
+  const v = digits(s);
+  if (!/^[12]\d{9}$/.test(v)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) { let d = Number(v[i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
+  return sum % 10 === 0;
+}
 // Owner's rule (2026-12-22): no hire above the city's (or region's) target. The owner is not limited.
 async function targetFull(region: string, district: string | null) {
   const t = await targetFor(region, district);
@@ -220,11 +228,10 @@ async function projectStart(region: string, district: string | null) {
   const pick = (own.length ? own : rows).map((p) => p.start_date as string).sort()[0];
   return pick ?? SEASON[0];
 }
-async function reserveCapHit(region: string, district: string | null) {
+// Owner's rule (2026-12-22): the limit is per user (phone), not per city.
+async function reserveCapHit(region: string, district: string | null, deviceId: string) {
   if (saDay() < (await projectStart(region, district))) return null;
-  let q = db.from("reserves").select("id", { count: "exact", head: true }).is("hired_at", null).gte("created_at", reserveCutoff()).eq("region", region);
-  q = district ? q.eq("district", district) : q.is("district", null);
-  const { count, error } = await q;
+  const { count, error } = await db.from("reserves").select("id", { count: "exact", head: true }).is("hired_at", null).gte("created_at", reserveCutoff()).eq("device_id", deviceId);
   if (error) throw error;
   return (count ?? 0) >= RESERVE_MAX ? count : null;
 }
@@ -278,7 +285,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     const miss: string[] = [];
     if (!r.name_ar) miss.push("name_ar");
     if (!r.name_en) miss.push("name_en");
-    if (!/^[12]\d{9}$/.test(digits(r.id_number))) miss.push("bad_id_number");
+    if (!idValid(r.id_number)) miss.push("bad_id_number");
     if (!r.nationality) miss.push("nationality");
     if (!/^05\d{8}$/.test(String(r.phone ?? ""))) miss.push("bad_phone");
     if (!r.district) miss.push("district");
@@ -515,7 +522,7 @@ Deno.serve(async (req) => {
       row.holder_id_number = digits(row.holder_id_number) || (cur?.holder_id_number ?? null);
       if (!row.holder_name) row.holder_name = cur?.holder_name || row.bank_holder;
       if (!row.holder_id_number) { if (!cur) missing.push("holder_id_number"); }
-      else if (!/^[12]\d{9}$/.test(row.holder_id_number as string)) missing.push("bad_holder_id");
+      else if (!idValid(row.holder_id_number)) missing.push("bad_holder_id");
       else if (row.holder_id_number === digits(row.id_number)) missing.push("holder_same_id");
       if (!holder_image && !cur) missing.push("holder_id_image");
     } else if (row.bank_holder) { row.holder_name = null; row.holder_id_number = null; }
@@ -529,7 +536,7 @@ Deno.serve(async (req) => {
     //    must match the typed account owner's ID number and the account holder's name on the bank document.
     if (!cur) {
       const idN = digits(row.id_number), ibanN0 = ibanOf(row.iban);
-      if (row.id_number && !/^[12]\d{9}$/.test(idN)) missing.push("bad_id_number");
+      if (row.id_number && !idValid(idN)) missing.push("bad_id_number");
       if (row.iban && !ibanValid(ibanN0)) missing.push("bad_iban");
       const scanOf = async (img: string | null, kind: string) => {
         if (!img) return null;
@@ -649,7 +656,7 @@ Deno.serve(async (req) => {
     }
     // At most 5 open reserves per city once its project has started (the owner is not limited).
     if (reserve && who.device) {
-      const n = await reserveCapHit(row.region as string, row.district as string | null);
+      const n = await reserveCapHit(row.region as string, row.district as string | null, who.device.id);
       if (n != null) return json({ ok: false, error: "reserve_full", max: RESERVE_MAX });
     }
     row.stopped_at = row.stop_date === (cur?.stop_date ?? null) ? (cur?.stopped_at ?? null) : row.stop_date ? now : null;

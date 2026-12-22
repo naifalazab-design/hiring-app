@@ -64,6 +64,39 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
   },
 };
 
+// Owner's cost rules (2026-12-22):
+//  - the same photo is never read twice: its earlier reading is returned free;
+//  - a phone may read at most 40 photos a day, and the whole system 1,500 (the owner is not limited);
+//  - two stages: the fast, low-cost reader (Haiku) first; when it is not sure, or a check fails (the ID number's
+//    check digit, the IBAN's check digits, missing fields, another kind of document), the strong reader (Opus)
+//    reads the photo again and its answer is the one used. The owner can force the strong reader in the settings
+//    (app_settings.config.reader = "strong").
+const FAST = "claude-haiku-5-5", STRONG = "claude-opus-5-5";
+const PER_PHONE = 40, PER_SYSTEM = 1500;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const digitsOf = (s: unknown) => String(s ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
+// Saudi ID / Iqama: 10 digits starting 1 or 2, with a Luhn check digit.
+function idValid(s: unknown) {
+  const v = digitsOf(s);
+  if (!/^[12]\d{9}$/.test(v)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) { let d = Number(v[i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
+  return sum % 10 === 0;
+}
+function ibanValid(s: unknown) {
+  const v = String(s ?? "").replace(/\s/g, "").toUpperCase();
+  if (!/^SA\d{22}$/.test(v)) return false;
+  let r = 0;
+  for (const ch of (v.slice(4) + v.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55))) r = (r * 10 + Number(ch)) % 97;
+  return r === 1;
+}
+// Is the fast reading good enough to use without the strong reader?
+function sure(kind: string, d: Record<string, any>) {
+  if (!d || d.clear !== true || d.doc_seen !== kind) return false;
+  if (kind === "id") return idValid(d.id_number) && !!(d.name_ar || d.name_en) && !!d.nationality && DATE.test(d.birth_date ?? "") && DATE.test(d.id_expiry ?? "");
+  return ibanValid(d.iban) && !!String(d.bank_holder ?? "").trim();
+}
+
 const client = new Anthropic(); // reads ANTHROPIC_API_KEY
 
 Deno.serve(async (req) => {
@@ -74,45 +107,64 @@ Deno.serve(async (req) => {
     const who = await authorized(req, body);
     if (who === "locked") return json({ ok: false, error: "too_many_tries" });
     if (who === false) return json({ ok: false, error: "unauthorized" });
-    // A phone may read at most 150 photos a day (stops abuse of the paid reader).
-    if (who) {
-      const { count } = await db.from("scans").select("id", { count: "exact", head: true }).eq("device_id", who).gte("at", new Date(Date.now() - 864e5).toISOString());
-      if ((count ?? 0) >= 150) return json({ ok: false, error: "busy" });
-    }
     const spec = SPECS[kind];
     if (!spec || typeof image !== "string" || !image.startsWith("data:image/jpeg;base64,")) return json({ ok: false, error: "bad_request" });
+    const sha = await sha256(image);
+
+    // The same photo read before: its reading is returned (no cost, not counted).
+    const { data: had } = await db.from("scans").select("data").eq("image_sha", sha).eq("kind", kind).order("at", { ascending: false }).limit(1).maybeSingle();
+    if (had?.data) return json({ ok: true, data: had.data, cached: true });
+
+    if (who) {
+      const since = new Date(Date.now() - 864e5).toISOString();
+      const { count } = await db.from("scans").select("id", { count: "exact", head: true }).eq("device_id", who).gte("at", since);
+      if ((count ?? 0) >= PER_PHONE) return json({ ok: false, error: "daily_limit", max: PER_PHONE });
+      const { count: all } = await db.from("scans").select("id", { count: "exact", head: true }).gte("at", since);
+      if ((all ?? 0) >= PER_SYSTEM) return json({ ok: false, error: "system_limit" });
+    }
 
     // doc_seen: what the photo really is, so a bank card put in the ID box (or the reverse) is refused (owner's rule 2026-12-22).
     const props: Record<string, unknown> = { ...Object.fromEntries([...spec.fields, "notes"].map((f) => [f, { type: "string" }])), doc_seen: { type: "string", enum: ["id", "bank", "other"] }, clear: { type: "boolean" } };
-    const params = {
-      model: "claude-opus-5-5",
-      max_tokens: 1500,
-      output_config: {
-        effort: "low" as const,
-        format: { type: "json_schema" as const, schema: { type: "object", properties: props, required: Object.keys(props), additionalProperties: false } },
-      },
-      messages: [{
-        role: "user" as const,
-        content: [
-          { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: image.split(",")[1] } },
-          { type: "text" as const, text: spec.prompt },
-        ],
-      }],
+    const read = async (model: string) => {
+      const params = {
+        model,
+        max_tokens: 1500,
+        output_config: {
+          effort: "low" as const,
+          format: { type: "json_schema" as const, schema: { type: "object", properties: props, required: Object.keys(props), additionalProperties: false } },
+        },
+        messages: [{
+          role: "user" as const,
+          content: [
+            { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: image.split(",")[1] } },
+            { type: "text" as const, text: spec.prompt },
+          ],
+        }],
+      };
+      let response;
+      try {
+        // Server-side fallback: if the model declines, the API retries on a fallback model.
+        response = await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+      } catch (e) {
+        if (!(e instanceof Anthropic.BadRequestError)) throw e;
+        console.warn("Fallback request rejected, retrying plain:", e.message);
+        response = await client.messages.create(params);
+      }
+      if (response.stop_reason === "refusal") return null;
+      const text = response.content.filter((b: { type: string }) => b.type === "text").map((b: { text?: string }) => b.text ?? "").join("");
+      return JSON.parse(text) as Record<string, any>;
     };
 
-    let response;
-    try {
-      // Server-side fallback: if the model declines, the API retries on a fallback model.
-      response = await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
-    } catch (e) {
-      if (!(e instanceof Anthropic.BadRequestError)) throw e;
-      console.warn("Fallback request rejected, retrying plain:", e.message);
-      response = await client.messages.create(params);
+    const { data: st } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
+    const strongOnly = (st?.config as Record<string, unknown> | undefined)?.reader === "strong";
+    let data: Record<string, any> | null = null, by = STRONG;
+    if (!strongOnly) {
+      try { data = await read(FAST); by = FAST; } catch (e) { if (e instanceof Anthropic.AuthenticationError) throw e; console.warn("fast reader failed:", e); data = null; }
     }
-    if (response.stop_reason === "refusal") return json({ ok: false, error: "refusal" });
-    const text = response.content.filter((b: { type: string }) => b.type === "text").map((b: { text?: string }) => b.text ?? "").join("");
-    const data = JSON.parse(text);
-    await db.from("scans").insert({ device_id: who || null, kind, image_sha: await sha256(image), data });
+    if (!data || !sure(kind, data)) { data = await read(STRONG); by = STRONG; }
+    if (!data) return json({ ok: false, error: "refusal" });
+    data._by = by;
+    await db.from("scans").insert({ device_id: who || null, kind, image_sha: sha, data });
     return json({ ok: true, data });
   } catch (e) {
     console.error(e);

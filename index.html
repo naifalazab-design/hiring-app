@@ -2085,6 +2085,14 @@ function ibanValid(s) {
   for (const ch of (v.slice(4) + v.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55))) r = (r * 10 + Number(ch)) % 97;
   return r === 1;
 }
+// A Saudi ID / Iqama number: 10 digits starting 1 or 2, with a check digit (Luhn).
+function idValid(s) {
+  const v = String(s || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
+  if (!/^[12]\d{9}$/.test(v)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) { let d = Number(v[i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
+  return sum % 10 === 0;
+}
 const todaySA = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
 const hijriText = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
@@ -2155,7 +2163,9 @@ const FIELDS = {
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
   reserve_expired: "⛔ انتهت صلاحية هذا الاحتياطي (30 يوماً) — أدخله من جديد بصور جديدة",
-  reserve_full: "⛔ اكتمل الاحتياطي لهذه المدينة (5 بعد بداية المشروع) — عيّن من الاحتياطي الحالي أولاً",
+  reserve_full: "⛔ وصلت الحد: 5 احتياطي لكل مستخدم بعد بداية المشروع — عيّن من احتياطيك الحالي أولاً",
+  daily_limit: "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (40 صورة) — حاول بكرة أو أبلغ المدير",
+  system_limit: "⛔ وصل النظام لحد قراءة الصور اليومي — أبلغ المدير",
   target_full: "⛔ اكتمل التارقت لهذه المدينة — لا يمكن تعيين موظف إضافي. احفظه في «احتياطي» أو كلّم المالك لرفع التارقت",
   reserve_dup: "هذا الشخص موجود مسبقاً في الاحتياطي",
   reserve_hired: "هذا الشخص تم تعيينه من الاحتياطي مسبقاً",
@@ -2481,7 +2491,7 @@ form.addEventListener("submit", async (ev) => {
       if (!d.id_expiry) why.push(MISSING.id_expiry);
       else if (d.id_expiry < (d.start_date || todaySA())) why.push(MISSING.id_expired);
     }
-    if (d.id_number && !/^[12]\d{9}$/.test(String(d.id_number).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, ""))) why.push(MISSING.bad_id_number);
+    if (d.id_number && !idValid(d.id_number)) why.push(MISSING.bad_id_number);
     if (d.bank_holder_differs === "yes" && d.holder_name && d.bank_holder && !normName(d.holder_name).split(" ").some(w => w.length > 2 && normName(d.bank_holder).split(" ").includes(w))) why.push(MISSING.holder_name_mismatch);
     const ph = normPhone(d.phone);
     if (!String(d.phone || "").trim()) why.push(MISSING.phone);
@@ -2576,7 +2586,7 @@ const MISSING = {
   baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
-  bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (10 أرقام تبدأ بـ 1 أو 2) — لا تكتب الآيبان أو أي رقم آخر مكانه",
+  bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (10 أرقام تبدأ بـ 1 أو 2، ورقم التحقق الأخير لازم يكون صحيح) — راجع الرقم من الهوية",
   bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة وأرقام التحقق صحيحة) — راجع كل خانة، ولا تكتب رقم الهوية أو أي رقم آخر مكانه",
   birth_date: "تاريخ الميلاد غير موجود — يُقرأ من صورة الهوية",
   stop_reason: "سبب الإيقاف مطلوب",
@@ -4330,7 +4340,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.95";
+const APP_VERSION = "1.96";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
