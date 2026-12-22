@@ -592,6 +592,7 @@
       <button class="btn sm" type="button" id="gateHaveCode" style="margin-top:8px;width:100%;justify-content:center">🎟 عندي كود تفعيل من المدير</button>
     </div>
     <button class="btn" type="button" id="btnGateRefresh" hidden>↻ تحديث</button>
+    <button class="btn" type="button" id="btnGateRetry" hidden style="margin-top:8px">↺ أعد المحاولة ببيانات صحيحة</button>
   </section>
 
   <!-- ===== New hire ===== -->
@@ -1362,6 +1363,11 @@ if (location.hash) history.replaceState(null, "", location.pathname);
 const getAdmin = () => getSetting("admin_code");
 const isAdmin = () => !!getAdmin();
 // A random secret made once on this phone; the approval is tied to it.
+// A refused request (name or mobile not on the management file): start again with a new request from this phone.
+document.addEventListener("click", (e) => {
+  if (e.target?.id !== "btnGateRetry") return;
+  setSetting("device_token", ""); setSetting("access", "none"); location.reload();
+});
 function deviceToken() {
   let tk = getSetting("device_token");
   if (!/^[0-9a-f]{64}$/.test(tk)) {
@@ -1375,10 +1381,10 @@ function deviceInfo() { const m = navigator.userAgent.match(/\(([^)]+)\)/); retu
 
 let access = getSetting("access") || "none";   // last known: none | pending | approved | rejected
 const GATE = {
-  none: ["🔒", "طلب دخول للتطبيق", "اكتب اسمك ومنطقتك ورقم جوالك وأرسل الطلب. يفتح التطبيق على جوالك تلقائياً بعد موافقة المدير."],
+  none: ["🔒", "طلب دخول للتطبيق", "اكتب اسمك الكامل كما هو في كشف الإدارة (عربي أو إنجليزي) ورقم جوالك المسجل. يفتح التطبيق تلقائياً بعد موافقة المدير."],
   expired: ["⌛", "انتهت مدة دخولك", "أدخل كود تفعيل جديد من المدير مع بياناتك."],
   pending: ["⏳", "طلبك بانتظار موافقة المدير", "سيفتح التطبيق تلقائياً بعد الموافقة."],
-  rejected: ["⛔", "هذا الجهاز غير مصرح له", "تواصل مع المدير."],
+  rejected: ["⛔", "الطلب غير مقبول", "التسجيل لأسماء كشف الإدارة فقط: اكتب اسمك كما هو في الكشف (عربي أو إنجليزي) ورقم جوالك المسجل، ثم أعد المحاولة. أو تواصل مع مديرك."],
   offline: ["📡", "لا يوجد اتصال", "تأكد من الإنترنت ثم اضغط تحديث."],
   profile: ["🪪", "أكمل بياناتك", "مطلوب رقم الجوال قبل استخدام التطبيق."],
   unlinked: ["📍", "جهازك غير مربوط بمنطقة", "بانتظار المالك يحدد منطقة جهازك. لا تظهر أي بيانات قبل ذلك."],
@@ -1459,7 +1465,8 @@ function pickStaff(id) {
   if (!$("#regionSel").disabled) $("#regionSel").value = s.region;
   fillDistricts(true); fillStaff(); $("#staffSel").value = id;
 }
-const selfOnly = () => !isAdmin() && getRole() !== "manager";
+// Owner's rule (2026-12-22): everyone picks "started with" from the people of their region (no longer fixed to the user).
+const selfOnly = () => false;
 // Owner's rule (2026-12-21): region, then city, then "started with": choosing a city lists that city's supervisors,
 // team leaders and temporary team leaders (a city with nobody listed yet shows the whole region).
 function fillStaff() {
@@ -1485,7 +1492,7 @@ function fillStaff() {
     return people.length ? `<optgroup label="${escapeHtml(label)}">${people.map(s => `<option value="${s.id}">${escapeHtml(s.name)}${s.phone ? " · " + escapeHtml(s.phone) : ""} — ${escapeHtml(s.job_title)} · ${districtName(s.district)}</option>`).join("")}</optgroup>` : "";
   }).join("");
   if (none) sel.options[0].textContent = t("لا يوجد مشرف مسجل لهذه المدينة — اختر من المنطقة");
-  const own = isAdmin() ? "" : getSetting("staff_id");
+  const own = "";   // the user must choose (owner's rule 2026-12-22)
   const has = (v) => v && [...sel.options].some(o => o.value === v);
   sel.value = has(keep) ? keep : has(own) ? own : "";
   setTimeout(renderBranches);   // the branch list follows the person and city chosen
@@ -1588,6 +1595,7 @@ function renderGate() {
   if (!$("#gateRegion").options.length) $("#gateRegion").innerHTML = regionOptions("", "📍 اختر منطقتك");
   gateButton();
   $("#btnGateRefresh").hidden = fresh || needProfile();
+  $("#btnGateRetry").hidden = access !== "rejected";
 }
 let pollTimer;
 async function checkAccess() {
@@ -4340,7 +4348,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.96";
+const APP_VERSION = "1.97";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

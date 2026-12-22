@@ -447,9 +447,10 @@ Deno.serve(async (req) => {
     const channel = ["MT", "TT", "WH"].includes(String(record.channel ?? "").toUpperCase()) ? String(record.channel).toUpperCase() : null;
     if (channel) row.channel = channel;
     let staff: { id: string; name: string; region: string; district: string } | null = null;
-    if (!cur && who.device && who.device.role !== "manager") {
-      // Owner's rule (2026-12-21): a normal user's hire always "started with" that user: the name and mobile given
-      // when the account was opened. Whatever the phone sent is ignored. A user without a roster entry gets one now.
+    // Owner's rule (2026-12-22): every user picks "started with" from the people of their own region (checked below);
+    // who entered the hire is always taken from the phone. An older copy of the app that sends no person falls back
+    // to the user themselves (the rule of 2026-12-21).
+    if (!cur && who.device && who.device.role !== "manager" && !UUID.test(record.staff_id ?? "")) {
       const d = who.device;
       if (d.staff_id) {
         const { data: own, error: eO } = await db.from("staff").select("id,name,region,district,removed_at").eq("id", d.staff_id).maybeSingle();
