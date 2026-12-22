@@ -149,13 +149,13 @@ function idValid(s: unknown) {
   for (let i = 0; i < 10; i++) { let d = Number(v[i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
   return sum % 10 === 0;
 }
-// Owner's rule (2026-12-22): no hire above the budget, by date. The budget is the launch plan (hc_plan):
-// a city may hold, on a start date S, the new hires of its waves that have started by S (the whole region's
-// waves when the city has none of its own). Nobody before the first wave. Managers too; only the owner is free.
-// A city with no plan at all falls back to the targets table. Change the budget in hc_plan and hiring follows.
+// Owner's rule (2026-12-22, revised 12-23): no hire above the budget by date. Managers too; only the owner is free.
+// Budget = headcount allowed ON the start date: the sum of "required" of every plan wave that is
+// running that day (start_date <= S <= end_date). It goes up when a wave opens and down when one
+// ends, so a city can't be filled to its peak on day one. Counted against people working that day.
 async function targetFull(region: string, district: string | null, start?: string | null) {
   const S = start || saDay();
-  const { data, error } = await db.from("hc_plan").select("district,start_date,new_hire").eq("region", region);
+  const { data, error } = await db.from("hc_plan").select("district,start_date,end_date,required").eq("region", region);
   if (error) throw error;
   let rows = (data ?? []).filter((p) => p.start_date);
   const own = rows.filter((p) => district && p.district === district);
@@ -166,21 +166,16 @@ async function targetFull(region: string, district: string | null, start?: strin
     return t && t.target > 0 && t.actual >= t.target ? t : null;
   }
   const first = rows.map((p) => p.start_date as string).sort()[0];
-  const total = rows.reduce((s, p) => s + (p.new_hire ?? 0), 0);
-  const byDate = rows.filter((p) => (p.start_date as string) <= S).reduce((s, p) => s + (p.new_hire ?? 0), 0);
   if (S < first) return { key: city ?? region, region, district: city, target: 0, actual: 0, from: first, early: true };
-  const count = async (onDate: boolean) => {
-    let q = db.from("employees").select("id", { count: "exact", head: true }).eq("region", region);
-    if (city) q = q.eq("district", city);
-    q = onDate ? q.lte("start_date", S).or(`stop_date.is.null,stop_date.gte.${S}`) : q.or(`stop_date.is.null,stop_date.gte.${S}`);
-    const { count: n, error: e } = await q;
-    if (e) throw e;
-    return n ?? 0;
-  };
-  const onDate = await count(true), all = await count(false);
-  if (onDate >= byDate) return { key: city ?? region, region, district: city, target: byDate, actual: onDate, from: first };
-  if (all >= total) return { key: city ?? region, region, district: city, target: total, actual: all, from: first };
-  return null;
+  const limit = rows.filter((p) => (p.start_date as string) <= S && (!p.end_date || (p.end_date as string) >= S))
+    .reduce((s, p) => s + (p.required ?? 0), 0);
+  let q = db.from("employees").select("id", { count: "exact", head: true }).eq("region", region)
+    .lte("start_date", S).or(`stop_date.is.null,stop_date.gte.${S}`);
+  if (city) q = q.eq("district", city);
+  const { count: n, error: e } = await q;
+  if (e) throw e;
+  const onDate = n ?? 0;
+  return onDate >= limit ? { key: city ?? region, region, district: city, target: limit, actual: onDate, from: first } : null;
 }
 const budgetError = (f: { target: number; actual: number; from?: string; early?: boolean }) =>
   json({ ok: false, error: f.early ? "budget_date" : "target_full", target: f.target, actual: f.actual, from: f.from ?? null });
