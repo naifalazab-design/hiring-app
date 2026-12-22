@@ -21,10 +21,10 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 
 const TEXT = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
   "bank_holder", "bank_name", "account_number", "iban", "started_with", "location", "notes", "supervisor", "holder_name", "holder_id_number"];
-const DATES = ["birth_date", "start_date", "stop_date"];
+const DATES = ["birth_date", "start_date", "stop_date", "id_expiry"];
 // Core facts: once saved, only the owner may change them.
 const LOCKED = ["name_ar", "name_en", "id_number", "doc_type", "nationality", "occupation", "employer", "religion", "issue_place",
-  "bank_holder", "bank_name", "account_number", "iban", "birth_date", "start_date", "staff_id", "holder_name", "holder_id_number"];
+  "bank_holder", "bank_name", "account_number", "iban", "birth_date", "start_date", "staff_id", "holder_name", "holder_id_number", "id_expiry"];
 
 const DISTRICT_REGION: Record<string, string> = {
   riyadh: "central", kharj: "central", buraidah: "central", hail: "central", dawadmi: "central",
@@ -132,6 +132,20 @@ const norm = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFKC")
 const digits = (s: unknown) => String(s ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
 const ibanOf = (s: unknown) => String(s ?? "").replace(/\s/g, "").toUpperCase();
 const FAR = "9999-12-31";
+// A Saudi IBAN is SA + 22 digits and its two check digits must be right (ISO 13616, mod 97 = 1): a misread digit fails.
+function ibanValid(s: unknown) {
+  const v = ibanOf(s);
+  if (!/^SA\d{22}$/.test(v)) return false;
+  const n = (v.slice(4) + v.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let r = 0;
+  for (const ch of n) r = (r * 10 + Number(ch)) % 97;
+  return r === 1;
+}
+// Owner's rule (2026-12-22): no hire above the city's (or region's) target. The owner is not limited.
+async function targetFull(region: string, district: string | null) {
+  const t = await targetFor(region, district);
+  return t && t.target > 0 && t.actual >= t.target ? t : null;
+}
 // Rule: one person can't be hired twice anywhere at the same time. A re-hire is allowed only
 // for a period that doesn't overlap an earlier one (it must start after that one's stop date).
 async function findOverlap(row: Record<string, string | null>) {
@@ -216,9 +230,16 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   if (!r) return json({ ok: false, error: "not_found" });
   if (r.hired_at) return json({ ok: false, error: "reserve_hired" });
   if (start < SEASON[0] || start > SEASON[1]) return json({ ok: false, error: "bad_dates" });
-  if (r.birth_date) {
+  if (!r.birth_date) return json({ ok: false, error: "missing", missing: ["birth_date"] });
+  {
     const b = new Date(r.birth_date);
     if (new Date(start) < new Date(Date.UTC(b.getUTCFullYear() + 18, b.getUTCMonth(), b.getUTCDate()))) return json({ ok: false, error: "under_age" });
+  }
+  if (!r.id_expiry) return json({ ok: false, error: "missing", missing: ["id_expiry"] });
+  if (r.id_expiry < start) return json({ ok: false, error: "missing", missing: ["id_expired"] });
+  if (who.device) {
+    const full = await targetFull(r.region, r.district);
+    if (full) return json({ ok: false, error: "target_full", target: full.target, actual: full.actual });
   }
   if (who.device) {
     const cfg = await loadCfg();
@@ -400,6 +421,14 @@ Deno.serve(async (req) => {
       else if (x.baladiya_card === "Yes" && !x.baladiya_status) missing.push("baladiya_status");
       if (!row.bank_name) missing.push("bank_name");
       if (!row.bank_holder) missing.push("bank_holder");
+      // Owner's rules (2026-12-22): the date of birth and the ID's expiry date are required; an expired ID is refused.
+      if (!row.birth_date) missing.push("birth_date");
+      if (!row.id_expiry) missing.push("id_expiry");
+      else if ((row.id_expiry as string) < ((row.start_date as string) || saDay())) missing.push("id_expired");
+      if (reserve && row.birth_date) {
+        const b = new Date(row.birth_date as string);
+        if (new Date(saDay()) < new Date(Date.UTC(b.getUTCFullYear() + 18, b.getUTCMonth(), b.getUTCDate()))) missing.push("under_age");
+      }
     }
     const g = record.geo ?? {};
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
@@ -426,7 +455,7 @@ Deno.serve(async (req) => {
     if (!cur) {
       const idN = digits(row.id_number), ibanN0 = ibanOf(row.iban);
       if (row.id_number && !/^[12]\d{9}$/.test(idN)) missing.push("bad_id_number");
-      if (row.iban && !/^SA\d{22}$/.test(ibanN0)) missing.push("bad_iban");
+      if (row.iban && !ibanValid(ibanN0)) missing.push("bad_iban");
       const scanOf = async (img: string | null, kind: string) => {
         if (!img) return null;
         const { data } = await db.from("scans").select("data").eq("image_sha", await sha256(img)).eq("kind", kind).order("at", { ascending: false }).limit(1).maybeSingle();
@@ -439,16 +468,17 @@ Deno.serve(async (req) => {
       if (id_image) {
         if (!sId) missing.push("id_unread");
         else if (sId.doc_seen !== "id") missing.push("wrong_doc_id");
-        else if (sId.clear === false || !digits(sId.id_number) || !(sId.name_ar || sId.name_en) || !sId.nationality) missing.push("id_unclear");
+        else if (sId.clear === false || !digits(sId.id_number) || !(sId.name_ar || sId.name_en) || !sId.nationality || !DATE.test(sId.birth_date ?? "") || !DATE.test(sId.id_expiry ?? "")) missing.push("id_unclear");
         else {
           if (digits(sId.id_number) !== idN) missing.push("id_mismatch");
+          if (sId.birth_date !== row.birth_date || sId.id_expiry !== row.id_expiry) missing.push("id_dates_mismatch");
           if ((sId.name_ar && !same(sId.name_ar, row.name_ar)) || (sId.name_en && !same(sId.name_en, row.name_en))) missing.push("name_mismatch");
         }
       }
       if (bank_image) {
         if (!sBank) missing.push("bank_unread");
         else if (sBank.doc_seen !== "bank") missing.push("wrong_doc_bank");
-        else if (sBank.clear === false || !/^SA\d{22}$/.test(ibanOf(sBank.iban)) || !norm(sBank.bank_holder)) missing.push("bank_unclear");
+        else if (sBank.clear === false || !ibanValid(sBank.iban) || !norm(sBank.bank_holder)) missing.push("bank_unclear");
         else {
           if (ibanOf(sBank.iban) !== ibanN0) missing.push("iban_mismatch");
           if (!same(sBank.bank_holder, row.bank_holder)) missing.push("bank_holder_mismatch");
@@ -537,6 +567,11 @@ Deno.serve(async (req) => {
     }
     const dup = await findOverlap(row as Record<string, string | null>);
     if (dup) return dupError(dup);
+    // The target cap: a new hire by a phone (not a reserve, not a replacement, which keeps the count) above the target is refused.
+    if (!cur && !reserve && who.device && !UUID.test(record.replaces_id ?? "")) {
+      const full = await targetFull(row.region as string, row.district as string | null);
+      if (full) return json({ ok: false, error: "target_full", target: full.target, actual: full.actual });
+    }
     row.stopped_at = row.stop_date === (cur?.stop_date ?? null) ? (cur?.stopped_at ?? null) : row.stop_date ? now : null;
 
     // Warning flags for the owner: typed data that differs from the photo, an account in another name, a late entry.

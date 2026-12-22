@@ -628,7 +628,8 @@
             <label hidden>نوع الوثيقة<input type="text" name="doc_type"></label>
             <label>الجنسية *<input type="text" name="nationality"></label>
             <label hidden>المهنة<input type="text" name="occupation"></label>
-            <label hidden>تاريخ الميلاد<input type="date" name="birth_date" max="2012-12-31"></label>
+            <label>تاريخ الميلاد *<input type="date" name="birth_date" max="2012-12-31"></label>
+            <label>تاريخ انتهاء الهوية / الإقامة *<input type="date" name="id_expiry"></label>
             <label hidden>صاحب العمل (في الإقامة)<input type="text" name="employer"></label>
             <label hidden>الديانة<input type="text" name="religion"></label>
             <label hidden>مكان الإصدار<input type="text" name="issue_place"></label>
@@ -2065,7 +2066,16 @@ function updateIbanHint() {
 form.elements.iban.addEventListener("input", updateIbanHint);
 
 /* ---------------- dates: Hijri <-> Gregorian ---------------- */
-const DATE_FIELDS = ["birth_date", "start_date", "stop_date"];
+const DATE_FIELDS = ["birth_date", "start_date", "stop_date", "id_expiry"];
+// A Saudi IBAN: SA + 22 digits, with correct check digits (mod 97 = 1), so a misread digit is caught.
+function ibanValid(s) {
+  const v = String(s || "").replace(/\s+/g, "").toUpperCase();
+  if (!/^SA\d{22}$/.test(v)) return false;
+  let r = 0;
+  for (const ch of (v.slice(4) + v.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55))) r = (r * 10 + Number(ch)) % 97;
+  return r === 1;
+}
+const todaySA = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
 const hijriText = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 const hijriTextEn = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
@@ -2128,12 +2138,13 @@ defaultStartDate();
 
 /* ---------------- reading photos (server function) ---------------- */
 const FIELDS = {
-  id: ["name_ar","name_en","id_number","nationality"],   // only what the hiring sheet needs
+  id: ["name_ar","name_en","id_number","nationality","birth_date","id_expiry"],   // the hiring sheet's fields, plus age and expiry checks
   bank: ["bank_holder","bank_name","iban"],
   holder: ["holder_name","holder_id_number"],   // read from the account owner's Iqama / ID
 };
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
+  target_full: "⛔ اكتمل التارقت لهذه المدينة — لا يمكن تعيين موظف إضافي. احفظه في «احتياطي» أو كلّم المالك لرفع التارقت",
   reserve_dup: "هذا الشخص موجود مسبقاً في الاحتياطي",
   reserve_hired: "هذا الشخص تم تعيينه من الاحتياطي مسبقاً",
   not_found: "غير موجود — حدّث الصفحة",
@@ -2248,9 +2259,9 @@ async function handlePhoto(kind, file, inp) {
         return;
       }
       // Owner's rule (2026-12-22, strict): a photo that is not clear, or whose key fields can't be read, is refused at once.
-      const need = kind === "bank" ? ["bank_holder", "iban"] : kind === "holder" ? ["id_number", "name"] : ["id_number", "name", "nationality"];
-      const has = (f) => f === "name" ? (data.name_ar || data.name_en) : f === "iban" ? /^SA\d{22}$/.test(String(data.iban || "").replace(/\s+/g, "").toUpperCase()) : String(data[f] || "").trim();
-      const LBL = { id_number: "رقم الهوية", name: "الاسم", nationality: "الجنسية", bank_holder: "اسم صاحب الحساب", iban: "الآيبان كاملاً" };
+      const need = kind === "bank" ? ["bank_holder", "iban"] : kind === "holder" ? ["id_number", "name"] : ["id_number", "name", "nationality", "birth_date", "id_expiry"];
+      const has = (f) => f === "name" ? (data.name_ar || data.name_en) : f === "iban" ? ibanValid(data.iban) : /_date$|_expiry$/.test(f) ? /^\d{4}-\d{2}-\d{2}$/.test(String(data[f] || "")) : String(data[f] || "").trim();
+      const LBL = { id_number: "رقم الهوية", name: "الاسم", nationality: "الجنسية", birth_date: "تاريخ الميلاد", id_expiry: "تاريخ انتهاء الهوية", bank_holder: "اسم صاحب الحساب", iban: "الآيبان كاملاً وصحيحاً" };
       const lost = need.filter(f => !has(f));
       if (data.clear === false || lost.length) {
         delete images[kind]; img.removeAttribute("src"); img.hidden = true;
@@ -2259,6 +2270,15 @@ async function handlePhoto(kind, file, inp) {
         const what = lost.length ? t("ما قدرنا نقرأ: {x}.", { x: lost.map(f => t(LBL[f])).join("، ") }) : "";
         setStatus(kind, "err", `<b style="color:#b91c1c">⛔ ${t("الصورة غير واضحة — لا يمكن قبولها.")}</b><br><span style="color:#b91c1c">${what} ${t("صوّر الوثيقة كاملة من جديد بإضاءة جيدة، بدون قص أو انعكاس.")}</span>`);
         toast(t("⛔ الصورة غير واضحة — صوّرها من جديد"));
+        return;
+      }
+      // Owner's rule (2026-12-22): an expired ID / Iqama is refused at once.
+      if (kind === "id" && data.id_expiry < todaySA()) {
+        delete images[kind]; img.removeAttribute("src"); img.hidden = true;
+        for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
+        showReview(kind, false);
+        setStatus(kind, "err", `<b style="color:#b91c1c">⛔ ${t("الهوية / الإقامة منتهية ({d}) — لا يمكن التعيين.", { d: data.id_expiry })}</b><br><span style="color:#b91c1c">${t("يجب تجديدها أولاً ثم رفع الصورة الجديدة.")}</span>`);
+        toast(t("⛔ الهوية منتهية"));
         return;
       }
       if (kind === "holder") { data.holder_name = data.name_ar || data.name_en || ""; data.holder_id_number = String(data.id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, ""); }
@@ -2441,7 +2461,12 @@ form.addEventListener("submit", async (ev) => {
       if (!(images.holder || prev?.holder_image || prev?.holder_uploaded)) why.push(MISSING.holder_id_image);
     }
     if (!d.iban) why.push(MISSING.iban);
-    else if (!/^SA\d{22}$/.test(String(d.iban).replace(/\s+/g, "").toUpperCase())) why.push(MISSING.bad_iban);
+    else if (!ibanValid(d.iban)) why.push(MISSING.bad_iban);
+    if (!prev) {
+      if (!d.birth_date) why.push(MISSING.birth_date);
+      if (!d.id_expiry) why.push(MISSING.id_expiry);
+      else if (d.id_expiry < (d.start_date || todaySA())) why.push(MISSING.id_expired);
+    }
     if (d.id_number && !/^[12]\d{9}$/.test(String(d.id_number).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, ""))) why.push(MISSING.bad_id_number);
     if (d.bank_holder_differs === "yes" && d.holder_name && d.bank_holder && !normName(d.holder_name).split(" ").some(w => w.length > 2 && normName(d.bank_holder).split(" ").includes(w))) why.push(MISSING.holder_name_mismatch);
     const ph = normPhone(d.phone);
@@ -2538,7 +2563,12 @@ const MISSING = {
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
   bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (10 أرقام تبدأ بـ 1 أو 2) — لا تكتب الآيبان أو أي رقم آخر مكانه",
-  bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة) — لا تكتب رقم الهوية أو أي رقم آخر مكانه",
+  bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة وأرقام التحقق صحيحة) — راجع كل خانة، ولا تكتب رقم الهوية أو أي رقم آخر مكانه",
+  birth_date: "تاريخ الميلاد غير موجود — يُقرأ من صورة الهوية",
+  id_expiry: "تاريخ انتهاء الهوية / الإقامة غير موجود — يُقرأ من صورة الهوية",
+  id_expired: "⛔ الهوية / الإقامة منتهية قبل تاريخ المباشرة — لا يمكن التعيين حتى تُجدَّد",
+  id_dates_mismatch: "⛔ تاريخ الميلاد أو تاريخ الانتهاء المكتوب لا يطابق صورة الهوية",
+  under_age: "⛔ العمر أقل من 18 سنة — لا يمكن الحفظ",
   id_unread: "⛔ صورة الهوية لم تُقرأ — ارفع صورة أوضح للهوية / الإقامة",
   bank_unread: "⛔ صورة الحساب البنكي لم تُقرأ — ارفع صورة أوضح للبطاقة البنكية / شهادة الآيبان",
   holder_unread: "⛔ صورة إقامة / هوية صاحب الحساب لم تُقرأ — ارفع صورة أوضح",
@@ -2656,7 +2686,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -4270,7 +4300,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.93";
+const APP_VERSION = "1.94";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
