@@ -37,23 +37,25 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
   // Only what the hiring sheet needs (RRs Database): names, ID number, nationality; account holder, bank name and IBAN.
   id: {
     fields: ["name_ar", "name_en", "id_number", "nationality"],
-    prompt: `هذه صورة هوية وطنية سعودية أو إقامة (هوية مقيم) أو وثيقة هوية مشابهة.
+    prompt: `يُفترض أن تكون هذه صورة هوية وطنية سعودية أو إقامة (هوية مقيم) أو وثيقة هوية مشابهة.
 استخرج هذه الحقول فقط كما هي مكتوبة في الوثيقة بدقة:
 - name_ar: الاسم بالعربي كاملاً. name_en: الاسم بالإنجليزي كاملاً كما هو مطبوع.
 - id_number: رقم الهوية/الإقامة (10 أرقام عادةً) بالأرقام الإنجليزية فقط.
 - nationality: الجنسية بالعربي كما في الوثيقة (للهوية الوطنية: سعودي).
 - حوّل الأرقام العربية (٠١٢٣) إلى إنجليزية (0123).
 - إذا لم يظهر حقل أو لم يكن مقروءاً اترك قيمته "" ولا تخمّن.
+- doc_seen: نوع الوثيقة في الصورة فعلاً: "id" إذا كانت هوية وطنية أو إقامة أو جواز، "bank" إذا كانت بطاقة بنكية أو شهادة آيبان أو كشف حساب، "other" لأي شيء آخر.
 - notes: اذكر باختصار فقط ما لم تستطع قراءته بوضوح من هذه الحقول، أو "" إذا كل شيء واضح.`,
   },
   bank: {
     fields: ["bank_holder", "bank_name", "iban"],
-    prompt: `هذه صورة بطاقة بنكية أو شهادة آيبان أو كشف/خطاب حساب بنكي (غالباً بنك سعودي).
+    prompt: `يُفترض أن تكون هذه صورة بطاقة بنكية أو شهادة آيبان أو كشف/خطاب حساب بنكي (غالباً بنك سعودي).
 استخرج هذه الحقول فقط:
 - bank_holder: اسم صاحب الحساب كما هو مكتوب (بالعربي أو الإنجليزي كما يظهر).
 - bank_name: اسم البنك بالعربي (مثل: مصرف الراجحي، البنك الأهلي السعودي، بنك الرياض، مصرف الإنماء، بنك البلاد، البنك السعودي الفرنسي، البنك العربي الوطني، ساب...).
 - iban: رقم الآيبان بدون مسافات وبحروف كبيرة (يبدأ بـ SA ويتكون من 24 خانة).
 - حوّل الأرقام العربية إلى إنجليزية. لا تخمّن: أي حقل غير واضح اتركه "".
+- doc_seen: نوع الوثيقة في الصورة فعلاً: "bank" إذا كانت بطاقة بنكية أو شهادة آيبان أو كشف حساب، "id" إذا كانت هوية وطنية أو إقامة أو جواز، "other" لأي شيء آخر.
 - notes: اذكر باختصار أي شيء غير واضح في هذه الحقول، أو "".`,
   },
 };
@@ -76,7 +78,8 @@ Deno.serve(async (req) => {
     const spec = SPECS[kind];
     if (!spec || typeof image !== "string" || !image.startsWith("data:image/jpeg;base64,")) return json({ ok: false, error: "bad_request" });
 
-    const props = Object.fromEntries([...spec.fields, "notes"].map((f) => [f, { type: "string" }]));
+    // doc_seen: what the photo really is, so a bank card put in the ID box (or the reverse) is refused (owner's rule 2026-12-22).
+    const props: Record<string, unknown> = { ...Object.fromEntries([...spec.fields, "notes"].map((f) => [f, { type: "string" }])), doc_seen: { type: "string", enum: ["id", "bank", "other"] } };
     const params = {
       model: "claude-opus-5-5",
       max_tokens: 1500,

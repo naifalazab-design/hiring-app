@@ -2,7 +2,7 @@
 // normal user, on hires it may see (its own region, or every region for Kingdom-wide management):
 //   - the employee's mobile, the start date (DOJ) and the stop date (DOT).
 // A stop date set here for the first time is a termination (red in the files); changing an existing one is an edit
-// (yellow). Undoing a stop (clearing it) stays the owner's. Every change is kept in audit_log with who made it
+// (yellow). A hire that is already stopped cannot be changed at all. Every change is kept in audit_log with who made it
 // (updated_by), and the daily report and the RRs download name that account in their "Edited By" column.
 // Who may call: the owner (passcode) or an approved management phone.
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -60,6 +60,9 @@ Deno.serve(async (req) => {
     if (e0) throw e0;
     if (!cur) return json({ ok: false, error: "not_found" });
     if (region && cur.region !== region) return json({ ok: false, error: "no_permission" });
+    // Owner's rule (2026-12-22): a stopped hire (terminated or replaced) is locked for everyone; bring the person back
+    // with a new hire using the same ID (from the day after the stop date). The database enforces this too.
+    if (cur.stop_date) return json({ ok: false, error: "stopped_locked" });
 
     const now = new Date().toISOString();
     const patch: Record<string, unknown> = {};

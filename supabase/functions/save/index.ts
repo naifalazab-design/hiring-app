@@ -341,6 +341,9 @@ Deno.serve(async (req) => {
     if (!cur && can?.gps && !geoOk) missing.push("location_gps");
     // Owner's rule (2026-12-21): an account in another person's name needs that person's ID number and a photo of their Iqama / ID.
     const otherHolder = !!row.bank_holder && holderDiffers(row);
+    // Owner's rule (2026-12-22): the bank account must be the employee's own. Another person's account is never saved
+    // (the earlier rule that allowed it with the owner's Iqama is withdrawn).
+    if (otherHolder && !cur) return json({ ok: false, error: "missing", missing: ["bank_not_own"] });
     if (otherHolder) {
       // (a hire saved before this rule keeps what it has; the owner may fill it in later)
       row.holder_id_number = digits(row.holder_id_number) || (cur?.holder_id_number ?? null);
