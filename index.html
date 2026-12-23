@@ -4246,7 +4246,7 @@ async function exportRRs() {
     c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     c.border = { bottom: { style: "medium", color: { argb: XL_GOLD } } };
   });
-  // Owner's rule (2026-12-21): colours show what changed since this user's previous download (first time: 24 hours).
+  // Owner's rule (2026-12-23): colours always show what changed in the last 24 hours, however often the file is downloaded.
   // Only the ID Number cell is coloured: green = hired, red = terminated, yellow = edited; each edited cell is yellow too.
   let since = Date.now() - 24 * 3600e3, edits = {}, by = {};
   try { const m = await callFunction("rrs", {}); if (m?.ok) { since = Date.parse(m.since); edits = m.edits || {}; by = m.by || {}; } } catch (x) { console.warn(x); }
