@@ -84,6 +84,8 @@
   input.ltr { direction: ltr; text-align: left; }
   .flag { border-color: #f0c77a !important; background: var(--warn-soft) !important; }
   /* Owner 2026-12-23: a date the user must pick stays red until it is picked. */
+  /* html2canvas draws Arabic letter by letter (unjoined, reversed) when letter-spacing is not 0: the card image and the PDF use none. */
+  .emp-card, .emp-card * { letter-spacing: 0 !important; word-spacing: normal !important; }
   input[type="date"][required]:invalid { border-color: var(--danger) !important; background: var(--danger-soft) !important; color: var(--danger); }
   .hint { font-size: 12px; color: var(--warn); margin-top: 2px; }
   .req { color: #d92d20; font-weight: 800; font-size: 1.15em; margin-inline-start: 2px; }
@@ -3000,7 +3002,8 @@ async function bilingualPdf(titleAr, titleEn, fields, r, extra, fname, accent = 
   ]);
   const page = document.createElement("div");
   page.dir = "rtl";
-  page.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;padding:36px;background:#fff;color:#0b2545;font-family:Tahoma,'Segoe UI',Arial,sans-serif;box-sizing:border-box";
+  page.className = "emp-card";
+  page.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;letter-spacing:0;padding:36px;background:#fff;color:#0b2545;font-family:Tahoma,'Segoe UI',Arial,sans-serif;box-sizing:border-box";
   const cell = "border:1px solid #d6dde8;padding:8px 10px;text-align:start;vertical-align:middle";
   const rows = fields.map(([k, ar, en]) => `<tr><th style="${cell};background:#f4f7fb;width:34%">${ar}<br><span dir="ltr" style="font-weight:400;color:#5b6b82;font-size:13px">${en}</span></th>
     <td style="${cell};font-size:16px" dir="${LTR_FIELDS.includes(k) ? "ltr" : "auto"}">${escapeHtml(r[k] || "—")}</td></tr>`).join("");
@@ -3106,7 +3109,7 @@ async function cardImage(r) {
   const card = document.createElement("div");
   card.dir = "rtl";
   card.className = "emp-card";
-  card.style.cssText = `position:fixed;left:-12000px;top:0;width:900px;background:#fff;border-radius:28px;overflow:hidden;font-family:${CARD_FONT};color:#1b2540;box-shadow:0 0 0 1px #e3e8f1`;
+  card.style.cssText = `position:fixed;left:-12000px;top:0;width:900px;letter-spacing:0;background:#fff;border-radius:28px;overflow:hidden;font-family:${CARD_FONT};color:#1b2540;box-shadow:0 0 0 1px #e3e8f1`;
   card.innerHTML = `
     <div style="position:relative;height:150px;background:url(&quot;${sky}&quot;),linear-gradient(160deg,#18213b 0%,#22305a 60%,#2b3d6b 100%);background-size:240px 130px,auto;display:flex;align-items:center;justify-content:space-between;padding:0 44px;color:#fff">
       <div style="display:flex;align-items:center;gap:18px">
@@ -4341,7 +4344,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.03";
+const APP_VERSION = "2.04";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
