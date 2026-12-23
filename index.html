@@ -83,6 +83,8 @@
   input:focus, textarea:focus { outline: none; border-color: #8fb1e3; box-shadow: 0 0 0 4px rgba(18,58,107,.1); background: #fff; }
   input.ltr { direction: ltr; text-align: left; }
   .flag { border-color: #f0c77a !important; background: var(--warn-soft) !important; }
+  /* Owner 2026-12-23: a date the user must pick stays red until it is picked. */
+  input[type="date"][required]:invalid { border-color: var(--danger) !important; background: var(--danger-soft) !important; color: var(--danger); }
   .hint { font-size: 12px; color: var(--warn); margin-top: 2px; }
   .req { color: #d92d20; font-weight: 800; font-size: 1.15em; margin-inline-start: 2px; }
   .full { grid-column: 1 / -1; }
@@ -840,7 +842,7 @@
   <form method="dialog">
     <h3>✅ تعيين من الاحتياطي</h3>
     <p id="hrWho" style="margin:0 0 8px;font-weight:700" dir="auto"></p>
-    <label>تاريخ المباشرة *<input type="date" id="hrDate"></label>
+    <label>تاريخ المباشرة *<input type="date" id="hrDate" required></label>
     <p class="small" style="margin:8px 0 0">ينتقل الموظف من الاحتياطي إلى السجلات ويأخذ رقم خط سير جديد.</p>
     <div class="actions" style="margin-top:14px"><button class="btn primary" type="button" id="hrOk">✅ تعيين</button><button class="btn" value="cancel">إلغاء</button></div>
   </form>
@@ -2436,7 +2438,7 @@ function hireReserveUI(id) {
   hrId = id;
   $("#hrWho").textContent = r.name_ar || r.name_en || "";
   const [a, b] = dateRange("start"), d = $("#hrDate");
-  d.min = a; d.max = b; d.value = todayISO() < a ? a : todayISO() > b ? b : todayISO();
+  d.min = a; d.max = b; d.value = "";   // owner 2026-12-23: never a default date, the user picks it
   $("#dlgHireReserve").showModal();
 }
 $("#hrOk").onclick = async () => {
@@ -3222,7 +3224,7 @@ function askReplace(r) {
     const dlg = $("#dlgReplace"), inp = $("#repDate"), today = todayISO();
     $("#repWho").textContent = nmOf(r) + (r.id_number ? " — " + r.id_number : "") + " · " + t("مباشرة:") + " " + r.start_date;
     inp.min = r.start_date; inp.max = today > r.start_date ? today : r.start_date;
-    inp.value = today < r.start_date ? r.start_date : today;
+    inp.value = "";   // owner 2026-12-23: never a default date
     $("#repReason").value = "";
     dlg.onclose = () => res(dlg.returnValue === "replace" && inp.value && $("#repReason").value ? { date: inp.value, reason: $("#repReason").value } : null);
     dlg.returnValue = ""; dlg.showModal();
@@ -3318,7 +3320,7 @@ function askStopDate(r, preset) {
     $("#stopSince").textContent = t("مباشرة:") + " " + (r.start_date || "—");
     { const [lo, hi] = dateRange("stop"); inp.min = r.start_date && r.start_date > lo ? r.start_date : lo; inp.max = hi; }   // the owner's grace period
     const today = todayISO();
-    inp.value = today < inp.min ? inp.min : today > inp.max ? inp.max : today;
+    inp.value = "";   // owner 2026-12-23: never a default date
     const hij = () => { $("#stopHijri").textContent = inp.value ? t("الموافق:") + " " + (lang === "en" ? hijriTextEn : hijriText).format(new Date(inp.value + "T00:00:00Z")) : ""; };
     hij(); inp.oninput = hij;
     inp.onclick = () => { try { inp.showPicker(); } catch {} };
@@ -4339,7 +4341,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.02";
+const APP_VERSION = "2.03";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
