@@ -1,6 +1,6 @@
 // Daily hiring report (owner's rule, 2026-12-21): every day at 4 PM (Saudi time; was 6 PM until 2026-12-23) the sender script in the
 // project's Gmail account asks this function for the e-mails to send, one per region:
-//  - One e-mail per region (owner 2026-12-23): To the region's manager(s), CC the project team and the owner; each region's
+//  - One e-mail per region (owner 2026-12-23) To that region's manager(s) only, no copies; then one All Regions e-mail To the team and the owner;
 //    manager(s) get their own region only. Recipients live in report_recipients
 //    (server only, never in this public code).
 //  - Attached: the full, up-to-date RRs Database (same columns as the app, from A1), English; in the last 24 hours the ID Number is green (Hired),
@@ -190,19 +190,20 @@ Deno.serve(async (req) => {
       }
     }
     const emails = [];
-    // Recipients (owner 2026-12-23): one e-mail per region; the team and the owner are CC on each region e-mail.
+    // Recipients (owner 2026-12-23): one e-mail per region to its manager(s) only, then one All Regions e-mail to the team and the owner.
     const none = [] as string[];
     const groups: [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }][] = [];
     if (demo) groups.push(...REGIONS.map(([code, , en]) => [code, `${en} Region`, demoRows(code), { to: bcc, cc: none, bcc: none }] as [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }]));
     else if (kingdom) groups.push(["all", "All Regions", all ?? [], { to: bcc, cc: none, bcc: none }]);
     else {
-      // Owner 2026-12-23 ("كل منطقة لحال"): one e-mail per region only - To that region's manager(s), with the project team
-      // (Wafaa, Osama, Mohamad Taleb) and the owner as visible CC on every one. No separate All Regions e-mail any more.
+      // Owner 2026-12-23 (final): each region's e-mail goes to that region's manager(s) only, with no copies; then one
+      // Kingdom-wide (All Regions) e-mail To the project team and the owner together (Wafaa, Osama, Mohamad Taleb, Naif), no CC.
       const team = [...cc, ...bcc.filter((x) => !cc.includes(x))];
       for (const [code, , en] of REGIONS) {
         const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email).filter((x) => !team.includes(x));
-        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), to.length ? { to, cc: team, bcc: none } : { to: team, cc: none, bcc: none }]);
+        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: none, bcc: none }]);
       }
+      groups.push(["all", "All Regions", all ?? [], { to: team, cc: none, bcc: none }]);
     }
     for (const [code, scopeEn, recs, send] of groups) {
       if (!recs.length || !send.to.length) continue;   // no hires yet, or nobody to send to
