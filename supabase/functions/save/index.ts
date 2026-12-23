@@ -157,7 +157,7 @@ const shareWord = (a: unknown, b: unknown) => {
 // running that day (start_date <= S <= end_date). It goes up when a wave opens and down when one
 // ends, so a city can't be filled to its peak on day one. Counted against people working that day.
 async function targetFull(region: string, district: string | null, start?: string | null) {
-  const S = start || saDay();
+  let S = start || saDay();
   const { data, error } = await db.from("hc_plan").select("district,start_date,end_date,required").eq("region", region);
   if (error) throw error;
   let rows = (data ?? []).filter((p) => p.start_date);
@@ -169,7 +169,8 @@ async function targetFull(region: string, district: string | null, start?: strin
     return t && t.target > 0 && t.actual >= t.target ? t : null;
   }
   const first = rows.map((p) => p.start_date as string).sort()[0];
-  if (S < first) return { key: city ?? region, region, district: city, target: 0, actual: 0, from: first, early: true };
+  // Owner 2026-12-23 ("افتحو"): a start before the first wave is allowed and counted on the first wave's day.
+  if (S < first) S = first;
   const limit = rows.filter((p) => (p.start_date as string) <= S && (!p.end_date || (p.end_date as string) >= S))
     .reduce((s, p) => s + (p.required ?? 0), 0);
   let q = db.from("employees").select("id", { count: "exact", head: true }).eq("region", region)
