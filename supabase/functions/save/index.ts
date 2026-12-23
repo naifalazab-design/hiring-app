@@ -335,12 +335,10 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     }
   }
   if (start < SEASON[0] || start > SEASON[1]) return json({ ok: false, error: "bad_dates" });
-  if (!r.birth_date) return json({ ok: false, error: "missing", missing: ["birth_date"] });
-  {
+  if (r.birth_date) {   // birth date and ID expiry are no longer required (owner 2026-12-23)
     const b = new Date(r.birth_date);
     if (new Date(start) < new Date(Date.UTC(b.getUTCFullYear() + 18, b.getUTCMonth(), b.getUTCDate()))) return json({ ok: false, error: "under_age" });
   }
-  if (!r.id_expiry) return json({ ok: false, error: "missing", missing: ["id_expiry"] });
   if (who.device) {
     const full = await targetFull(r.region, r.district, start);
     if (full) return budgetError(full);
@@ -534,8 +532,7 @@ Deno.serve(async (req) => {
       if (!row.bank_name) missing.push("bank_name");
       if (!row.bank_holder) missing.push("bank_holder");
       // Owner's rules (2026-12-22): the date of birth and the ID's expiry date are required (an expired ID is allowed, owner 2026-12-23).
-      if (!row.birth_date) missing.push("birth_date");
-      if (!row.id_expiry) missing.push("id_expiry");
+      // (owner 2026-12-23: birth date and ID expiry are no longer required)
       if (reserve && row.birth_date) {
         const b = new Date(row.birth_date as string);
         if (new Date(saDay()) < new Date(Date.UTC(b.getUTCFullYear() + 18, b.getUTCMonth(), b.getUTCDate()))) missing.push("under_age");

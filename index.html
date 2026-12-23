@@ -629,8 +629,8 @@
             <label hidden>نوع الوثيقة<input type="text" name="doc_type"></label>
             <label>الجنسية *<input type="text" name="nationality"></label>
             <label hidden>المهنة<input type="text" name="occupation"></label>
-            <label>تاريخ الميلاد *<input type="date" name="birth_date" max="2012-12-31"></label>
-            <label>تاريخ انتهاء الهوية / الإقامة *<input type="date" name="id_expiry"></label>
+            <label hidden>تاريخ الميلاد<input type="date" name="birth_date" max="2012-12-31"></label>
+            <label hidden>تاريخ انتهاء الهوية / الإقامة<input type="date" name="id_expiry"></label>
             <label hidden>صاحب العمل (في الإقامة)<input type="text" name="employer"></label>
             <label hidden>الديانة<input type="text" name="religion"></label>
             <label hidden>مكان الإصدار<input type="text" name="issue_place"></label>
@@ -2297,7 +2297,7 @@ async function handlePhoto(kind, file, inp) {
         return;
       }
       // Owner's rule (2026-12-22, strict): a photo that is not clear, or whose key fields can't be read, is refused at once.
-      const need = kind === "bank" ? ["bank_holder", "iban"] : kind === "holder" ? ["id_number", "name"] : ["id_number", "name", "nationality", "birth_date", "id_expiry"];
+      const need = kind === "bank" ? ["bank_holder", "iban"] : kind === "holder" ? ["id_number", "name"] : ["id_number", "name", "nationality"];
       const has = (f) => f === "name" ? (data.name_ar || data.name_en) : f === "iban" ? ibanValid(data.iban) : /_date$|_expiry$/.test(f) ? /^\d{4}-\d{2}-\d{2}$/.test(String(data[f] || "")) : String(data[f] || "").trim();
       const LBL = { id_number: "رقم الهوية", name: "الاسم", nationality: "الجنسية", birth_date: "تاريخ الميلاد", id_expiry: "تاريخ انتهاء الهوية", bank_holder: "اسم صاحب الحساب", iban: "الآيبان كاملاً وصحيحاً" };
       const lost = need.filter(f => !has(f));
@@ -2315,7 +2315,7 @@ async function handlePhoto(kind, file, inp) {
       }
       if (kind === "bank") updateIbanHint(); else refreshHijri();
       showReview(kind, true);
-      setStatus(kind, "ok", t("✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ", { n: filled }) + (partial ? `<br><span style="color:var(--warn)">⚠ ${partial}</span>` : "") + (expiredNote ? `<br><span style="color:var(--warn)">⚠ ${expiredNote}</span>` : "") + (data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
+      setStatus(kind, "ok", t("✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ", { n: filled }) + (partial ? `<br><span style="color:var(--warn)">⚠ ${partial}</span>` : "") + (data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
       checkNameMatch();
     } catch (e) {
       console.error(e);
@@ -2489,8 +2489,6 @@ form.addEventListener("submit", async (ev) => {
     if (!d.iban) why.push(MISSING.iban);
     else if (!ibanValid(d.iban)) why.push(MISSING.bad_iban);
     if (!prev) {
-      if (!d.birth_date) why.push(MISSING.birth_date);
-      if (!d.id_expiry) why.push(MISSING.id_expiry);   // an expired ID is allowed (owner 2026-12-23)
     }
     if (d.id_number && !idValid(d.id_number)) why.push(MISSING.bad_id_number);
     if (d.bank_holder_differs === "yes" && d.holder_name && d.bank_holder && !normName(d.holder_name).split(" ").some(w => w.length > 2 && normName(d.bank_holder).split(" ").includes(w))) why.push(MISSING.holder_name_mismatch);
@@ -4341,7 +4339,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.01";
+const APP_VERSION = "2.02";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
