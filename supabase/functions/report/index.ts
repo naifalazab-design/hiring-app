@@ -1,6 +1,6 @@
 // Daily hiring report (owner's rule, 2026-12-21): every day at 4 PM (Saudi time; was 6 PM until 2026-12-23) the sender script in the
 // project's Gmail account asks this function for the e-mails to send, one per region:
-//  - One e-mail per person: the project team (CC list) gets one All Regions e-mail, BCC the owner; each region's
+//  - One e-mail per region (owner 2026-12-23): To the region's manager(s), CC the project team and the owner; each region's
 //    manager(s) get their own region only. Recipients live in report_recipients
 //    (server only, never in this public code).
 //  - Attached: the full, up-to-date RRs Database (same columns as the app, from A1), English; in the last 24 hours the ID Number is green (Hired),
@@ -190,17 +190,18 @@ Deno.serve(async (req) => {
       }
     }
     const emails = [];
-    // Owner's rule (2026-12-21): every person gets ONE e-mail a day. The project team (the CC list) gets one
-    // All Regions e-mail (the owner in BCC); each region's manager(s) get their own region only, with no copies.
+    // Recipients (owner 2026-12-23): one e-mail per region; the team and the owner are CC on each region e-mail.
     const none = [] as string[];
     const groups: [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }][] = [];
     if (demo) groups.push(...REGIONS.map(([code, , en]) => [code, `${en} Region`, demoRows(code), { to: bcc, cc: none, bcc: none }] as [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }]));
+    else if (kingdom) groups.push(["all", "All Regions", all ?? [], { to: bcc, cc: none, bcc: none }]);
     else {
-      // Owner 2026-12-23 ("حطني معهم CC"): the owner is a visible CC on the team's All Regions e-mail (was BCC).
-      groups.push(["all", "All Regions", all ?? [], kingdom ? { to: bcc, cc: none, bcc: none } : { to: cc, cc: bcc.filter((x) => !cc.includes(x)), bcc: none }]);
-      if (!kingdom) for (const [code, , en] of REGIONS) {
-        const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email).filter((x) => !cc.includes(x) && !bcc.includes(x));
-        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: none, bcc: none }]);
+      // Owner 2026-12-23 ("كل منطقة لحال"): one e-mail per region only - To that region's manager(s), with the project team
+      // (Wafaa, Osama, Mohamad Taleb) and the owner as visible CC on every one. No separate All Regions e-mail any more.
+      const team = [...cc, ...bcc.filter((x) => !cc.includes(x))];
+      for (const [code, , en] of REGIONS) {
+        const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email).filter((x) => !team.includes(x));
+        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), to.length ? { to, cc: team, bcc: none } : { to: team, cc: none, bcc: none }]);
       }
     }
     for (const [code, scopeEn, recs, send] of groups) {
