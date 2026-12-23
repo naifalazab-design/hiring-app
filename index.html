@@ -1136,7 +1136,7 @@ const EN = {
   "رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟": "The IBAN looks wrong. Save anyway?",
   "رقم الهوية {id} مسجّل مسبقاً باسم {name}. حفظ سجل جديد؟": "ID {id} is already saved as {name}. Save a new record?",
   "⏳ جاري إرسال {name}…": "⏳ Sending {name}…", "✓ تم حفظ وإرسال {name}": "✓ Saved and sent {name}",
-  "✓ تم حفظ وإرسال {name} — رقم خط السير {r}": "✓ Saved and sent {name} — route no. {r}", "خط السير:": "Route:", "رقم خط السير": "Route No.",
+  "✓ تم حفظ وإرسال {name} — رقم خط السير {r}": "✓ Saved and sent {name} — route no. {r}", "الرقم الوظيفي:": "Employee No.:", "خط السير:": "Route:", "رقم خط السير": "Route No.",
   "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات": "⚠ {name} was saved on this device but not sent — resend it from Records",
   "كل السجلات مُرسلة ✓": "All records are sent ✓", "✓ أُرسل {ok} من {n}": "✓ Sent {ok} of {n}", "لا توجد سجلات بعد": "No records yet",
   "موقوف": "Stopped", "على رأس العمل": "Active", "✓ أُرسل": "✓ Sent", "⏳ لم يُرسل": "⏳ Not sent", "ℹ الحساب باسم شخص آخر": "ℹ Account in another name",
@@ -2880,7 +2880,7 @@ async function renderMine() {
           ${r.pending ? `<span class="pill warn">${t("⏳ لم يُرسل بعد")}</span>`
             : r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 تم استبداله")}</span>` : r.stop_date ? `<span class="pill off">${t("⛔ تم إيقافه")}</span>` : `<span class="pill ok">${t("✅ على رأس العمل")}</span>`}
           ${r.replaces_id ? `<span class="pill gold">${t("↩ بديل")}</span>` : ""}</div>
-        <div class="meta">${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span> ` : ""}<span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
+        <div class="meta">${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span> ` : ""}${r.emp_code != null ? `<span>🆔 ${t("الرقم الوظيفي:")} <b dir="ltr">${empNo(r.emp_code)}</b></span> ` : ""}<span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t(r.stop_type === "replaced" ? "، وتم استبداله بتاريخ {d}." : "، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
       <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("المعلومات")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
@@ -2922,6 +2922,7 @@ async function renderList() {
       <div>
         <div class="name">${escapeHtml(nm(r))} ${r.stop_type === "replaced" ? `<span class="pill off">${t("🔄 مستبدل")}</span>` : r.stop_date ? `<span class="pill off">${t("موقوف")}</span>` : `<span class="pill ok">${t("على رأس العمل")}</span>`} ${r.replaces_id ? `<span class="pill gold">${t("↩ بديل")}</span>` : ""} ${r.sent ? "" : `<span class="pill warn">${t("⏳ لم يُرسل")}</span>`} ${(r.bank_holder_differs === true || r.bank_holder_differs === "yes") ? `<span class="pill warn">${t("ℹ الحساب باسم شخص آخر")}</span>` : ""}</div>
         <div class="meta">
+          ${r.emp_code != null ? `<span>🆔 ${t("الرقم الوظيفي:")} <b dir="ltr">${empNo(r.emp_code)}</b></span>` : ""}
           ${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span>` : ""}
           ${brCodes(r).length ? `<span>🏬 ${t("{n} فرع", { n: brCodes(r).length })}</span>` : ""}
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
@@ -4347,7 +4348,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.05";
+const APP_VERSION = "2.06";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
