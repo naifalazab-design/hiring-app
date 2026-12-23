@@ -50,6 +50,8 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&
 type Emp = Record<string, any>;
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const nice = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const MON_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const niceAr = (d: string) => `${Number(d.slice(8, 10))} ${MON_AR[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 // Owner's rule (2026-12-21): the attachment is the RRs Database exactly as in the app's download (same columns, same
 // order, the company's terms: Status OnDuty / Terminate, DOJ, DOT), in English, with the day's movements coloured
 // inside the sheet: green = Hired in the last 24 hours, red = Terminated in the last 24 hours.
@@ -131,12 +133,11 @@ function mail(scopeEn: string, day: string) {
 <p>Dear Team,</p>
 <p>Please find attached the updated RRs Database for ${esc(scopeEn)} as of 4:00 PM, ${nice(day)}.</p>
 <p>Best regards,<br>Ramadan Seasonal HC</p>
-<hr style="border:none;border-top:1px solid #d5dce6">
-<div dir="rtl" style="text-align:right">
+<div dir="rtl" style="text-align:right;margin-top:28px;font-family:Calibri,Arial,sans-serif">
 <p>السلام عليكم ورحمة الله،</p>
-<p>مرفق لكم قاعدة بيانات RRs المحدّثة لـ${esc(scopeAr)} حتى الساعة 4:00 عصراً، بتاريخ ${day}.</p>
+<p>مرفق لكم قاعدة بيانات RRs المحدّثة لـ${esc(scopeAr)} حتى الساعة 4:00 عصراً، بتاريخ ${niceAr(day)}.</p>
 <p>مع التحية،<br>Ramadan Seasonal HC</p></div></div>`;
-  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 4:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC\n\n---\n\nالسلام عليكم ورحمة الله،\n\nمرفق لكم قاعدة بيانات RRs المحدّثة لـ${scopeAr} حتى الساعة 4:00 عصراً، بتاريخ ${day}.\n\nمع التحية،\nRamadan Seasonal HC`;
+  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 4:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC\n\n\nالسلام عليكم ورحمة الله،\n\nمرفق لكم قاعدة بيانات RRs المحدّثة لـ${scopeAr} حتى الساعة 4:00 عصراً، بتاريخ ${niceAr(day)}.\n\nمع التحية،\nRamadan Seasonal HC`;
   return { subject, html, text };
 }
 
