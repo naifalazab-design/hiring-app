@@ -122,14 +122,21 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
   return { b64: encodeBase64(new Uint8Array(await wb.xlsx.writeBuffer())), nNew, nStop, onDuty };
 }
 
-// The e-mail (owner's rules, 2026-12-21): formal English, short subject, and no data in the body (all of it is in the file).
+// The e-mail (owner's rules, 2026-12-21; bilingual since 2026-12-23): formal English then Arabic, short subject, and no data in the body (all of it is in the file).
 function mail(scopeEn: string, day: string) {
-  const subject = `Daily Hiring Report - ${scopeEn} - ${nice(day)}`;
+  const AR: Record<string, string> = { "All Regions": "جميع المناطق", "Central Region": "المنطقة الوسطى", "West Region": "المنطقة الغربية", "East Region": "المنطقة الشرقية", "South Region": "المنطقة الجنوبية" };
+  const scopeAr = AR[scopeEn] ?? scopeEn;
+  const subject = `Daily Hiring Report - ${scopeEn} - ${nice(day)} | تقرير التعيين اليومي`;
   const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px;color:#0b2545;line-height:1.5">
 <p>Dear Team,</p>
 <p>Please find attached the updated RRs Database for ${esc(scopeEn)} as of 4:00 PM, ${nice(day)}.</p>
-<p>Best regards,<br>Ramadan Seasonal HC</p></div>`;
-  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 4:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC`;
+<p>Best regards,<br>Ramadan Seasonal HC</p>
+<hr style="border:none;border-top:1px solid #d5dce6">
+<div dir="rtl" style="text-align:right">
+<p>السلام عليكم ورحمة الله،</p>
+<p>مرفق لكم قاعدة بيانات RRs المحدّثة لـ${esc(scopeAr)} حتى الساعة 4:00 عصراً، بتاريخ ${day}.</p>
+<p>مع التحية،<br>Ramadan Seasonal HC</p></div></div>`;
+  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 4:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC\n\n---\n\nالسلام عليكم ورحمة الله،\n\nمرفق لكم قاعدة بيانات RRs المحدّثة لـ${scopeAr} حتى الساعة 4:00 عصراً، بتاريخ ${day}.\n\nمع التحية،\nRamadan Seasonal HC`;
   return { subject, html, text };
 }
 
@@ -188,7 +195,8 @@ Deno.serve(async (req) => {
     const groups: [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }][] = [];
     if (demo) groups.push(...REGIONS.map(([code, , en]) => [code, `${en} Region`, demoRows(code), { to: bcc, cc: none, bcc: none }] as [string, string, Emp[], { to: string[]; cc: string[]; bcc: string[] }]));
     else {
-      groups.push(["all", "All Regions", all ?? [], kingdom ? { to: bcc, cc: none, bcc: none } : { to: cc, cc: none, bcc: bcc.filter((x) => !cc.includes(x)) }]);
+      // Owner 2026-12-23 ("حطني معهم CC"): the owner is a visible CC on the team's All Regions e-mail (was BCC).
+      groups.push(["all", "All Regions", all ?? [], kingdom ? { to: bcc, cc: none, bcc: none } : { to: cc, cc: bcc.filter((x) => !cc.includes(x)), bcc: none }]);
       if (!kingdom) for (const [code, , en] of REGIONS) {
         const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email).filter((x) => !cc.includes(x) && !bcc.includes(x));
         groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: none, bcc: none }]);
