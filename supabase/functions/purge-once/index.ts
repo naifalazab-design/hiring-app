@@ -1,2 +1,2 @@
-// Disabled: the one-time cleanup of 2026-12-22 (test photos removed at the owner's request) is done.
+// Disabled: the one-time cleanups (2026-12-22 test photos; 2026-12-23 fresh start, owner's request) are done.
 Deno.serve(() => new Response("gone", { status: 410 }));
