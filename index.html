@@ -2303,15 +2303,8 @@ async function handlePhoto(kind, file, inp) {
       const lost = need.filter(f => !has(f));
       // Relaxed (owner 2026-12-23): an unclear photo is kept; what was read is filled in and the rest is typed by hand.
       const partial = data.clear === false || lost.length ? (lost.length ? t("ما قدرنا نقرأ: {x} — اكتبها يدوياً من الوثيقة.", { x: lost.map(f => t(LBL[f])).join("، ") }) : t("الصورة مو واضحة تماماً — راجع البيانات مع الوثيقة.")) : "";
-      // Owner's rule (2026-12-22): an expired ID / Iqama is refused at once.
-      if (kind === "id" && data.id_expiry && data.id_expiry < todaySA()) {
-        delete images[kind]; img.removeAttribute("src"); img.hidden = true;
-        for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
-        showReview(kind, false);
-        setStatus(kind, "err", `<b style="color:#b91c1c">⛔ ${t("الهوية / الإقامة منتهية ({d}) — لا يمكن التعيين.", { d: data.id_expiry })}</b><br><span style="color:#b91c1c">${t("يجب تجديدها أولاً ثم رفع الصورة الجديدة.")}</span>`);
-        toast(t("⛔ الهوية منتهية"));
-        return;
-      }
+      // Owner 2026-12-23: an expired ID / Iqama is no longer refused, only noted.
+      const expiredNote = kind === "id" && data.id_expiry && data.id_expiry < todaySA() ? t("الهوية / الإقامة منتهية ({d}) — مسموح بالتعيين.", { d: data.id_expiry }) : "";
       if (kind === "holder") { data.holder_name = data.name_ar || data.name_en || ""; data.holder_id_number = String(data.id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, ""); }
       let filled = 0;
       for (const f of FIELDS[kind]) {
@@ -2322,7 +2315,7 @@ async function handlePhoto(kind, file, inp) {
       }
       if (kind === "bank") updateIbanHint(); else refreshHijri();
       showReview(kind, true);
-      setStatus(kind, "ok", t("✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ", { n: filled }) + (partial ? `<br><span style="color:var(--warn)">⚠ ${partial}</span>` : "") + (data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
+      setStatus(kind, "ok", t("✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ", { n: filled }) + (partial ? `<br><span style="color:var(--warn)">⚠ ${partial}</span>` : "") + (expiredNote ? `<br><span style="color:var(--warn)">⚠ ${expiredNote}</span>` : "") + (data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
       checkNameMatch();
     } catch (e) {
       console.error(e);
@@ -2497,8 +2490,7 @@ form.addEventListener("submit", async (ev) => {
     else if (!ibanValid(d.iban)) why.push(MISSING.bad_iban);
     if (!prev) {
       if (!d.birth_date) why.push(MISSING.birth_date);
-      if (!d.id_expiry) why.push(MISSING.id_expiry);
-      else if (d.id_expiry < (d.start_date || todaySA())) why.push(MISSING.id_expired);
+      if (!d.id_expiry) why.push(MISSING.id_expiry);   // an expired ID is allowed (owner 2026-12-23)
     }
     if (d.id_number && !idValid(d.id_number)) why.push(MISSING.bad_id_number);
     if (d.bank_holder_differs === "yes" && d.holder_name && d.bank_holder && !normName(d.holder_name).split(" ").some(w => w.length > 2 && normName(d.bank_holder).split(" ").includes(w))) why.push(MISSING.holder_name_mismatch);
@@ -4349,7 +4341,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.00";
+const APP_VERSION = "2.01";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
