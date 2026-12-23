@@ -94,7 +94,7 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
   for (const r of rows) {
     // Owner's note: SPV Name / SPV Mobile = the person the employee started with ("started with"), from the staff list.
     const s = spv[r.staff_id] ?? { name: r.started_with || r.supervisor || "", phone: "" };
-    const row = ws.addRow([String(r.id_number || ""), r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", r.stop_date ? "Terminate" : "OnDuty",
+    const row = ws.addRow([String(r.id_number || ""), r.emp_code == null ? "" : "MASR" + String(r.emp_code).padStart(4, "0"), r.route_no || "", r.name_en || "", r.name_ar || "", r.stop_date ? "Terminate" : "OnDuty",
       D0(r.start_date), D0(r.stop_date), toEn(r.nationality, NATION), String(r.phone || ""), REGIONS.find((x) => x[0] === r.region)?.[2] ?? "", CITY[r.district] ?? "",
       r.started_with || s.name, String(s.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "", r.bank_holder || "", r.iban || "", toEn(r.bank_name, BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",

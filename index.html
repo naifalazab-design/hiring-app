@@ -2113,6 +2113,8 @@ function idValid(s) {
   return /^[12]\d{9}$/.test(v);
 }
 const todaySA = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+// Employee no. (owner 2026-12-23): MASR + 4 digits (MASR0001), its own for every hire; not the route no.
+const empNo = (c) => c == null || c === "" ? "" : "MASR" + String(c).padStart(4, "0");
 const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
 const hijriText = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 const hijriTextEn = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
@@ -2741,7 +2743,7 @@ async function sendRecord(rec) {
     });
     if (out?.target) showTarget(out.target);
     if (out?.route_no) rec.route_no = out.route_no;   // the route number the server gave this hire (27RAM0001…)
-    if (out?.emp_code != null) rec.emp_code = out.emp_code;   // the employee no. (270001…), shown on the card
+    if (out?.emp_code != null) rec.emp_code = out.emp_code;   // the employee no. (shown as MASR0001), on the card
     const done = { ...rec, sent: true, sent_at: new Date().toISOString(), id_uploaded: !!id_image || !!rec.id_uploaded, bank_uploaded: !!bank_image || !!rec.bank_uploaded, holder_uploaded: !!holder_image || !!rec.holder_uploaded };
     await putRecord(canSeeAll() ? done : slim(done));   // normal users keep no photos or details on the phone
     return { ok: true };
@@ -3135,7 +3137,7 @@ async function cardImage(r) {
           ${field("رقم الجوال", "Mobile No.", r.phone, true)}
           ${field("الجنسية", "Nationality", r.nationality)}
           ${field("المنطقة / المدينة", "Region / City", place)}
-          ${field("الرقم الوظيفي", "Employee No.", r.emp_code != null ? String(r.emp_code) : "", true)}
+          ${field("الرقم الوظيفي", "Employee No.", empNo(r.emp_code), true)}
           ${field("تاريخ المباشرة", "Start Date", r.start_date, true)}
           ${field("المشرف المباشر (باشر مع)", "Direct Supervisor", r.started_with)}
           ${field("المعيِّن في النظام", "Hired By", hiredBy)}
@@ -3918,7 +3920,7 @@ async function exportAudit() {
   const head = (ws) => { ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } }; ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E2A4A" } }; };
   const riyadh = (iso) => iso ? new Date(Date.parse(iso) + 3 * 36e5).toISOString().slice(0, 16).replace("T", " ") : "";
   const emp = new Map((d.employees || []).map(e => [e.id, e]));
-  const who = (e) => e ? `${e.emp_code || ""} ${e.route_no || ""} ${e.name_ar || e.name_en || ""}`.trim() : "";
+  const who = (e) => e ? `${empNo(e.emp_code)} ${e.route_no || ""} ${e.name_ar || e.name_en || ""}`.trim() : "";
 
   const w1 = wb.addWorksheet("Warnings", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   w1.columns = [["Code", 10], ["الاسم", 28], ["رقم الهوية", 14], ["المنطقة", 12], ["المدينة", 14], ["أدخله", 20], ["المباشرة", 12], ["وقت الإدخال", 17], ["الإيقاف", 12], ["وقت الإيقاف", 17], ["التنبيهات", 90]]
@@ -3926,7 +3928,7 @@ async function exportAudit() {
   head(w1);
   for (const e of d.employees || []) {
     const f = flagText(e); if (!f.length) continue;
-    w1.addRow([e.emp_code, e.name_ar || e.name_en, e.id_number, regionName(e.region), districtName(e.district), e.supervisor, e.start_date, riyadh(e.created_at), e.stop_date || "", riyadh(e.stopped_at), f.join(" · ")]);
+    w1.addRow([empNo(e.emp_code), e.name_ar || e.name_en, e.id_number, regionName(e.region), districtName(e.district), e.supervisor, e.start_date, riyadh(e.created_at), e.stop_date || "", riyadh(e.stopped_at), f.join(" · ")]);
   }
 
   // Who entered each hire, from which region, when, and where (the phone's GPS at the moment of saving).
@@ -3937,7 +3939,7 @@ async function exportAudit() {
   for (const e of [...(d.employees || [])].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))) {
     const hasGeo = e.geo_lat != null && e.geo_lng != null;
     const ll = hasGeo ? `${(+e.geo_lat).toFixed(6)},${(+e.geo_lng).toFixed(6)}` : "";
-    const row = w0.addRow([riyadh(e.created_at), e.emp_code, e.route_no || "", e.name_ar || e.name_en, e.id_number, e.supervisor || "", e.user_phone || "",
+    const row = w0.addRow([riyadh(e.created_at), empNo(e.emp_code), e.route_no || "", e.name_ar || e.name_en, e.id_number, e.supervisor || "", e.user_phone || "",
       regionName(e.region), districtName(e.district), e.start_date || "",
       hasGeo ? { text: "📍 افتح على الخريطة", hyperlink: `https://maps.google.com/?q=${ll}` } : "غير مسجّل", hasGeo && e.geo_accuracy != null ? e.geo_accuracy : "", ll]);
     if (hasGeo) row.getCell(11).font = { color: { argb: "FF1155CC" }, underline: true };
@@ -4018,7 +4020,7 @@ async function pdfEmployees(list) {
 // The owner's layout (All Hires, 2026-12-08): IDNumber, Code (employee no.), Change = OnDuty / Terminate, DateofJoin, DateofResi.
 // Left out on purpose: document type, occupation, birth date, employer, religion, place of issue, start/stop date (replaced),
 // status, location, account in another name, supervisor, started with, notes, entered at.
-const XL_LEAD = [["id_number", "IDNumber", 14, "text"], ["emp_code", "Code", 10, "code"], ["route_no", "RouteNo", 12, "text"]];
+const XL_LEAD = [["id_number", "IDNumber", 14, "text"], ["emp_code", "Code", 12, "empno"], ["route_no", "RouteNo", 12, "text"]];
 const XL = [
   ["name_en", "Employee Name (English)", 30], ["name_ar", "Employee Name (Arabic)", 30], ["id_number", "ID / Iqama No.", 16, "text"], ["phone", "Mobile", 14, "text"],
   ["nationality", "Nationality", 14], ["start_date", "DateofJoin", 13, "date"],
@@ -4037,6 +4039,7 @@ async function exportRecords() {
 function xlValue(r, [k, , , type]) {
   if (k === "status") return isActive(r) ? "Active" : "Stopped";
   const v = r[k];
+  if (type === "empno") return empNo(v);
   if (type === "code") return v != null && v !== "" ? Number(v) : "";
   if (type === "yesno") return v === true || v === "yes" ? "Yes" : "No";
   if (type === "region") return regionName(v, true);
@@ -4183,7 +4186,7 @@ async function exportMovements(from, to) {
   // Sheet 2: the other details of the same people.
   const people = [...new Map(moves.map(m => [m.r.id, m.r])).values()];
   const ws2 = wb.addWorksheet("التفاصيل Details", { views: [{ state: "frozen", ySplit: 1, xSplit: 2, showGridLines: false }] });
-  const dc = [["Route No.", 13, r => r.route_no], ["Name (Arabic)", 28, r => r.name_ar], ["Name (English)", 28, r => r.name_en], ["Code", 10, r => r.emp_code],
+  const dc = [["Route No.", 13, r => r.route_no], ["Name (Arabic)", 28, r => r.name_ar], ["Name (English)", 28, r => r.name_en], ["Code", 12, r => empNo(r.emp_code)],
     ["ID / Iqama No.", 14, r => r.id_number], ["Nationality", 14, r => r.nationality], ["Mobile", 13, r => r.phone], ["Birth Date", 12, r => D0(r.birth_date)],
     ["DOJ", 12, r => D0(r.start_date)], ["DOT", 12, r => D0(r.stop_date)], ["Status", 11, r => duty(r)], ["Job Title", 13, r => r.job_title],
     ["Baladiya Card", 12, r => r.baladiya_card], ["Baladiya Status", 13, r => r.baladiya_status], ["Account Holder", 26, r => r.bank_holder], ["Bank", 20, r => r.bank_name],
@@ -4254,7 +4257,7 @@ async function exportRRs() {
   const LINE = { style: "thin", color: { argb: "FFD5DCE6" } };
   for (const r of recs) {
     const s = byStaff.get(r.staff_id);
-    const row = ws.addRow([String(r.id_number || ""), r.emp_code ?? "", r.route_no || "", r.name_en || "", r.name_ar || "", duty(r), D0(r.start_date), D0(r.stop_date),
+    const row = ws.addRow([String(r.id_number || ""), empNo(r.emp_code), r.route_no || "", r.name_en || "", r.name_ar || "", duty(r), D0(r.start_date), D0(r.stop_date),
       rrsEn(r.nationality, RRS_NATION), String(r.phone || ""), regionName(r.region, true), districtName(r.district, true),
       r.started_with || s?.name || r.supervisor || "", String(s?.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "",
       r.bank_holder || "", r.iban || "", rrsEn(r.bank_name, RRS_BANKS),
@@ -4344,7 +4347,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.04";
+const APP_VERSION = "2.05";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
