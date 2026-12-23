@@ -2077,9 +2077,19 @@ function ibanCheck(v) {
   let mod = 0; for (const d of num) mod = (mod * 10 + +d) % 97;
   return mod === 1 ? "" : t("رقم الآيبان غير صحيح (فشل التحقق) — راجعه");
 }
+// Owner's request (2026-12-23): the bank name is taken from the IBAN itself (its 2-digit bank code), not asked.
+const IBAN_BANKS = { "05": "مصرف الإنماء", "10": "البنك الأهلي السعودي", "15": "بنك البلاد", "20": "بنك الرياض", "30": "البنك العربي الوطني",
+  "40": "البنك السعودي الأول (ساب)", "45": "البنك السعودي الأول (ساب)", "50": "البنك السعودي الأول (ساب)", "55": "البنك السعودي الفرنسي",
+  "60": "بنك الجزيرة", "65": "البنك السعودي للاستثمار", "80": "مصرف الراجحي", "90": "بنك الخليج الدولي", "95": "بنك الإمارات دبي الوطني" };
+function bankFromIban(s) {
+  const v = String(s || "").replace(/\s+/g, "").toUpperCase();
+  return /^SA\d{22}$/.test(v) ? IBAN_BANKS[v.slice(4, 6)] || "" : "";
+}
 function updateIbanHint() {
   const inp = form.elements.iban; const msg = ibanCheck(inp.value);
   $("#ibanHint").textContent = msg; inp.classList.toggle("flag", !!msg);
+  const bank = !msg && bankFromIban(inp.value);
+  if (bank && form.elements.bank_name.value !== bank) { form.elements.bank_name.value = bank; form.elements.bank_name.classList.remove("flag"); }
 }
 form.elements.iban.addEventListener("input", updateIbanHint);
 
@@ -2093,13 +2103,10 @@ function ibanValid(s) {
   for (const ch of (v.slice(4) + v.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55))) r = (r * 10 + Number(ch)) % 97;
   return r === 1;
 }
-// A Saudi ID / Iqama number: 10 digits starting 1 or 2, with a check digit (Luhn).
+// A Saudi ID / Iqama number: 10 digits starting 1 or 2 (owner 2026-12-23: the check-digit test was dropped, too strict).
 function idValid(s) {
   const v = String(s || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
-  if (!/^[12]\d{9}$/.test(v)) return false;
-  let sum = 0;
-  for (let i = 0; i < 10; i++) { let d = Number(v[i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
-  return sum % 10 === 0;
+  return /^[12]\d{9}$/.test(v);
 }
 const todaySA = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const hijriFmt = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
@@ -2294,17 +2301,10 @@ async function handlePhoto(kind, file, inp) {
       const has = (f) => f === "name" ? (data.name_ar || data.name_en) : f === "iban" ? ibanValid(data.iban) : /_date$|_expiry$/.test(f) ? /^\d{4}-\d{2}-\d{2}$/.test(String(data[f] || "")) : String(data[f] || "").trim();
       const LBL = { id_number: "رقم الهوية", name: "الاسم", nationality: "الجنسية", birth_date: "تاريخ الميلاد", id_expiry: "تاريخ انتهاء الهوية", bank_holder: "اسم صاحب الحساب", iban: "الآيبان كاملاً وصحيحاً" };
       const lost = need.filter(f => !has(f));
-      if (data.clear === false || lost.length) {
-        delete images[kind]; img.removeAttribute("src"); img.hidden = true;
-        for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
-        showReview(kind, false);
-        const what = lost.length ? t("ما قدرنا نقرأ: {x}.", { x: lost.map(f => t(LBL[f])).join("، ") }) : "";
-        setStatus(kind, "err", `<b style="color:#b91c1c">⛔ ${t("الصورة غير واضحة — لا يمكن قبولها.")}</b><br><span style="color:#b91c1c">${what} ${t("صوّر الوثيقة كاملة من جديد بإضاءة جيدة، بدون قص أو انعكاس.")}</span>`);
-        toast(t("⛔ الصورة غير واضحة — صوّرها من جديد"));
-        return;
-      }
+      // Relaxed (owner 2026-12-23): an unclear photo is kept; what was read is filled in and the rest is typed by hand.
+      const partial = data.clear === false || lost.length ? (lost.length ? t("ما قدرنا نقرأ: {x} — اكتبها يدوياً من الوثيقة.", { x: lost.map(f => t(LBL[f])).join("، ") }) : t("الصورة مو واضحة تماماً — راجع البيانات مع الوثيقة.")) : "";
       // Owner's rule (2026-12-22): an expired ID / Iqama is refused at once.
-      if (kind === "id" && data.id_expiry < todaySA()) {
+      if (kind === "id" && data.id_expiry && data.id_expiry < todaySA()) {
         delete images[kind]; img.removeAttribute("src"); img.hidden = true;
         for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
         showReview(kind, false);
@@ -2322,7 +2322,7 @@ async function handlePhoto(kind, file, inp) {
       }
       if (kind === "bank") updateIbanHint(); else refreshHijri();
       showReview(kind, true);
-      setStatus(kind, "ok", t("✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ", { n: filled }) +(data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
+      setStatus(kind, "ok", t("✓ تمت القراءة ({n} حقل) — راجع البيانات قبل الحفظ", { n: filled }) + (partial ? `<br><span style="color:var(--warn)">⚠ ${partial}</span>` : "") + (data.notes ? `<br><span style="color:var(--warn)">⚠ ${escapeHtml(data.notes)}</span>` : ""));
       checkNameMatch();
     } catch (e) {
       console.error(e);
@@ -2595,7 +2595,7 @@ const MISSING = {
   baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
-  bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (10 أرقام تبدأ بـ 1 أو 2، ورقم التحقق الأخير لازم يكون صحيح) — راجع الرقم من الهوية",
+  bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (لازم 10 أرقام تبدأ بـ 1 أو 2) — راجع الرقم من الهوية",
   bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة وأرقام التحقق صحيحة) — راجع كل خانة، ولا تكتب رقم الهوية أو أي رقم آخر مكانه",
   birth_date: "تاريخ الميلاد غير موجود — يُقرأ من صورة الهوية",
   stop_reason: "سبب الإيقاف مطلوب",
@@ -4218,7 +4218,7 @@ const RRS_NATION = [
 const RRS_BANKS = [
   [/راجحي|rajhi/i, "Al Rajhi Bank"], [/أهلي|اهلي|الوطني السعودي|snb|ncb/i, "Saudi National Bank (SNB)"], [/رياض|riyad/i, "Riyad Bank"],
   [/إنماء|انماء|inma/i, "Alinma Bank"], [/بلاد|bilad/i, "Bank Albilad"], [/جزيرة|jazira/i, "Bank AlJazira"], [/العربي الوطني|arab national|anb/i, "Arab National Bank"],
-  [/فرنسي|fransi/i, "Banque Saudi Fransi"], [/الأول|الاول|ساب|sab\b|awwal/i, "Saudi Awwal Bank (SAB)"], [/الاستثمار|investment|saib/i, "Saudi Investment Bank"],
+  [/فرنسي|fransi/i, "Banque Saudi Fransi"], [/الأول|الاول|ساب|sab\b|awwal/i, "Saudi Awwal Bank (SAB)"], [/الاستثمار|للاستثمار|investment|saib/i, "Saudi Investment Bank"],
   [/الخليج الدولي|gulf international|gib/i, "Gulf International Bank"], [/stc/i, "STC Bank"], [/d360|دال/i, "D360 Bank"], [/الإمارات دبي|emirates nbd/i, "Emirates NBD"],
 ];
 // Field -> the columns it shows in (A = 1), for the yellow "edited" cells (same as the daily e-mail file).
@@ -4349,7 +4349,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "1.99";
+const APP_VERSION = "2.00";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

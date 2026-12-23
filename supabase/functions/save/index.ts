@@ -141,14 +141,17 @@ function ibanValid(s: unknown) {
   for (const ch of n) r = (r * 10 + Number(ch)) % 97;
   return r === 1;
 }
-// A Saudi ID / Iqama number: 10 digits starting 1 or 2, and its last digit is a check digit (Luhn): a misread digit fails.
+// A Saudi ID / Iqama number: 10 digits starting 1 or 2 (owner 2026-12-23: the check-digit test was dropped, too strict).
 function idValid(s: unknown) {
-  const v = digits(s);
-  if (!/^[12]\d{9}$/.test(v)) return false;
-  let sum = 0;
-  for (let i = 0; i < 10; i++) { let d = Number(v[i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
-  return sum % 10 === 0;
+  return /^[12]\d{9}$/.test(digits(s));
 }
+// Relaxed matching with the photo (owner 2026-12-23): the photo reader may misread a character or a name spelling.
+const diffs = (a: string, b: string) => a.length !== b.length ? 99 : [...a].filter((c, i) => c !== b[i]).length;
+const shareWord = (a: unknown, b: unknown) => {
+  const w = (s: unknown) => norm(s).split(" ").filter((x) => x.length > 2);
+  const B = new Set(w(b));
+  return w(a).some((x) => B.has(x));
+};
 // Owner's rule (2026-12-22, revised 12-23): no hire above the budget by date. Managers too; only the owner is free.
 // Budget = headcount allowed ON the start date: the sum of "required" of every plan wave that is
 // running that day (start_date <= S <= end_date). It goes up when a wave opens and down when one
@@ -571,26 +574,28 @@ Deno.serve(async (req) => {
         return (data?.data ?? null) as Record<string, any> | null;
       };
       const sId = await scanOf(id_image, "id"), sBank = await scanOf(bank_image, "bank");
-      // Owner's rules (2026-12-22, strict): a photo that is not clear, or whose key fields could not be read, is refused;
-      // and what is saved must be exactly what the photo shows (ID number, names, IBAN, account holder).
-      const same = (a: unknown, b: unknown) => norm(a) === norm(b);
+      // Owner's rule (relaxed 2026-12-23): what is saved must agree with the photo, allowing for small misreads.
       if (id_image) {
         if (!sId) missing.push("id_unread");
         else if (sId.doc_seen !== "id") missing.push("wrong_doc_id");
-        else if (sId.clear === false || !digits(sId.id_number) || !(sId.name_ar || sId.name_en) || !sId.nationality || !DATE.test(sId.birth_date ?? "") || !DATE.test(sId.id_expiry ?? "")) missing.push("id_unclear");
         else {
-          if (digits(sId.id_number) !== idN) missing.push("id_mismatch");
-          if (sId.birth_date !== row.birth_date || sId.id_expiry !== row.id_expiry) missing.push("id_dates_mismatch");
-          if ((sId.name_ar && !same(sId.name_ar, row.name_ar)) || (sId.name_en && !same(sId.name_en, row.name_en))) missing.push("name_mismatch");
+          // Relaxed 2026-12-23: an unclear photo is no longer refused; only what the photo did read is compared,
+          // the ID number may differ by one misread digit, the dates are not compared, a name needs one shared word.
+          const sN = digits(sId.id_number);
+          if (sN.length === 10 && diffs(sN, idN) > 1) missing.push("id_mismatch");
+          const nameOk = (sId.name_ar && shareWord(sId.name_ar, row.name_ar)) || (sId.name_en && shareWord(sId.name_en, row.name_en)) || (!sId.name_ar && !sId.name_en);
+          if (!nameOk) missing.push("name_mismatch");
         }
       }
       if (bank_image) {
         if (!sBank) missing.push("bank_unread");
         else if (sBank.doc_seen !== "bank") missing.push("wrong_doc_bank");
-        else if (sBank.clear === false || !ibanValid(sBank.iban) || !norm(sBank.bank_holder)) missing.push("bank_unclear");
         else {
-          if (ibanOf(sBank.iban) !== ibanN0) missing.push("iban_mismatch");
-          if (!same(sBank.bank_holder, row.bank_holder)) missing.push("bank_holder_mismatch");
+          // Relaxed 2026-12-23: the typed IBAN must still pass its own check digits; it may differ from the photo
+          // by up to 2 misread characters; the account holder needs one shared word with the photo.
+          const sI = ibanOf(sBank.iban);
+          if (sI.length === 24 && diffs(sI, ibanN0) > 2) missing.push("iban_mismatch");
+          if (norm(sBank.bank_holder) && !shareWord(sBank.bank_holder, row.bank_holder)) missing.push("bank_holder_mismatch");
         }
       }
       if (otherHolder) {
@@ -600,9 +605,8 @@ Deno.serve(async (req) => {
           const hn = new Set(words(`${sH?.name_ar ?? ""} ${sH?.name_en ?? ""}`));
           if (!sH) missing.push("holder_unread");
           else if (sH.doc_seen !== "id") missing.push("wrong_doc_holder");
-          else if (sH.clear === false || !digits(sH.id_number) || !(sH.name_ar || sH.name_en)) missing.push("holder_unclear");
-          else if (!digits(sH.id_number) || digits(sH.id_number) !== digits(row.holder_id_number)) missing.push("holder_id_mismatch");
-          else if (!words(row.bank_holder).some((w) => hn.has(w))) missing.push("holder_name_mismatch");
+          else if (digits(sH.id_number).length === 10 && diffs(digits(sH.id_number), digits(row.holder_id_number)) > 1) missing.push("holder_id_mismatch");
+          else if (hn.size && !words(row.bank_holder).some((w) => hn.has(w))) missing.push("holder_name_mismatch");
         }
       }
     }
