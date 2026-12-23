@@ -1,4 +1,4 @@
-// Daily hiring report (owner's rule, 2026-12-21): every day at 6 PM (Saudi time) the sender script in the
+// Daily hiring report (owner's rule, 2026-12-21): every day at 4 PM (Saudi time; was 6 PM until 2026-12-23) the sender script in the
 // project's Gmail account asks this function for the e-mails to send, one per region:
 //  - One e-mail per person: the project team (CC list) gets one All Regions e-mail, BCC the owner; each region's
 //    manager(s) get their own region only. Recipients live in report_recipients
@@ -127,9 +127,9 @@ function mail(scopeEn: string, day: string) {
   const subject = `Daily Hiring Report - ${scopeEn} - ${nice(day)}`;
   const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px;color:#0b2545;line-height:1.5">
 <p>Dear Team,</p>
-<p>Please find attached the updated RRs Database for ${esc(scopeEn)} as of 6:00 PM, ${nice(day)}.</p>
+<p>Please find attached the updated RRs Database for ${esc(scopeEn)} as of 4:00 PM, ${nice(day)}.</p>
 <p>Best regards,<br>Ramadan Seasonal HC</p></div>`;
-  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 6:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC`;
+  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 4:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC`;
   return { subject, html, text };
 }
 
