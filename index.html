@@ -350,7 +350,8 @@
   .rg-name { font-family: var(--display); font-weight: 700; color: var(--lux-ink); font-size: 15px; }
   .rg-rsv { margin-top: 4px; font-size: 13px; color: #6b5a1e; display: inline-flex; align-items: center; gap: 5px; background: #fef9e7; border: 1px solid #f3e3a6; border-radius: 99px; padding: 2px 10px; }
   .dot-rsv { width: 8px; height: 8px; border-radius: 50%; background: #eab308; }
-  @media (max-width: 640px) { .rg-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .rg-rings.rg-cities { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  @media (max-width: 640px) { .rg-rings, .rg-rings.rg-cities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   @media (prefers-reduced-motion: reduce) { main > section:not([hidden]) { animation: none; } }
   .season-tag { display: inline-block; margin-top: 2px; margin-inline-end: 6px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.72); }
@@ -1566,6 +1567,7 @@ const EN = {
   "كل كود يفتح التطبيق على جوال واحد فقط بدون موافقة: المستخدم يكتب اسمه ومنطقته وبياناته، والكود ينربط بجواله ولا يشتغل على جوال ثاني. الدخول ينتهي مع انتهاء الكود.": "Each code opens the app on one phone only, with no approval: the user enters their name, region and details, and the code is tied to that phone and won't work on another. Access ends when the code expires.",
   "الصفحة الأولى: رقم خط السير والاسم ووين تعيّن أو انفصل (المدينة والفروع). الصفحة الثانية: باقي التفاصيل (الجنسية، البنك، الجوال…).": "Sheet one: route number, name and where they were hired or terminated (city and branches). Sheet two: the other details (nationality, bank, mobile…).",
   "احتياطي جاهز": "Ready reserve",
+  "→ كل المناطق": "← All regions", "← كل المناطق": "← All regions",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -4208,6 +4210,7 @@ async function renderDash() {
   const dl = (id, label, show = true, cls = "") => show ? `<button type="button" class="btn ${cls}" data-dl="${id}">${t(label)}</button>` : "";
   box.innerHTML = `
     <div class="dash-head" style="flex-wrap:wrap"><h2>🎯 ${t("أهداف التعيين")}</h2>
+      ${allKSA && dashRegion ? `<button type="button" class="btn primary" id="dashBack">${t(lang === "en" ? "← كل المناطق" : "→ كل المناطق")}</button>` : ""}
       ${allKSA ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
         : reg ? `<span class="pill gold">📍 ${escapeHtml(regionName(reg))}</span>` : ""}
     </div>
@@ -4219,19 +4222,22 @@ async function renderDash() {
     <div class="kpis">
       ${tile(T, "الهدف", "")}${tile(A, "المتحقق (على رأس العمل)", "ok")}${tile(Math.max(0, T - A), "المتبقي", "warn")}${tile(P + "%", "نسبة الإنجاز", "gold")}${tile(S, "موقوفون", "danger")}${tile(rsvAll.length, "احتياطي جاهز", "rsv")}
     </div>
-    ${!reg ? `<div class="rg-rings">${REGIONS.map(([rc]) => {
-      // Owner 2026-12-24: one ring per region: hired (at work) against the region's target, and its ready reserve.
-      const Tr = (d.targets || []).filter(x => x.region === rc).reduce((n, x) => n + x.target, 0);
-      const hr = inRange.filter(r => r.region === rc), Ar = hr.filter(onDuty).length, Pr = pctOf(Ar, Tr);
-      const Zr = rsvAll.filter(r => r.region === rc).length, C = 2 * Math.PI * 40, len = Math.min(100, Pr) / 100 * C;
-      return `<div class="rg-ring" ${allKSA ? `data-reg="${rc}" role="button" tabindex="0"` : ""} title="${escapeHtml(regionName(rc))}: ${Ar} / ${Tr} · ${t("احتياطي")} ${Zr}">
+    <div class="rg-rings${reg ? " rg-cities" : ""}">${(reg
+      ? rows.map(r => ({ name: r.name, A: r.a, T: r.T, Z: r.rsv, attrs: "" }))
+      : REGIONS.map(([rc]) => ({ name: regionName(rc), A: inRange.filter(r => r.region === rc).filter(onDuty).length,
+          T: (d.targets || []).filter(x => x.region === rc).reduce((n, x) => n + x.target, 0), Z: rsvAll.filter(r => r.region === rc).length,
+          attrs: allKSA ? `data-reg="${rc}" role="button" tabindex="0"` : "" }))
+    ).map(g => {
+      // Owner 2026-12-24: one ring per region (and, inside a region, per city): achieved and target inside, rate and ready reserve under it.
+      const Pr = pctOf(g.A, g.T), C = 2 * Math.PI * 40, len = Math.min(100, Pr) / 100 * C;
+      return `<div class="rg-ring" ${g.attrs} title="${escapeHtml(g.name)}: ${g.A} / ${g.T} · ${t("احتياطي")} ${g.Z}">
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
-          <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${Ar}</text>
+          <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${g.A}</text>
           <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
-          <text x="50" y="62" class="rg-lab">${t("الهدف")}</text><text x="50" y="75" class="rg-num">${Tr}</text></svg>
-        <div class="rg-name">${escapeHtml(regionName(rc))} <span class="rg-pctb">${Pr}%</span></div>
-        <div class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${Zr}</b></div>
-      </div>`; }).join("")}</div>` : ""}
+          <text x="50" y="62" class="rg-lab">${t("الهدف")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
+        <div class="rg-name">${escapeHtml(g.name)} <span class="rg-pctb">${Pr}%</span></div>
+        <div class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${g.Z}</b></div>
+      </div>`; }).join("")}</div>
     <div class="panel"><h3>${t(reg ? "حسب المدينة" : "حسب المنطقة")}${allKSA && !reg ? ` <small class="small">${t("اضغط على منطقة لعرض مدنها")}</small>` : ""}</h3>
       ${rows.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t(reg ? "المدينة" : "المنطقة")}</th><th>${t("البداية")}</th><th>${t("النهاية")}</th><th>${t("الهدف")}</th><th>${t("المتحقق")}</th><th>${t("النسبة")}</th><th>${t("احتياطي")}</th></tr></thead><tbody>
         ${rows.map(r => `<tr ${r.attrs}><td><b>${escapeHtml(r.name)}</b></td><td>${fd(r.b)}</td><td>${fd(r.e)}</td><td>${r.T}</td><td><b>${r.a}</b>${r.s ? ` <small style="opacity:.7">(${t("موقوف")} ${r.s})</small>` : ""}</td>
@@ -4260,6 +4266,8 @@ async function renderDash() {
   };
   const sel = box.querySelector("#dashRegion");
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
+  const back = box.querySelector("#dashBack");
+  if (back) back.onclick = () => { dashRegion = ""; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   box.querySelector("#dashFrom").onchange = (e) => { dashFrom = e.target.value; renderDash(); };
   box.querySelector("#dashTo").onchange = (e) => { dashTo = e.target.value; renderDash(); };
   box.querySelectorAll("tr[data-reg], .rg-ring[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
@@ -4787,7 +4795,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.25";
+const APP_VERSION = "2.26";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
