@@ -367,6 +367,27 @@
   .rg-total .rg-num { fill: #fff; } .rg-total .rg-num.rg-a { fill: #e6c98d; } .rg-total .rg-lab { fill: rgba(255,255,255,.7); } .rg-total .rg-div { stroke: rgba(255,255,255,.2); }
   .rg-sum { margin-top: 8px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: #e9edf7; }
   .rg-stop { color: #fecaca; }
+  .pa-end { background: #7a1010; color: #fff; border: 1px solid #5a0a0a; }
+  .pa-over { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+  .rg-ring.wave-end { border-color: #7a1010 !important; background: #fff2f2; box-shadow: 0 0 0 2px rgba(122,16,16,.25); }
+  .rg-ring.wave-end .wave-st { background: #7a1010; color: #fff; }
+  .rg-ring.wave-over { border-color: #a855f7 !important; background: #fbf7ff; } .rg-ring.wave-over .rg-arc { stroke: #9333ea; }
+  .fu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .fu { border: 1px solid #dde2eb; border-top: 4px solid #94a3b8; border-radius: 14px; padding: 10px 12px; background: #fff; }
+  .fu-end { border-top-color: #7a1010; background: #fff6f6; } .fu-over { border-top-color: #9333ea; background: #fcf8ff; }
+  .fu-today { border-top-color: #f0b429; background: #fffbf2; } .fu-short { border-top-color: #d92d20; background: #fff8f7; }
+  .fu.fu-ok { background: #f6fbf8; border-top-color: #2f7a55; }
+  .fu-h { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); color: var(--lux-ink); font-weight: 700; }
+  .fu-h b { font-size: 24px; } .fu ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; } .fu li { margin: 3px 0; } .fu li small { color: #6b7388; }
+  .fu-hint { margin-top: 6px; font-size: 11.5px; color: #8a90a0; }
+  .pa { display: inline-block; margin: 4px auto 0; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 2px 9px; }
+  .pa-red { background: #fde8e8; color: #b42318; border: 1px solid #f5b5b0; }
+  .pa-warn { background: #fff4e0; color: #9a5b00; border: 1px solid #f3cf8e; }
+  .rg-total .pa-red { background: #b42318; color: #fff; border-color: #ff8a80; } .rg-total .pa-warn { background: #9a5b00; color: #fff; border-color: #f3cf8e; }
+  .rg-ring.wave-red { border-color: #e5484d !important; background: #fff7f7; box-shadow: 0 0 0 2px rgba(229,72,77,.18); }
+  .rg-ring.wave-red .rg-arc { stroke: #d92d20; } .rg-ring.wave-red .wave-st { background: #d92d20; color: #fff; }
+  .rg-ring.wave-warn { border-color: #f0b429 !important; background: #fffbf2; }
+  .city-card.city-red { border-color: #f5b5b0 !important; background: linear-gradient(180deg, #fffafa, #fdf1f1); }
   .city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
   .city-card { margin: 0 !important; border: 1px solid #dde2eb !important; border-radius: 16px; padding: 12px !important; background: linear-gradient(180deg, #fbfcfe, #f3f5fa); }
   .city-card .rg-rings.rg-cities { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -1632,6 +1653,29 @@ const EN = {
   "المدن والدفعات": "Cities and batches",
   "{l} دفعة": "{l} batches",
   "{b} مرحلة · {l} دفعة": "{b} phases · {l} batches",
+  "{n} دفعة ناقصة · ينقص {g}": "{n} batches short · {g} missing",
+  "{n} دفعة تبدأ خلال أسبوع وناقصة": "{n} batches start within a week, still short",
+  "ناقص {g}": "Short by {g}",
+  "تبدأ قريباً · ناقص {g}": "Starts soon · short by {g}",
+  "{n} ناقصة": "{n} short",
+  "{n} لازم ينفصلون (انتهت دفعتهم)": "{n} to terminate (batch over)",
+  "{n} زيادة عن المطلوب": "{n} above the number",
+  "{n} تنتهي دفعتهم اليوم": "{n} batch ends today",
+  "انتهت {d}": "ended {d}",
+  "باشر {d}": "started {d}",
+  "و{n} غيرهم": "and {n} more",
+  "لا يوجد": "None",
+  "المتابعة اليوم": "Today's follow-up",
+  "لازم ينفصلون اليوم": "To terminate today",
+  "دفعتهم انتهت وهم ما زالوا على رأس العمل": "Their batch is over and they are still at work",
+  "زيادة عن المطلوب": "Above the number",
+  "عدد الدفعة اكتمل وهذول فوقه (آخر من باشر)": "The batch is full; these are beyond it (latest to start)",
+  "تنتهي دفعتهم اليوم": "Batch ends today",
+  "آخر يوم لهم اليوم حسب الخطة": "Today is their last day in the plan",
+  "دفعات ناقصة": "Batches short",
+  "بدأت أو تبدأ خلال أسبوع وعددها ما اكتمل": "Started or starting within a week, not full",
+  "انتهت · {n} لازم ينفصلون": "Ended · {n} to terminate",
+  "زيادة {n}": "{n} extra",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -1819,6 +1863,69 @@ const dtAll = () => document.querySelectorAll('input[type="date"]').forEach(dtSy
 new MutationObserver(dtAll).observe(document.body, { childList: true, subtree: true });
 document.addEventListener("reset", () => setTimeout(dtAll), true);
 dtAll();
+// Owner 2026-12-24: the plan city by city, each batch (a start date within a phase) with its headcount, its hires and an
+// alert: red when it has started (or ended) short of its number, orange when it starts within 7 days still short.
+// A hire counts for the latest batch of its city that started on or before its start date (or the city's first batch).
+function planCities(planRows, hires) {
+  const today = todayISO(), soon = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-CA");
+  return [...new Set(planRows.map(p => p.district || ""))].map(dc => {
+    const ps = planRows.filter(p => (p.district || "") === dc && p.start_date);
+    const L = [...new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`))].map(k => { const [bt, sd] = k.split("|"); const xs = ps.filter(p => (p.batch || "") === bt && p.start_date === sd);
+      return { bt, sd, ed: xs.map(p => p.end_date).filter(Boolean).sort().pop() || "", T: xs.reduce((x, p) => x + (p.required || 0), 0), A: 0, ch: [...new Set(xs.map(p => p.channel).filter(Boolean))] }; })
+      .sort((x, y) => x.sd.localeCompare(y.sd));
+    // Each active hire fills the earliest batch of its city that had started by its start date, was not over yet and still
+    // had room; when all of them are full it goes to the latest one that had started (and shows there as surplus).
+    for (const l of L) l.hs = [];
+    const act = hires.filter(r => r.start_date && !r.stop_date && (r.district || "") === dc)
+      .sort((x, y) => x.start_date.localeCompare(y.start_date) || (x.created_at || "").localeCompare(y.created_at || ""));
+    for (const h of act) {
+      const open = L.filter(x => x.sd <= h.start_date && (!x.ed || x.ed >= h.start_date));
+      const l = open.find(x => x.hs.length < x.T) || open.pop() || L.filter(x => x.sd <= h.start_date).pop() || L[0];
+      if (l) l.hs.push(h);
+    }
+    for (const l of L) {
+      l.A = l.hs.length;
+      l.st = today < l.sd ? "next" : l.ed && today > l.ed ? "done" : "live";
+      l.full = l.T > 0 && l.A >= l.T; l.gap = Math.max(0, l.T - l.A);
+      l.mustEnd = l.st === "done" ? l.hs : [];                       // their batch is over: to be terminated
+      l.endsToday = l.ed === today ? l.hs : [];                      // their batch ends today
+      l.surplus = l.st !== "done" && l.A > l.T ? l.hs.slice(l.T) : [];  // more than required: the latest ones
+      l.alert = l.mustEnd.length ? "end" : l.surplus.length ? "over" : l.full || !l.T || l.st === "done" ? "" : l.st === "live" ? "red" : l.sd <= soon ? "warn" : "";
+    }
+    const sum = (f) => L.reduce((x, l) => x + f(l), 0);
+    return { dc, L, T: sum(l => l.T), A: sum(l => l.A), red: L.filter(l => l.alert === "red").length, warn: L.filter(l => l.alert === "warn").length,
+      gapRed: sum(l => l.alert === "red" ? l.gap : 0), end: sum(l => l.mustEnd.length), over: sum(l => l.surplus.length), today: sum(l => l.endsToday.length) };
+  });
+}
+const planAlerts = (cs) => { const g = (k) => cs.reduce((x, c) => x + c[k], 0); return { red: g("red"), warn: g("warn"), gap: g("gapRed"), end: g("end"), over: g("over"), today: g("today") }; };
+const alertBadge = (a) => (a.end ? `<div class="pa pa-end">⛔ ${t("{n} لازم ينفصلون (انتهت دفعتهم)", { n: a.end })}</div>` : "")
+  + (a.over ? `<div class="pa pa-over">🔻 ${t("{n} زيادة عن المطلوب", { n: a.over })}</div>` : "")
+  + (a.today ? `<div class="pa pa-warn">📅 ${t("{n} تنتهي دفعتهم اليوم", { n: a.today })}</div>` : "")
+  + (a.red ? `<div class="pa pa-red">⚠ ${t("{n} دفعة ناقصة · ينقص {g}", { n: a.red, g: a.gap })}</div>` : "")
+  + (a.warn ? `<div class="pa pa-warn">⏳ ${t("{n} دفعة تبدأ خلال أسبوع وناقصة", { n: a.warn })}</div>` : "");
+// The "today" box: who to terminate (batch over), whose batch ends today, who is beyond the number, and the batches short.
+function followUpPanel(cs) {
+  const fd = (iso) => iso ? fmtDay(iso) : "—";
+  const rows = { end: [], today: [], over: [], short: [] };
+  const who = (h) => escapeHtml((lang === "en" ? h.name_en || h.name_ar : h.name_ar || h.name_en) || h.route_no || h.emp_code || t("موظف"));
+  for (const c of cs) for (const [i, l] of c.L.entries()) {
+    const where = `${escapeHtml(c.dc ? districtName(c.dc) || c.dc : t("كل المنطقة"))} · ${t("الدفعة {n}", { n: i + 1 })}`;
+    for (const h of l.mustEnd) rows.end.push(`<li><b>${who(h)}</b> <small>${where} · ${t("انتهت {d}", { d: fd(l.ed) })}</small></li>`);
+    for (const h of l.endsToday) rows.today.push(`<li><b>${who(h)}</b> <small>${where}</small></li>`);
+    for (const h of l.surplus) rows.over.push(`<li><b>${who(h)}</b> <small>${where} · ${t("باشر {d}", { d: fd(h.start_date) })}</small></li>`);
+    if (l.alert === "red" || l.alert === "warn") rows.short.push(`<li><b>${where}</b> <small>${t("ناقص {g}", { g: l.gap })} · ${fd(l.sd)} ${lang === "en" ? "→" : "←"} ${fd(l.ed)}</small></li>`);
+  }
+  const box = (k, icon, title, hint) => { const xs = rows[k]; return `<div class="fu fu-${k}${xs.length ? "" : " fu-ok"}"><div class="fu-h"><span>${icon} ${t(title)}</span><b>${xs.length}</b></div>
+    ${xs.length ? `<ul>${xs.slice(0, 8).join("")}</ul>${xs.length > 8 ? `<div class="small">${t("و{n} غيرهم", { n: xs.length - 8 })}</div>` : ""}` : `<div class="small">✓ ${t("لا يوجد")}</div>`}
+    <div class="fu-hint">${t(hint)}</div></div>`; };
+  if (!cs.some(c => c.L.length)) return "";
+  return `<div class="panel"><h3>🔔 ${t("المتابعة اليوم")} <small class="small">${fd(todayISO())}</small></h3><div class="fu-grid">
+    ${box("end", "⛔", "لازم ينفصلون اليوم", "دفعتهم انتهت وهم ما زالوا على رأس العمل")}
+    ${box("over", "🔻", "زيادة عن المطلوب", "عدد الدفعة اكتمل وهذول فوقه (آخر من باشر)")}
+    ${box("today", "📅", "تنتهي دفعتهم اليوم", "آخر يوم لهم اليوم حسب الخطة")}
+    ${box("short", "⚠", "دفعات ناقصة", "بدأت أو تبدأ خلال أسبوع وعددها ما اكتمل")}
+  </div></div>`;
+}
 // Owner 2026-12-24: in English, the nationality and the bank (saved as read in Arabic) are shown in English too.
 const NAT_EN = { "اليمن": "Yemen", "يمني": "Yemen", "اثيوبيا": "Ethiopia", "اثيوبي": "Ethiopia", "السودان": "Sudan", "سوداني": "Sudan", "نيجيريا": "Nigeria", "نيجيري": "Nigeria",
   "مصر": "Egypt", "مصري": "Egypt", "تشاد": "Chad", "تشادي": "Chad", "بنجلاديش": "Bangladesh", "بنغلاديش": "Bangladesh", "بنجلاديشي": "Bangladesh", "باكستان": "Pakistan", "باكستاني": "Pakistan",
@@ -4347,28 +4454,24 @@ async function renderDash() {
           <text x="50" y="62" class="rg-lab">${t("الهدف")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
         <div class="rg-name">${escapeHtml(g.name)} <span class="rg-pctb">${Pr}%</span></div>
         ${g.rc ? (() => { const ps = (d.plan || []).filter(p => p.region === g.rc); const nb = new Set(ps.map(p => p.batch || "")).size, nl = new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`)).size;
-          return ps.length ? `<div class="rg-plan">${t("{b} مرحلة · {l} دفعة", { b: nb, l: nl })}</div>` : ""; })() : ""}
+          return ps.length ? `<div class="rg-plan">${t("{b} مرحلة · {l} دفعة", { b: nb, l: nl })}</div>${alertBadge(planAlerts(planCities(ps, (d.recs || []).filter(r => r.region === g.rc))))}` : ""; })()
+          : g.total ? alertBadge(planAlerts(reg ? planCities(plan, recs) : REGIONS.flatMap(([rc]) => planCities((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc))))) : ""}
         <div class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${g.Z}</b></div>
         ${g.total ? `<div class="rg-sum"><span>${t("المتبقي")} <b>${Math.max(0, g.T - g.A)}</b></span><span class="rg-stop">${t("موقوفون")} <b>${g.S}</b></span></div>` : ""}
       </div>`; }).join("")}</div>
+    ${followUpPanel(reg ? planCities(plan, recs) : REGIONS.flatMap(([rc]) => planCities((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc))))}
     ${reg && plan.length ? (() => {
       // Owner 2026-12-24: inside a region, the plan city by city: each city with a ring per launch (batch + start date):
       // required, hired for it, dates and status. A hire counts for the latest launch of its city that started on or
       // before its start date (or the city's first launch when it started earlier).
       const today = todayISO(), C = 2 * Math.PI * 40;
-      const cities = [...new Set(plan.map(p => p.district || ""))].map(dc => {
-        const ps = plan.filter(p => (p.district || "") === dc && p.start_date);
-        const L = [...new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`))].map(k => { const [bt, sd] = k.split("|"); const xs = ps.filter(p => (p.batch || "") === bt && p.start_date === sd);
-          return { bt, sd, ed: xs.map(p => p.end_date).filter(Boolean).sort().pop() || "", T: xs.reduce((x, p) => x + (p.required || 0), 0), A: 0, ch: [...new Set(xs.map(p => p.channel).filter(Boolean))] }; })
-          .sort((x, y) => x.sd.localeCompare(y.sd));
-        for (const h of recs.filter(r => r.start_date && !r.stop_date && (r.district || "") === dc)) { const l = L.filter(x => x.sd <= h.start_date).pop() || L[0]; if (l) l.A++; }
-        const T = L.reduce((x, l) => x + l.T, 0), A = L.reduce((x, l) => x + l.A, 0);
-        return { dc, name: dc ? districtName(dc) || dc : t("كل المنطقة"), L, T, A, Z: rsvAll.filter(r => (r.district || "") === dc).length };
-      }).sort((x, y) => y.T - x.T);
+      const cities = planCities(plan, recs).map(c => ({ ...c, name: c.dc ? districtName(c.dc) || c.dc : t("كل المنطقة"), Z: rsvAll.filter(r => (r.district || "") === c.dc).length }))
+        .sort((x, y) => y.T - x.T);
       const ring = (l, i) => {
-        const st = today < l.sd ? "next" : l.ed && today > l.ed ? "done" : "live", full = l.T > 0 && l.A >= l.T, P = pctOf(l.A, l.T), len = Math.min(100, P) / 100 * C;
-        return `<div class="rg-ring wave-${st}${full ? " wave-full" : ""}" title="${fd(l.sd)} – ${fd(l.ed)}">
+        const st = l.st, full = l.full, P = pctOf(l.A, l.T), len = Math.min(100, P) / 100 * C;
+        return `<div class="rg-ring wave-${st}${full ? " wave-full" : ""}${l.alert ? " wave-" + l.alert : ""}" title="${fd(l.sd)} – ${fd(l.ed)}">
           <div class="wave-top"><b>${t("الدفعة {n}", { n: i })}${l.bt ? ` <span class="pill" title="${escapeHtml(l.bt)}">${t("المرحلة {n}", { n: escapeHtml(l.bt.replace(/^\D+/, "") || l.bt) })}</span>` : ""}</b><span class="wave-st">${full ? t("✓ اكتمل") : t(st === "next" ? "قادمة" : st === "done" ? "انتهت" : "جارية الآن")}</span></div>
+          ${l.alert ? `<div class="pa pa-${l.alert}">${l.alert === "end" ? "⛔ " + t("انتهت · {n} لازم ينفصلون", { n: l.mustEnd.length }) : l.alert === "over" ? "🔻 " + t("زيادة {n}", { n: l.surplus.length }) : l.alert === "red" ? "⚠ " + t("ناقص {g}", { g: l.gap }) : "⏳ " + t("تبدأ قريباً · ناقص {g}", { g: l.gap })}</div>` : ""}
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
             <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${l.A}</text>
             <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
@@ -4377,7 +4480,7 @@ async function renderDash() {
           ${l.ch.length ? `<div class="wave-c"><span>${escapeHtml(l.ch.join(" / "))}</span></div>` : ""}
         </div>`; };
       return `<div class="panel"><h3>🗓 ${t("المدن والدفعات")} <small class="small">${t("{c} مدينة · {m} موظف", { c: cities.length, m: cities.reduce((x, c) => x + c.T, 0) })}</small></h3>
-        <div class="city-grid">${cities.map(c => `<div class="batch city-card"><div class="batch-h"><b>📍 ${escapeHtml(c.name)}</b> <span class="small">${t("{l} دفعة", { l: c.L.length })} · ${c.A} / ${c.T} · ${pctOf(c.A, c.T)}%</span>${c.Z ? ` <span class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${c.Z}</b></span>` : ""}</div>
+        <div class="city-grid">${cities.map(c => `<div class="batch city-card${c.red || c.end || c.over ? " city-red" : ""}"><div class="batch-h"><b>📍 ${escapeHtml(c.name)}</b> <span class="small">${t("{l} دفعة", { l: c.L.length })} · ${c.A} / ${c.T} · ${pctOf(c.A, c.T)}%</span>${c.Z ? ` <span class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${c.Z}</b></span>` : ""}${c.end ? ` <span class="pa pa-end">⛔ ${c.end}</span>` : ""}${c.over ? ` <span class="pa pa-over">🔻 ${c.over}</span>` : ""}${c.red ? ` <span class="pa pa-red">⚠ ${t("{n} ناقصة", { n: c.red })}</span>` : ""}</div>
             <div class="rg-rings rg-cities">${c.L.map((l, i) => ring(l, i + 1)).join("")}</div></div>`).join("")}</div>
       </div>`; })() : ""}
     <!-- Owner 2026-12-24: the long table (by region / by city) was removed: everything is rings now. -->
@@ -4932,7 +5035,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.34";
+const APP_VERSION = "2.35";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
