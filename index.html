@@ -3417,9 +3417,19 @@ function dashFetch() {
         callFunction("device", { action: "plan" }).catch(() => ({ plan: [] })),
       ]);
       dashCache = { at: Date.now(), recs: e.employees, targets: tg.targets || [], plan: pl.plan || [] };
+      dashSlimSave();
     } finally { dashLoading = null; }
   })();
 }
+const dashSlimKey = () => "dashSlim:" + (isAdmin() ? "owner" : getSetting("region"));
+function dashSlimSave() {
+  try {
+    localStorage.setItem(dashSlimKey(), JSON.stringify({
+      recs: (dashCache.recs || []).map(r => ({ region: r.region, district: r.district, start_date: r.start_date, stop_date: r.stop_date })),
+      targets: dashCache.targets, plan: dashCache.plan }));
+  } catch {}
+}
+function dashSlimGet() { try { const v = JSON.parse(localStorage.getItem(dashSlimKey()) || "null"); return v && Array.isArray(v.recs) ? v : null; } catch { return null; } }
 function dashRedraw() {
   if (!$("#tab-home").hidden) renderDash();
   if (!$("#tab-list").hidden) renderList();
@@ -3873,7 +3883,11 @@ async function renderDash() {
   if (!can("dash")) { $("#dash").innerHTML = ""; return; }
   const box = $("#dash");
   let d;
-  try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
+  // Opening the app: the numbers saved last time show at once (only counts: region, city, dates; no names or IDs
+  // are kept on the device), then the server's fresh numbers replace them.
+  const slim = !dashCache.recs && dashSlimGet();
+  if (slim) { d = { scope: "all", slim: true, ...slim }; dashFetch().then(dashRedraw, () => {}); }
+  else try { d = await dashRecords(); } catch (e) { box.innerHTML = `<div class="panel small">${escapeHtml(e.message)}</div>`; return; }
   const owner = isAdmin() && d.scope === "all";
   const allKSA = (isAdmin() || isKingdom()) && d.scope === "all";   // may pick any region
   const reg = allKSA ? dashRegion : (d.scope === "all" ? getSetting("region") || "" : "");
@@ -3947,6 +3961,7 @@ async function renderDash() {
   const busy = (p) => { toast(t("جاري تجهيز الملف…")); Promise.resolve(p).catch(e => toast(e.message)); };
   box.querySelectorAll("[data-dl]").forEach(b => b.onclick = () => {
     const k = b.dataset.dl;
+    if (d.slim) return toast(t("لحظة، جاري تحميل آخر البيانات…"));
     if (k === "plan") return busy(exportPlanXlsx(plan, recs, targets));
     if (k === "audit") return busy(exportAudit());
     if (k === "pdf") return pdfEmployees(recs);
@@ -4464,7 +4479,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.17";
+const APP_VERSION = "2.18";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
