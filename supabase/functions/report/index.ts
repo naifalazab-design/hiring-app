@@ -201,7 +201,8 @@ Deno.serve(async (req) => {
       const team = [...cc, ...bcc.filter((x) => !cc.includes(x))];
       for (const [code, , en] of REGIONS) {
         const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email).filter((x) => !team.includes(x));
-        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: none, bcc: none }]);
+        // Owner 2026-12-24: the owner gets every e-mail from the project account as a hidden copy (BCC), except the Kingdom e-mail where he is visible.
+        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: none, bcc: bcc.filter((x) => !to.includes(x)) }]);
       }
       groups.push(["all", "All Regions", all ?? [], { to: team, cc: none, bcc: none }]);
     }
