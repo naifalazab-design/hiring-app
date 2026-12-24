@@ -497,7 +497,7 @@ Deno.serve(async (req) => {
       const me = await deviceByToken(body.device_token);
       if (me?.status !== "approved" || !me.region || !permsOf(me, cfg).approve) return json({ ok: false, error: "unauthorized" });
       if (action === "list") {
-        const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,employee_no,phone,created_at,last_seen,expires_at,invite_id")
+        const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,employee_no,phone,created_at,last_seen,expires_at,invite_id,kingdom")
           .eq("status", "pending").order("created_at", { ascending: false }).limit(300);
         if (error) throw error;
         return json({ ok: true, devices: data ?? [], approver: true });
@@ -682,7 +682,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, photos });
     }
     if (action === "list") {
-      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,perms,created_at,decided_at,last_seen,expires_at,invite_id").order("created_at", { ascending: false });
+      const { data, error } = await db.from("devices").select("id,name,info,status,role,region,district,staff_id,employee_no,email,phone,perms,created_at,decided_at,last_seen,expires_at,invite_id,kingdom").order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, devices: (data ?? []).map((d) => ({ ...d, perms: permsOf(d, cfg), perms_set: d.perms ?? {} })) });
     }

@@ -1183,7 +1183,7 @@ const EN = {
   "افتح الرابط في متصفح": "Open the link in", "اضغط زر المشاركة": "Tap the Share button", "أسفل الشاشة": "at the bottom",
   "اختر": "Choose", "إضافة إلى الشاشة الرئيسية": "Add to Home Screen", "اضغط": "Tap", "إضافة": "Add",
   "، وبيظهر التطبيق بأيقونته مع تطبيقاتك": " — the app appears with its icon among your apps", "تمام": "OK",
-  "حسب المنطقة": "By region", "المنطقة": "Region", "🇸🇦 كل المناطق": "🇸🇦 All regions", "📍 اختر المنطقة": "📍 Choose region",
+  "حسب المنطقة": "By region", "المنطقة": "Region", "🇸🇦 كل المناطق": "🇸🇦 All regions", "المملكة": "Kingdom", "📍 اختر المنطقة": "📍 Choose region",
   "بدون منطقة": "No region", "✓ تم الربط بـ {name}": "✓ Linked to {name}",
   "المدينة": "City", "حسب المدينة": "By city", "👤 اختر الشخص من القائمة": "👤 Choose the person from the list",
   "اختر الشخص من القائمة أولاً": "Choose the person from the list first", "✓ موافقة": "✓ Approve",
@@ -1863,7 +1863,7 @@ function renderDevices(devs) {
       <div>
         <div class="name">${escapeHtml(d.name)} <span class="pill ${label[d.status][1]}">${t(label[d.status][0])}</span>
           ${d.status === "approved" ? `<span class="pill ${roleOf(d) === "manager" ? "gold" : ""}">${t(ROLE_LABEL[roleOf(d)])}</span>` : ""}
-          ${d.region ? `<span class="pill">📍 ${escapeHtml(placeName(d.region, d.district))}</span>` : d.status === "approved" ? `<span class="pill warn">${t("بدون منطقة")}</span>` : ""}</div>
+          ${d.kingdom && roleOf(d) === "manager" ? `<span class="pill gold">🇸🇦 ${t("المملكة")}</span>` : d.region ? `<span class="pill">📍 ${escapeHtml(placeName(d.region, d.district))}</span>` : d.status === "approved" ? `<span class="pill warn">${t("بدون منطقة")}</span>` : ""}</div>
         <div class="meta">
           ${d.employee_no ? `<span>🪪 ${escapeHtml(d.employee_no)}</span>` : d.phone ? "" : `<span class="pill warn">${t("المستخدم لم يُدخل رقم الجوال بعد")}</span>`}
           ${d.email ? `<span dir="ltr">✉ ${escapeHtml(d.email)}</span>` : ""}
@@ -2353,15 +2353,30 @@ function friendlyError(e) { return e.message || String(e); }
 
 // The app decides (not the user): is the bank account in the employee's own name? Names from the ID vs the account holder.
 // Another person's account is accepted and kept as a note for the owner.
+// Rule (owner, 2026-12-24): one shared word is NOT enough (a son "Ziyad Saeed" matched his father "Saeed Ahmed ... Saeed").
+// The holder's FIRST name must be the employee's first name, and the holder's other names must appear in the employee's names.
+function holderDiffers(nameEn, nameAr, holder) {
+  const nk = (s) => String(s || "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\b(abd|abdu|abdel|abdul) (al |el )?/g, "abdul").replace(/(^| )عبد ال/g, "$1عبدال").replace(/ (الدين|الله|الرحمن)(?= |$)/g, "$1").trim();
+  const toks = (s) => nk(s).split(" ").filter(w => w && w !== "-");
+  const bare = (w) => w.replace(/^(al|el)(?=\w{3})/, "").replace(/^ال(?=\S{3})/, "");
+  const skel = (w) => /^[a-z]+$/.test(w) ? bare(w).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1") : "";
+  const eq = (a, b) => a === b || bare(a) === bare(b) || (skel(a).length >= 3 && skel(a) === skel(b));
+  const en = toks(nameEn), ar = toks(nameAr), h = toks(holder);
+  if (!h.length || (!en.length && !ar.length)) return null;
+  const all = [...en, ...ar];
+  const firstOk = [en, ar].some(n => n.length && (eq(h[0], n[0]) || (n[1] && eq(h[0], n[0] + n[1])) || (h[1] && eq(h[0] + h[1], n[0]))));
+  if (!firstOk) return true;
+  const rest = h.slice(1).filter(w => w.length > 1);
+  return rest.length > 0 && !rest.some(w => all.slice(1).some(n => eq(w, n)) || all.some(n => n.length > 4 && n.includes(w) && w.length > 3));
+}
 function checkNameMatch() {
-  const nk = (s) => String(s || "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const names = new Set(nk(form.elements.name_en.value + " " + form.elements.name_ar.value).split(" ").filter(Boolean));
   const holder = form.elements.bank_holder.value.trim();
-  const words = nk(holder).split(" ").filter(w => w.length > 2);
   const flag = form.elements.bank_holder_differs, box = $("#holderResult");
   $("#statusBank").querySelector(".holder-note")?.remove();
-  if (!words.length || !names.size) { flag.value = ""; box.textContent = ""; $("#holderBox").hidden = true; return; }
-  const differs = !words.some(w => names.has(w));
+  const res = holderDiffers(form.elements.name_en.value, form.elements.name_ar.value, holder);
+  if (res === null) { flag.value = ""; box.textContent = ""; $("#holderBox").hidden = true; return; }
+  const differs = res;
   flag.value = differs ? "yes" : "";
   // Another person's account: that person's Iqama / ID is required and must match the account holder (owner's rule 2026-12-22).
   $("#holderBox").hidden = !differs;
@@ -2502,6 +2517,7 @@ form.addEventListener("submit", async (ev) => {
     if (!d.id_number) why.push(MISSING.id_number);
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
+    { const hd = holderDiffers(d.name_en, d.name_ar, d.bank_holder); if (hd !== null) d.bank_holder_differs = hd ? "yes" : ""; }   // decided again at save, never trusted from the form
     if (d.bank_holder_differs === "yes") {   // the account is in another person's name: their ID is required and must match
       d.holder_id_number = String(d.holder_id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
       if (!d.holder_id_number) why.push(MISSING.holder_id_number);
@@ -2514,7 +2530,13 @@ form.addEventListener("submit", async (ev) => {
     if (!prev) {
     }
     if (d.id_number && !idValid(d.id_number)) why.push(MISSING.bad_id_number);
-    if (d.bank_holder_differs === "yes" && d.holder_name && d.bank_holder && !normName(d.holder_name).split(" ").some(w => w.length > 2 && normName(d.bank_holder).split(" ").includes(w))) why.push(MISSING.holder_name_mismatch);
+    if (d.bank_holder_differs === "yes" && d.holder_name && d.bank_holder) {   // the owner's ID must be the account holder: same strict rule when both names are in the same script
+      const lat = (s) => /[a-z]/i.test(s) && !/[\u0600-\u06FF]/.test(s);
+      const mismatch = lat(d.holder_name) === lat(d.bank_holder)
+        ? holderDiffers(d.holder_name, d.holder_name, d.bank_holder) === true
+        : !normName(d.holder_name).split(" ").some(w => w.length > 2 && normName(d.bank_holder).split(" ").includes(w));
+      if (mismatch) why.push(MISSING.holder_name_mismatch);
+    }
     const ph = normPhone(d.phone);
     if (!String(d.phone || "").trim()) why.push(MISSING.phone);
     else if (!ph) why.push(MISSING.bad_phone);
@@ -4365,7 +4387,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.07";
+const APP_VERSION = "2.09";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
