@@ -314,6 +314,18 @@
   #tab-new, #tab-list, #tab-devices { max-width: 920px; margin-inline: auto; }
   main > section:not([hidden]) { animation: rise .22s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .btn.green { background: linear-gradient(180deg, #34c178 0%, #15803d 100%); color: #fff; border-color: #11703a; border-bottom-color: #0a4a26;
+    box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, 0 8px 18px -8px rgba(21,128,61,.75); text-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .btn.green:hover:not(:disabled) { background: linear-gradient(180deg, #3fcf85 0%, #188a43 100%); border-bottom-color: #0a4a26; }
+  .btn.green:active:not(:disabled) { background: #15803d; box-shadow: 0 3px 6px rgba(0,40,15,.5) inset; }
+  .btn.red { background: linear-gradient(180deg, #e45a5f 0%, #b0262d 100%); color: #fff; border-color: #9a1f25; border-bottom-color: #6b1015;
+    box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 8px 18px -8px rgba(176,38,45,.75); text-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .btn.red:hover:not(:disabled) { background: linear-gradient(180deg, #ec6a6f 0%, #bd2f36 100%); border-bottom-color: #6b1015; }
+  .btn.red:active:not(:disabled) { background: #b0262d; box-shadow: 0 3px 6px rgba(60,0,5,.5) inset; }
+  .btn.blue { background: linear-gradient(180deg, #4f8fe0 0%, #1f5fb0 100%); color: #fff; border-color: #1a5299; border-bottom-color: #0f3466;
+    box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 8px 18px -8px rgba(31,95,176,.75); text-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .btn.blue:hover:not(:disabled) { background: linear-gradient(180deg, #5d9be8 0%, #2569bf 100%); border-bottom-color: #0f3466; }
+  .btn.blue:active:not(:disabled) { background: #1f5fb0; box-shadow: 0 3px 6px rgba(0,20,60,.5) inset; }
   @media (prefers-reduced-motion: reduce) { main > section:not([hidden]) { animation: none; } }
   .season-tag { display: inline-block; margin-top: 2px; margin-inline-end: 6px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.72); }
   select:focus { outline: none; border-color: #8fb1e3; box-shadow: 0 0 0 4px rgba(18,58,107,.1); background-color: #fff; }
@@ -545,6 +557,55 @@
   .mp-rsv:has(input:checked) { background: #eab308; border-color: #ca8a04; color: #1f1600; box-shadow: 0 12px 26px -12px rgba(202,138,4,.7); }
   .mp-card:has(input:checked) .mp-dot { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
   .mp-card:has(input:focus-visible) { outline: 3px solid var(--lux-gold); outline-offset: 2px; }
+
+  /* ===== Owner's request (2026-12-24): buttons that feel real when pressed, and a firmer structure ===== */
+  /* Buttons: a raised key with a solid lower edge; pressing pushes it down into the page */
+  .btn { position: relative; border: 1px solid #cfd6e3; border-bottom-width: 3px; border-bottom-color: #b7c0d1;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f4f9 100%); color: var(--lux-ink);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 4px 10px -4px rgba(20,32,58,.25);
+    transition: transform .07s ease, box-shadow .1s ease, border-bottom-width .07s ease, background .15s; }
+  .btn:hover:not(:disabled) { background: linear-gradient(180deg, #ffffff 0%, #e9eef6 100%); border-color: #c2cadb; border-bottom-color: var(--lux-gold); box-shadow: 0 1px 0 #fff inset, 0 8px 16px -8px rgba(20,32,58,.35); }
+  .btn:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; box-shadow: 0 2px 4px rgba(20,32,58,.18) inset; background: #e8ecf3; }
+  .btn.primary { background: linear-gradient(180deg, #2a3b66 0%, #16223f 100%); color: #f6e7c6; border-color: #0f1830; border-bottom-color: #070d1c;
+    box-shadow: 0 1px 0 rgba(255,255,255,.14) inset, 0 8px 18px -8px rgba(10,18,40,.7); }
+  .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #33477a 0%, #1b2a4d 100%); border-bottom-color: var(--lux-gold); }
+  .btn.primary:active:not(:disabled) { background: #16223f; box-shadow: 0 3px 6px rgba(0,0,0,.45) inset; }
+  .btn.gold { background: linear-gradient(180deg, #e2c68f 0%, #b8914f 100%); color: #1b2540; border-color: #a17d3f; border-bottom-color: #7d5f2b;
+    box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 8px 18px -8px rgba(160,120,50,.7); }
+  .btn.gold:hover:not(:disabled) { background: linear-gradient(180deg, #e9d09e 0%, #c09a58 100%); }
+  .btn.gold:active:not(:disabled) { background: #b8914f; box-shadow: 0 3px 6px rgba(90,60,10,.4) inset; }
+  .btn.danger { background: linear-gradient(180deg, #fff 0%, #fbeeee 100%); color: var(--danger); border-color: #e7bcbe; border-bottom-color: #cf8d91; }
+  .btn.danger:active:not(:disabled) { background: #f6dede; }
+  .btn:disabled { box-shadow: none; border-bottom-width: 1px; margin-bottom: 2px; }
+  header .btn { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)); color: #fff; border-color: rgba(255,255,255,.22); border-bottom-color: rgba(0,0,0,.45);
+    box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 4px 10px -4px rgba(0,0,0,.5); }
+  header .btn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.08)); border-color: rgba(255,255,255,.3); border-bottom-color: var(--gold); }
+  header .btn:active:not(:disabled) { background: rgba(0,0,0,.25); box-shadow: 0 2px 5px rgba(0,0,0,.5) inset; }
+  /* Tabs: a row of keys on the night band; the open page is a lit key pressed in */
+  .tabs { gap: 6px; padding-bottom: 12px; }
+  .tab { border-radius: 10px; padding: 9px 15px; background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); color: rgba(255,255,255,.82);
+    border: 1px solid rgba(255,255,255,.14); border-bottom: 3px solid rgba(0,0,0,.4); box-shadow: 0 4px 10px -5px rgba(0,0,0,.55);
+    transition: transform .07s, box-shadow .1s, background .15s, color .15s; }
+  .tab:hover { background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.07)); color: #fff; }
+  .tab:active { transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; }
+  .tab[aria-selected="true"] { background: linear-gradient(180deg, #f8ecd2, #e6cd98); color: #18213b; font-weight: 700; border-color: #f3e0b5; border-bottom: 1px solid #b8955a;
+    transform: translateY(2px); margin-bottom: 2px; box-shadow: 0 2px 5px rgba(90,60,10,.35) inset, 0 0 0 1px rgba(184,149,90,.5); }
+  .tab.t-on[aria-selected="true"] { background: linear-gradient(180deg, #dcfce7, #a7e8bd); color: #14532d; border-color: #bbf7d0; border-bottom-color: #16a34a; }
+  .tab.t-off[aria-selected="true"] { background: linear-gradient(180deg, #fee2e2, #f6b4b4); color: #7f1d1d; border-color: #fecaca; border-bottom-color: #dc2626; }
+  .tab.t-rsv[aria-selected="true"] { background: linear-gradient(180deg, #fef9c3, #f3dd78); color: #713f12; border-color: #fef08a; border-bottom-color: #ca8a04; }
+  /* Structure: firmer cards with a clear edge and a heading band */
+  .card, .panel { border: 1px solid #dde2eb; border-top: 3px solid var(--lux-ink); box-shadow: 0 1px 0 #fff inset, 0 14px 30px -18px rgba(20,32,58,.35); }
+  .card h2 { font-size: 16px; font-weight: 700; }
+  .panel h3 { font-size: 15px; font-weight: 700; padding-bottom: 8px; border-bottom: 1px solid var(--lux-hair); }
+  .kpi { border: 1px solid #dde2eb; border-top-width: 4px; box-shadow: 0 1px 0 #fff inset, 0 12px 24px -16px rgba(20,32,58,.4); }
+  .kpi-v { font-weight: 800; }
+  .rec { border: 1px solid #dde2eb; box-shadow: 0 1px 0 #fff inset, 0 6px 14px -10px rgba(20,32,58,.35); }
+  .rec:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -14px rgba(20,32,58,.45); }
+  .recent th { font-weight: 700; color: var(--lux-ink); border-bottom: 2px solid #cfd6e3; }
+  .recent td { border-bottom: 1px solid #edf0f5; }
+  .mp-card { border-bottom-width: 4px; }
+  .mp-card:active { transform: translateY(2px); }
+  @media (prefers-reduced-motion: reduce) { .btn, .tab, .rec { transition: none; } .btn:active, .tab:active, .rec:hover { transform: none; } }
 
   /* ---------- phones: a compact header, the full title, readable buttons ---------- */
   @media (max-width: 520px) {
@@ -3910,7 +3971,7 @@ async function renderDash() {
   const all = span(plan);
   const fd = (iso) => iso ? fmtDay(iso) : "—";
   const tile = (v, l, c = "") => `<div class="kpi ${c}"><div class="kpi-v">${v}</div><div class="kpi-l">${t(l)}</div></div>`;
-  const dl = (id, label, show = true) => show ? `<button type="button" class="btn" data-dl="${id}">${t(label)}</button>` : "";
+  const dl = (id, label, show = true, cls = "") => show ? `<button type="button" class="btn ${cls}" data-dl="${id}">${t(label)}</button>` : "";
   box.innerHTML = `
     <div class="dash-head" style="flex-wrap:wrap"><h2>🎯 ${t("أهداف التعيين")}</h2>
       ${allKSA ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
@@ -3932,11 +3993,11 @@ async function renderDash() {
     </div>
     <div class="panel"><h3>⬇ ${t("سحب البيانات")}</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${dl("btnRRs", "⬇ RRs Database", can("export"))}
-        ${dl("audit", "🛡 سجل التدقيق (المستخدم والموقع والوقت)", owner)}
-        ${dl("pdf", "📄 PDF للكل", owner && recs.length > 0)}
-        ${dl("tgUp", "⬆ رفع ملف الأهداف", isAdmin() || can("target"))}
-        ${dl("tgDown", "⬇ الأهداف الحالية", isAdmin() || can("target"))}
+        ${dl("btnRRs", "⬇ RRs Database", can("export"), "green")}
+        ${dl("audit", "🛡 سجل التدقيق (المستخدم والموقع والوقت)", owner, "primary")}
+        ${dl("pdf", "📄 PDF للكل", owner && recs.length > 0, "red")}
+        ${dl("tgUp", "⬆ رفع ملف الأهداف", isAdmin() || can("target"), "gold")}
+        ${dl("tgDown", "⬇ الأهداف الحالية", isAdmin() || can("target"), "blue")}
       </div>
     </div>
     <div class="panel"><h3>📎 ${t("خطة العمل")}</h3>
@@ -4479,7 +4540,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.18";
+const APP_VERSION = "2.20";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
