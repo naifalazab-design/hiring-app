@@ -2057,7 +2057,7 @@ function showTab(name) {
   if (name === "list" || name === "off") listMode = name === "off" ? "off" : "on";
   $("#tab-list").hidden = name !== "list" && name !== "off";
   $("#tab-reserve").hidden = name !== "reserve";
-  if (name === "reserve") loadReserves();
+  if (name === "reserve") { renderReserves(); loadReserves(); }   // the list already here shows at once, then the fresh one
   $("#tab-devices").hidden = name !== "devices";
   $("#tab-staff").hidden = name !== "staff";
   if (name === "home") renderDash();
@@ -3407,18 +3407,31 @@ function askStopDate(r, preset) {
 }
 
 /* ---------------- dashboard ---------------- */
+let dashLoading = null;
+function dashFetch() {
+  return dashLoading ||= (async () => {
+    try {
+      const [e, tg, pl] = await Promise.all([
+        callFunction("device", { action: "employees" }),
+        callFunction("device", { action: "targets" }).catch(() => ({ targets: [] })),
+        callFunction("device", { action: "plan" }).catch(() => ({ plan: [] })),
+      ]);
+      dashCache = { at: Date.now(), recs: e.employees, targets: tg.targets || [], plan: pl.plan || [] };
+    } finally { dashLoading = null; }
+  })();
+}
+function dashRedraw() {
+  if (!$("#tab-home").hidden) renderDash();
+  if (!$("#tab-list").hidden) renderList();
+}
 let dashCache = { at: 0, recs: null };
 let dashRegion = "";   // "" = all regions
 async function dashRecords() {
   if (!canSeeAll() && !can("dash") && !can("export")) return { scope: "local", recs: await allRecords() };
-  if (!dashCache.recs || Date.now() - dashCache.at > 60000) {
-    const [e, tg, pl] = await Promise.all([
-      callFunction("device", { action: "employees" }),
-      callFunction("device", { action: "targets" }).catch(() => ({ targets: [] })),
-      callFunction("device", { action: "plan" }).catch(() => ({ plan: [] })),
-    ]);
-    dashCache = { at: Date.now(), recs: e.employees, targets: tg.targets || [], plan: pl.plan || [] };
-  }
+  // Pages open at once: when a copy is already here it is shown straight away and the fresh one is fetched
+  // behind it (the open page is then redrawn). Only the very first load waits for the server.
+  if (!dashCache.recs) await dashFetch();
+  else if (Date.now() - dashCache.at > 60000) dashFetch().then(dashRedraw, () => {});
   return { scope: "all", recs: dashCache.recs, targets: dashCache.targets, plan: dashCache.plan };
 }
 // ===== Seasonal headcount plan (launch waves) =====
@@ -4451,7 +4464,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.16";
+const APP_VERSION = "2.17";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
@@ -4515,6 +4528,7 @@ if (!isAdmin() && getSetting("role") !== "manager") await slimLocal();   // norm
 updateCount();
 renderGate();
 checkAccess();
+if ((isAdmin() || access === "approved") && (canSeeAll() || can("dash") || can("export"))) dashFetch().then(dashRedraw, () => {});   // the home page and lists are ready before they are opened
 loadReserves().catch(() => {});   // the reserve count on its tab: asked at once (was after 2.5 s)
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadReserves().catch(() => {}); });   // fresh again when the app comes back
 // Opened from an employee card's QR code: show that hire's Iqama and bank photos.
