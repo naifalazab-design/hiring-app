@@ -2455,8 +2455,11 @@ async function loadReserves() {
   try { reserves = (await callFunction("save", { action: "reserves" })).reserves || []; }
   catch (e) { box.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; return; }
   $("#reserveCount").textContent = $("#reserveCount2").textContent = reserves.length;
+  try { localStorage.setItem("reserveCountLast", String(reserves.length)); } catch {}
   renderReserves();
 }
+// The last known count shows at once when the app opens (not 0), then the server's count replaces it.
+{ const n = localStorage.getItem("reserveCountLast"); if (/^\d+$/.test(n || "")) $("#reserveCount").textContent = $("#reserveCount2").textContent = n; }
 function renderReserves() {
   const q = $("#reserveSearch").value.trim().toLowerCase();
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
@@ -4448,7 +4451,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.15";
+const APP_VERSION = "2.16";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
@@ -4512,7 +4515,8 @@ if (!isAdmin() && getSetting("role") !== "manager") await slimLocal();   // norm
 updateCount();
 renderGate();
 checkAccess();
-setTimeout(() => loadReserves().catch(() => {}), 2500);   // the reserve count on its tab
+loadReserves().catch(() => {});   // the reserve count on its tab: asked at once (was after 2.5 s)
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadReserves().catch(() => {}); });   // fresh again when the app comes back
 // Opened from an employee card's QR code: show that hire's Iqama and bank photos.
 setTimeout(syncLocal, 2500);   // drop stale copies of hires the server no longer has
 { const d = new URLSearchParams(location.search).get("doc"); if (d && /^[0-9a-f-]{36}$/i.test(d)) setTimeout(() => openDocs(d), 400); }
