@@ -1611,7 +1611,7 @@ const EN = {
   "المملكة": "KSA",
   "الدفعات": "Hiring waves",
   "{n} دفعة · {m} موظف": "{n} waves · {m} people",
-  "الدفعة {n}": "Wave {n}",
+  "الدفعة {n}": "Batch {n}",
   "قادمة": "Upcoming",
   "انتهت": "Ended",
   "جارية الآن": "Running now",
@@ -1624,6 +1624,10 @@ const EN = {
   "✓ اكتمل": "✓ Complete",
   "المدن والانطلاقات": "Cities and launches",
   "{c} مدينة · {m} موظف": "{c} cities · {m} people",
+  "المرحلة {n}": "Phase {n}",
+  "المدن والدفعات": "Cities and batches",
+  "{l} دفعة": "{l} batches",
+  "{b} مرحلة · {l} دفعة": "{b} phases · {l} batches",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -4330,7 +4334,7 @@ async function renderDash() {
           <text x="50" y="62" class="rg-lab">${t("الهدف")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
         <div class="rg-name">${escapeHtml(g.name)} <span class="rg-pctb">${Pr}%</span></div>
         ${g.rc ? (() => { const ps = (d.plan || []).filter(p => p.region === g.rc); const nb = new Set(ps.map(p => p.batch || "")).size, nl = new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`)).size;
-          return ps.length ? `<div class="rg-plan">${t("{b} دفعة · {l} انطلاقة", { b: nb, l: nl })}</div>` : ""; })() : ""}
+          return ps.length ? `<div class="rg-plan">${t("{b} مرحلة · {l} دفعة", { b: nb, l: nl })}</div>` : ""; })() : ""}
         <div class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${g.Z}</b></div>
         ${g.total ? `<div class="rg-sum"><span>${t("المتبقي")} <b>${Math.max(0, g.T - g.A)}</b></span><span class="rg-stop">${t("موقوفون")} <b>${g.S}</b></span></div>` : ""}
       </div>`; }).join("")}</div>
@@ -4351,7 +4355,7 @@ async function renderDash() {
       const ring = (l, i) => {
         const st = today < l.sd ? "next" : l.ed && today > l.ed ? "done" : "live", full = l.T > 0 && l.A >= l.T, P = pctOf(l.A, l.T), len = Math.min(100, P) / 100 * C;
         return `<div class="rg-ring wave-${st}${full ? " wave-full" : ""}" title="${fd(l.sd)} – ${fd(l.ed)}">
-          <div class="wave-top"><b>${t("الانطلاقة {n}", { n: i })}${l.bt ? ` <span class="pill">${escapeHtml(l.bt)}</span>` : ""}</b><span class="wave-st">${full ? t("✓ اكتمل") : t(st === "next" ? "قادمة" : st === "done" ? "انتهت" : "جارية الآن")}</span></div>
+          <div class="wave-top"><b>${t("الدفعة {n}", { n: i })}${l.bt ? ` <span class="pill" title="${escapeHtml(l.bt)}">${t("المرحلة {n}", { n: escapeHtml(l.bt.replace(/^\D+/, "") || l.bt) })}</span>` : ""}</b><span class="wave-st">${full ? t("✓ اكتمل") : t(st === "next" ? "قادمة" : st === "done" ? "انتهت" : "جارية الآن")}</span></div>
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
             <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${l.A}</text>
             <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
@@ -4359,8 +4363,8 @@ async function renderDash() {
           <div class="wave-d">${fd(l.sd)} ${lang === "en" ? "→" : "←"} ${fd(l.ed)} <span class="rg-pctb">${P}%</span></div>
           ${l.ch.length ? `<div class="wave-c"><span>${escapeHtml(l.ch.join(" / "))}</span></div>` : ""}
         </div>`; };
-      return `<div class="panel"><h3>🗓 ${t("المدن والانطلاقات")} <small class="small">${t("{c} مدينة · {m} موظف", { c: cities.length, m: cities.reduce((x, c) => x + c.T, 0) })}</small></h3>
-        <div class="city-grid">${cities.map(c => `<div class="batch city-card"><div class="batch-h"><b>📍 ${escapeHtml(c.name)}</b> <span class="small">${t("{l} انطلاقة", { l: c.L.length })} · ${c.A} / ${c.T} · ${pctOf(c.A, c.T)}%</span>${c.Z ? ` <span class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${c.Z}</b></span>` : ""}</div>
+      return `<div class="panel"><h3>🗓 ${t("المدن والدفعات")} <small class="small">${t("{c} مدينة · {m} موظف", { c: cities.length, m: cities.reduce((x, c) => x + c.T, 0) })}</small></h3>
+        <div class="city-grid">${cities.map(c => `<div class="batch city-card"><div class="batch-h"><b>📍 ${escapeHtml(c.name)}</b> <span class="small">${t("{l} دفعة", { l: c.L.length })} · ${c.A} / ${c.T} · ${pctOf(c.A, c.T)}%</span>${c.Z ? ` <span class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${c.Z}</b></span>` : ""}</div>
             <div class="rg-rings rg-cities">${c.L.map((l, i) => ring(l, i + 1)).join("")}</div></div>`).join("")}</div>
       </div>`; })() : ""}
     <!-- Owner 2026-12-24: the long table (by region / by city) was removed: everything is rings now. -->
@@ -4915,7 +4919,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.32";
+const APP_VERSION = "2.33";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
