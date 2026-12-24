@@ -1704,6 +1704,9 @@ const EN = {
   "من {a} إلى {b}": "From {a} to {b}",
   "هدف الأسبوع": "Week's target",
   "هدف الشهر": "Month's target",
+  "من": "From",
+  "إلى": "To",
+  "هدف الفترة": "Period target",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -4448,7 +4451,8 @@ const isYes = (v) => v === true || v === "yes";
 // Owner 2026-12-24: the period filter: a day (default today, every time the page opens), a week, a month, or one batch.
 // Day: the target is what the plan asks for that day and the achieved are those at work that day. Week / month: the
 // batches starting in it and the hires who started in it. Batch: that batch's number and the hires counted for it.
-let dashMode = "day", dashDay = "";   // "" = today; not kept, so opening the app always shows today
+let dashMode = "day", dashDay = "", dashDayTo = "";   // "" = today; not kept, so opening the app always shows today
+// Owner 2026-12-24: in "day" the owner may pick a from–to range too; a range counts like a week (batches starting in it).
 async function renderDash() {
   if (!can("dash")) { $("#dash").innerHTML = ""; return; }
   const box = $("#dash");
@@ -4465,7 +4469,8 @@ async function renderDash() {
   const iso = (dt) => dt.toLocaleDateString("en-CA");
   const dD = new Date(day + "T12:00:00");
   const bsd = dashMode.startsWith("b:") ? dashMode.slice(2) : "";
-  let from = "2026-12-01", to = day;
+  const dayTo = dashDayTo && dashDayTo > day ? dashDayTo : day, isRange = dashMode === "day" && dayTo !== day;
+  let from = isRange ? day : "2026-12-01", to = dayTo;
   if (dashMode === "week") { const s0 = new Date(dD); s0.setDate(dD.getDate() - dD.getDay()); const e0 = new Date(s0); e0.setDate(s0.getDate() + 6); from = iso(s0); to = iso(e0); }
   if (dashMode === "month") { from = day.slice(0, 7) + "-01"; to = iso(new Date(dD.getFullYear(), dD.getMonth() + 1, 0, 12)); }
   const inReg = (x) => !reg || x.region === reg;
@@ -4484,7 +4489,7 @@ async function renderDash() {
   const sumReq = (xs) => xs.reduce((n, p) => n + (p.required || 0), 0);
   const dayT = (ps, full) => !ps.length ? full
     : bsd ? sumReq(ps.filter(p => p.start_date === bsd))
-    : dashMode === "day" ? sumReq(ps.filter(p => p.start_date && p.start_date <= day && (!p.end_date || p.end_date >= day)))
+    : dashMode === "day" && !isRange ? sumReq(ps.filter(p => p.start_date && p.start_date <= day && (!p.end_date || p.end_date >= day)))
     : sumReq(ps.filter(p => p.start_date && p.start_date >= from && p.start_date <= to));
   // In batch mode the achieved are the hires counted for that batch (after moves), else those on duty in the period.
   const dayA = (ps, hs, dflt) => bsd && ps.length ? planCities(ps, hs).flatMap(c => c.L).filter(l => l.sd === bsd).reduce((n, l) => n + l.A, 0) : dflt;
@@ -4514,9 +4519,12 @@ async function renderDash() {
         <option value="month"${dashMode === "month" ? " selected" : ""}>${t("شهر")}</option>
         ${bdates.map((b, i) => `<option value="b:${b}"${dashMode === "b:" + b ? " selected" : ""}>${t("الدفعة {n}", { n: i + 1 })} · ${fmtDay(b)}</option>`).join("")}
       </select></label>
-      ${bsd ? "" : `<label style="flex:1;min-width:160px">${t(dashMode === "day" ? "اليوم" : dashMode === "week" ? "الأسبوع اللي فيه" : "الشهر اللي فيه")}<input type="date" id="dashDay" value="${day}" min="2026-12-01" max="2027-03-31"></label>`}
-      ${dashDay && dashDay !== todayISO() || dashMode !== "day" ? `<button type="button" class="btn" id="dashToday">${t("↺ اليوم")}</button>` : ""}
-      <div class="small" style="flex-basis:100%;margin:0">📅 ${dashMode === "day" ? t("الوضع يوم {d}", { d: fmtDay(day) }) : t("من {a} إلى {b}", { a: fmtDay(from), b: fmtDay(to) })}</div>
+      ${bsd ? "" : dashMode === "day"
+        ? `<label style="flex:1;min-width:140px">${t("من")}<input type="date" id="dashDay" value="${day}" min="2026-12-01" max="2027-03-31"></label>
+           <label style="flex:1;min-width:140px">${t("إلى")}<input type="date" id="dashDayTo" value="${dayTo}" min="${day}" max="2027-03-31"></label>`
+        : `<label style="flex:1;min-width:160px">${t(dashMode === "week" ? "الأسبوع اللي فيه" : "الشهر اللي فيه")}<input type="date" id="dashDay" value="${day}" min="2026-12-01" max="2027-03-31"></label>`}
+      ${dashDay && dashDay !== todayISO() || dashDayTo || dashMode !== "day" ? `<button type="button" class="btn" id="dashToday">${t("↺ اليوم")}</button>` : ""}
+      <div class="small" style="flex-basis:100%;margin:0">📅 ${dashMode === "day" && !isRange ? t("الوضع يوم {d}", { d: fmtDay(day) }) : t("من {a} إلى {b}", { a: fmtDay(from), b: fmtDay(to) })}</div>
       ${all.b ? `<div class="small" style="flex-basis:100%;margin:0">🚀 ${t("الخطة")}: ${t("البداية")} <b>${fd(all.b)}</b> · ${t("النهاية")} <b>${fd(all.e)}</b></div>` : ""}
     </div>
     <!-- Owner 2026-12-24: the number tiles were replaced by the KSA ring (first ring below). -->
@@ -4532,7 +4540,7 @@ async function renderDash() {
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
           <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${g.A}</text>
           <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
-          <text x="50" y="62" class="rg-lab">${t(bsd ? "المطلوب" : dashMode === "week" ? "هدف الأسبوع" : dashMode === "month" ? "هدف الشهر" : "هدف اليوم")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
+          <text x="50" y="62" class="rg-lab">${t(bsd ? "المطلوب" : dashMode === "week" ? "هدف الأسبوع" : dashMode === "month" ? "هدف الشهر" : isRange ? "هدف الفترة" : "هدف اليوم")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
         <div class="rg-name">${escapeHtml(g.name)} <span class="rg-pctb">${Pr}%</span></div>
         ${g.full != null && g.full !== g.T ? `<div class="rg-full">${t("الهدف الكلي {n}", { n: g.full })}</div>` : ""}
         ${g.rc ? (() => { const ps = (d.plan || []).filter(p => p.region === g.rc); const nb = new Set(ps.map(p => p.batch || "")).size, nl = new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`)).size;
@@ -4591,8 +4599,9 @@ async function renderDash() {
   const back = box.querySelector("#dashBack");
   if (back) back.onclick = () => { if (navStack.length && navStack[navStack.length - 1].tab === "home") return goBack(); dashRegion = ""; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   box.querySelector("#dashMode").onchange = (e) => { dashMode = e.target.value; renderDash(); };
-  const dday = box.querySelector("#dashDay"); if (dday) dday.onchange = (e) => { dashDay = e.target.value || ""; renderDash(); };
-  const dtoday = box.querySelector("#dashToday"); if (dtoday) dtoday.onclick = () => { dashMode = "day"; dashDay = ""; renderDash(); };
+  const dday = box.querySelector("#dashDay"); if (dday) dday.onchange = (e) => { dashDay = e.target.value || ""; if (dashDayTo && dashDayTo < (dashDay || todayISO())) dashDayTo = ""; renderDash(); };
+  const ddayTo = box.querySelector("#dashDayTo"); if (ddayTo) ddayTo.onchange = (e) => { dashDayTo = e.target.value || ""; renderDash(); };
+  const dtoday = box.querySelector("#dashToday"); if (dtoday) dtoday.onclick = () => { dashMode = "day"; dashDay = ""; dashDayTo = ""; renderDash(); };
   box.querySelectorAll("tr[data-reg], .rg-ring[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
     if (ev.type === "keydown" && ev.key !== "Enter") return;
     navPush(); dashRegion = el.dataset.reg; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5118,7 +5127,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.39";
+const APP_VERSION = "2.40";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
