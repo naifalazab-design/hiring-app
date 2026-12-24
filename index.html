@@ -405,6 +405,25 @@
   .rg-ring.wave-red .rg-arc { stroke: #d92d20; } .rg-ring.wave-red .wave-st { background: #d92d20; color: #fff; }
   .rg-ring.wave-warn { border-color: #f0b429 !important; background: #fffbf2; }
   .city-card.city-red { border-color: #f5b5b0 !important; background: linear-gradient(180deg, #fffafa, #fdf1f1); }
+  .now-line input[type=date] { width: auto; display: inline-block; padding: 4px 8px; margin: 0 4px; font-size: 13.5px; }
+  .now-line .btn.sm { padding: 4px 10px; margin-inline-start: 4px; }
+  .mv-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .mv { background: var(--card); border: 1px solid #dde2eb; border-top: 4px solid #94a3b8; border-radius: 14px; padding: 10px 14px; }
+  .mv summary { list-style: none; cursor: pointer; } .mv summary::-webkit-details-marker { display: none; }
+  .mv span { display: block; font-size: 13px; color: #4c5568; font-weight: 600; }
+  .mv b { display: block; font: 800 26px var(--display); color: var(--lux-ink); } .mv b small { font-size: 14px; color: #6b7388; font-weight: 600; }
+  .mv > small, .mv summary > small { display: block; font-size: 12px; color: #6b7388; }
+  .mv ul { margin: 8px 0 0; padding-inline-start: 18px; font-size: 13px; max-height: 240px; overflow: auto; } .mv li small { color: #6b7388; }
+  .mv-in { border-top-color: #2f7a55; } .mv-in b { color: #2f7a55; } .mv-out { border-top-color: #d92d20; } .mv-out b { color: #b42318; }
+  .mv-net { border-top-color: var(--lux-gold); } .mv-bud { border-top-color: #2b6cb0; } .mv-bud.mv-over { border-top-color: #9333ea; background: #fcf8ff; } .mv-over b { color: #6b21a8; }
+  .pv { width: 100%; height: auto; display: block; }
+  .pv-grid { stroke: #e6e9f0; stroke-width: 1; } .pv-ax { font-size: 11px; fill: #6b7388; font-family: var(--body, inherit); }
+  .pv-l { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .pv-lp { stroke: #1a4a85; } .pv-la { stroke: #2f7a55; }
+  .pv-today { stroke: #c9a227; stroke-width: 1.5; stroke-dasharray: 4 3; } .pv-tl { fill: #8c7142; font-weight: 700; }
+  .pv-dot { fill: #2f7a55; stroke: #fff; stroke-width: 2; } .pv-val { font-size: 12px; font-weight: 700; fill: #1f2a44; }
+  .pv-hit { fill: transparent; } .pv-hit:hover { fill: rgba(26,74,133,.06); }
+  .pv-legend { display: flex; gap: 16px; font-size: 13px; color: #3a4560; margin-bottom: 6px; } .pv-legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-inline-end: 6px; }
+  .pv-plan { background: #1a4a85; } .pv-act { background: #2f7a55; }
   .city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
   .city-card { margin: 0 !important; border: 1px solid #dde2eb !important; border-radius: 16px; padding: 12px !important; background: linear-gradient(180deg, #fbfcfe, #f3f5fa); }
   .city-card .rg-rings.rg-cities { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -422,7 +441,11 @@
   /* Owner 2026-12-24: every place to attach a file (ID, bank, Iqama, plan, targets) is light green. */
   .drop { background: #eefaf2 !important; border-color: #8fd1a8 !important; color: #1f6b45 !important; }
   .drop:hover { background: #e0f5e8 !important; border-color: #2f7a55 !important; }
-  .btn.attach, .btn[data-pick] { background: linear-gradient(180deg, #f1fbf5, #dcf3e5) !important; color: #1f6b45 !important; border-color: #9fd7b6 !important; border-bottom-color: #6fbf91 !important; }
+  /* Owner 2026-12-24: under each photo box, three colours: camera blue, gallery gold, PDF red (only the box itself is green). */
+  .btn[data-src=camera] { background: linear-gradient(180deg, #3b6fb8, #1a4a85) !important; color: #fff !important; border-color: #153c6d !important; border-bottom-color: #0e2a4d !important; }
+  .btn[data-src=gallery] { background: linear-gradient(180deg, #f6d77a, #e0b23a) !important; color: #3b2a00 !important; border-color: #c39424 !important; border-bottom-color: #9a7414 !important; }
+  .btn[data-src=pdf] { background: linear-gradient(180deg, #e25b55, #c0392b) !important; color: #fff !important; border-color: #9e2b20 !important; border-bottom-color: #7a1f17 !important; }
+  .btn.attach { background: linear-gradient(180deg, #f1fbf5, #dcf3e5) !important; color: #1f6b45 !important; border-color: #9fd7b6 !important; border-bottom-color: #6fbf91 !important; }
   .rg-full { display: inline-block; font-size: 12.5px; color: #3a4560; background: #eef1f6; border: 1px solid #dde2eb; border-radius: 8px; padding: 1px 10px; margin-top: 4px; }
   .rg-full b { font-size: 14px; } .rg-total .rg-full { color: #f6e7c6; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); }
   .now-line { margin: 0 0 12px; padding: 8px 14px; border-radius: 12px; background: #f6f8fc; border: 1px solid #e3e7ef; font-size: 13.5px; color: #3a4560; }
@@ -1730,6 +1753,20 @@ const EN = {
   "كل الموسم · على رأس العمل اليوم {d}": "Whole season · at work today {d}",
   "{n} موظف": "{n} people",
   "الوضع الآن": "Status now",
+  "الوضع يوم": "Status on",
+  "التاريخ": "Date",
+  "دخلوا": "Joined",
+  "طلعوا": "Left",
+  "أمس": "Yesterday",
+  "الصافي": "Net",
+  "الميزانية (أيام عمل)": "Budget (work-days)",
+  "يوم عمل = موظف واحد ليوم واحد": "One work-day = one person for one day",
+  "زيادة {n} يوم عمل على الخطة لين اليوم": "{n} work-days over the plan to date",
+  "{p}% من المخطط لين اليوم": "{p}% of the plan to date",
+  "الموسم {n}": "season {n}",
+  "الخطة مقابل الفعلي": "Plan vs actual",
+  "المطلوب كل يوم حسب الخطة، واللي على رأس العمل فعلاً": "Required each day by the plan, and those actually at work",
+  "المطلوب حسب الخطة": "Required by the plan",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -1930,8 +1967,8 @@ dtAll();
 // Owner 2026-12-24: the plan city by city, each batch (a start date within a phase) with its headcount, its hires and an
 // alert: red when it has started (or ended) short of its number, orange when it starts within 7 days still short.
 // A hire counts for the latest batch of its city that started on or before its start date (or the city's first batch).
-function planCities(planRows, hires) {
-  const today = todayISO(), soon = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-CA");
+function planCities(planRows, hires, asOf = dashAsOf()) {
+  const today = asOf, addD = (iso, n) => { const x = new Date(iso + "T12:00:00"); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); }, soon = addD(today, 7);
   return [...new Set(planRows.map(p => p.district || ""))].map(dc => {
     const ps = planRows.filter(p => (p.district || "") === dc && p.start_date);
     const L = [...new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`))].map(k => { const [bt, sd] = k.split("|"); const xs = ps.filter(p => (p.batch || "") === bt && p.start_date === sd);
@@ -1940,7 +1977,7 @@ function planCities(planRows, hires) {
     // Each active hire fills the earliest batch of its city that had started by its start date, was not over yet and still
     // had room; when all of them are full it goes to the latest one that had started (and shows there as surplus).
     for (const l of L) l.hs = [];
-    const act = hires.filter(r => r.start_date && !r.stop_date && (r.district || "") === dc)
+    const act = hires.filter(r => r.start_date && r.start_date <= today && (!r.stop_date || r.stop_date > today) && (r.district || "") === dc)
       .sort((x, y) => x.start_date.localeCompare(y.start_date) || (x.created_at || "").localeCompare(y.created_at || ""));
     for (const h of act) {
       const open = L.filter(x => x.sd <= h.start_date && (!x.ed || x.ed >= h.start_date));
@@ -1951,7 +1988,7 @@ function planCities(planRows, hires) {
     // Owner 2026-12-24: when a batch is over, its people first move on to a batch of the same city that is still running and
     // has room (the latest to start move, the earliest go); only the rest are to be terminated. On a batch's last day the
     // same is shown ahead: how many will move on tomorrow and how many go.
-    const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString("en-CA");
+    const tomorrow = addD(today, 1);
     const carry = (from, ok, keep, key = "inn") => {
       const room = () => L.filter(x => x !== from && ok(x) && keep(x) < x.T);
       const stay = [...from.hs], moved = [];
@@ -4504,6 +4541,8 @@ const isYes = (v) => v === true || v === "yes";
 // Owner 2026-12-24: the period filter: a day (default today, every time the page opens), a week, a month, or one batch.
 // Day: the target is what the plan asks for that day and the achieved are those at work that day. Week / month: the
 // batches starting in it and the hires who started in it. Batch: that batch's number and the hires counted for it.
+// Owner 2026-12-24: one date to look at (today by default; back to today every time the page opens).
+const dashAsOf = () => dashDay || todayISO();
 let dashMode = "day", dashDay = "", dashDayTo = "";   // "" = today; not kept, so opening the app always shows today
 // Owner 2026-12-24: in "day" the owner may pick a from–to range too; a range counts like a week (batches starting in it).
 async function renderDash() {
@@ -4518,9 +4557,9 @@ async function renderDash() {
   const owner = isAdmin() && d.scope === "all";
   const allKSA = (isAdmin() || isKingdom()) && d.scope === "all";   // may pick any region
   const reg = allKSA ? dashRegion : (d.scope === "all" ? getSetting("region") || "" : "");
-  dashMode = "day"; dashDay = ""; dashDayTo = "";   // always this moment
+  dashMode = "day"; dashDayTo = "";
   try { sessionStorage.setItem("dashRegion", dashRegion || ""); } catch {}
-  const day = todayISO();
+  const day = dashAsOf();
   const iso = (dt) => dt.toLocaleDateString("en-CA");
   const dD = new Date(day + "T12:00:00");
   const bsd = dashMode.startsWith("b:") ? dashMode.slice(2) : "";
@@ -4570,7 +4609,30 @@ async function renderDash() {
         : reg ? `<span class="pill gold">📍 ${escapeHtml(regionName(reg))}</span>` : ""}
     </div>
     <!-- Owner 2026-12-24: the "show by" filter was removed: the page always shows this moment (today's target and the season total). -->
-    <div class="now-line">🕒 ${t("الوضع الآن")}: <b>${fmtDay(todayISO())}</b> · ${new Date().toLocaleTimeString(lang === "en" ? "en-GB" : "ar-SA-u-nu-latn", { hour: "2-digit", minute: "2-digit" })}${all.b ? ` · 🚀 ${t("الخطة")}: ${fd(all.b)} ${lang === "en" ? "→" : "←"} ${fd(all.e)}` : ""}</div>
+    <div class="now-line">🕒 ${day === todayISO() ? t("الوضع الآن") : t("الوضع يوم")}: <input type="date" id="dashAsOf" value="${day}" min="2026-12-01" max="2027-03-31" aria-label="${t("التاريخ")}">
+      ${day === todayISO() ? new Date().toLocaleTimeString(lang === "en" ? "en-GB" : "ar-SA-u-nu-latn", { hour: "2-digit", minute: "2-digit" }) : `<button type="button" class="btn sm" id="dashToday">${t("↺ اليوم")}</button>`}
+      ${all.b ? ` · 🚀 ${t("الخطة")}: ${fd(all.b)} ${lang === "en" ? "→" : "←"} ${fd(all.e)}` : ""}</div>
+    ${(() => {
+      // Owner 2026-12-24: the day's movement (joined, left, net, and yesterday's), and the budget in work-days, from the plan.
+      const addD = (iso, n) => { const x = new Date(iso + "T12:00:00"); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
+      const yd = addD(day, -1);
+      const inn = recs.filter(r => r.start_date === day), out = recs.filter(r => r.stop_date === day);
+      const innY = recs.filter(r => r.start_date === yd).length, outY = recs.filter(r => r.stop_date === yd).length;
+      const days = (a, b) => a > b ? 0 : Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+      const pSeason = plan.reduce((n, p) => n + (p.required || 0) * days(p.start_date, p.end_date || p.start_date), 0);
+      const pToDate = plan.reduce((n, p) => n + (p.required || 0) * days(p.start_date, (p.end_date || p.start_date) < day ? (p.end_date || p.start_date) : day), 0);
+      const used = recs.reduce((n, r) => { if (!r.start_date) return n; const last = r.stop_date ? addD(r.stop_date, -1) : day; return n + days(r.start_date, last < day ? last : day); }, 0);
+      const bP = pctOf(used, pToDate), over = used - pToDate;
+      const who = (h) => escapeHtml((lang === "en" ? h.name_en || h.name_ar : h.name_ar || h.name_en) || h.route_no || "");
+      const where = (h) => escapeHtml([regionName(h.region), districtName(h.district)].filter(Boolean).join(" · "));
+      const list = (xs) => xs.length ? `<ul>${xs.slice(0, 30).map(h => `<li><b>${who(h)}</b> <small>${where(h)}</small></li>`).join("")}</ul>${xs.length > 30 ? `<div class="small">${t("و{n} غيرهم", { n: xs.length - 30 })}</div>` : ""}` : `<div class="small">✓ ${t("لا يوجد")}</div>`;
+      return `<div class="mv-row">
+        <details class="mv mv-in"><summary><span>${t("دخلوا")}</span><b>+${inn.length}</b><small>${t("أمس")} +${innY}</small></summary>${list(inn)}</details>
+        <details class="mv mv-out"><summary><span>${t("طلعوا")}</span><b>−${out.length}</b><small>${t("أمس")} −${outY}</small></summary>${list(out)}</details>
+        <div class="mv mv-net"><span>${t("الصافي")}</span><b>${inn.length - out.length >= 0 ? "+" : "−"}${Math.abs(inn.length - out.length)}</b><small>${t("أمس")} ${innY - outY >= 0 ? "+" : "−"}${Math.abs(innY - outY)}</small></div>
+        ${plan.length ? `<div class="mv mv-bud${over > 0 ? " mv-over" : ""}" title="${t("يوم عمل = موظف واحد ليوم واحد")}"><span>${t("الميزانية (أيام عمل)")}</span><b>${used.toLocaleString("en")} <small>/ ${pToDate.toLocaleString("en")}</small></b>
+          <small>${over > 0 ? t("زيادة {n} يوم عمل على الخطة لين اليوم", { n: over.toLocaleString("en") }) : t("{p}% من المخطط لين اليوم", { p: bP })} · ${t("الموسم {n}", { n: pSeason.toLocaleString("en") })}</small></div>` : ""}
+      </div>`; })()}
     <!-- Owner 2026-12-24: the number tiles were replaced by the KSA ring (first ring below). -->
     <div class="rg-rings${reg ? " rg-cities" : ""}">${[{ name: reg ? regionName(reg) : t("المملكة"), A: dayA(plan, recs, A), T: dayT(plan, T), full: T, Z: rsvAll.length, S, attrs: "", total: true }, ...(reg
       ? rows.map(r => ({ name: r.name, A: dayA(r.ps, recs.filter(h => !r.dc || h.district === r.dc), r.a), T: dayT(r.ps, r.T), full: r.T, Z: r.rsv, attrs: "" }))
@@ -4594,6 +4656,31 @@ async function renderDash() {
         ${g.total ? `<div class="rg-sum"><span>${t("المتبقي")} <b>${Math.max(0, g.T - g.A)}</b></span><span class="rg-stop">${t("موقوفون")} <b>${g.S}</b></span></div>` : ""}
       </div>`; }).join("")}</div>
     ${followUpPanel(reg ? planCities(plan, recs) : REGIONS.flatMap(([rc]) => planCities((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc)).map(c => ({ ...c, rc }))), reg ? regionName(reg) : t("المملكة"))}
+    ${plan.length ? (() => {
+      // Owner 2026-12-24: the plan against the actual, day by day over the season: what the plan asks for each day and how
+      // many were at work that day (up to the date shown). The gap between the two lines is the rise and fall to manage.
+      const addD = (iso, n) => { const x = new Date(iso + "T12:00:00"); x.setDate(x.getDate() + n); return x.toLocaleDateString("en-CA"); };
+      const s0 = plan.map(p => p.start_date).filter(Boolean).sort()[0], e0 = plan.map(p => p.end_date || p.start_date).filter(Boolean).sort().pop();
+      const ds = []; for (let x = addD(s0, -3); x <= addD(e0, 3); x = addD(x, 1)) ds.push(x);
+      const req = ds.map(x => plan.reduce((n, p) => n + (p.start_date <= x && (p.end_date || p.start_date) >= x ? p.required || 0 : 0), 0));
+      const act = ds.map(x => x > day ? null : recs.filter(r => r.start_date && r.start_date <= x && (!r.stop_date || r.stop_date > x)).length);
+      const W = 820, H = 230, L = 44, R = 16, T = 14, B = 30, max = Math.max(10, ...req, ...act.filter(v => v != null));
+      const X = (i) => L + i * (W - L - R) / Math.max(1, ds.length - 1), Y = (v) => T + (H - T - B) * (1 - v / max);
+      const path = (vs) => vs.map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean).map((pt, i) => (i ? "L" : "M") + pt).join(" ");
+      const ti = ds.indexOf(day), ticks = [0, Math.round(max / 2), max];
+      const months = ds.map((x, i) => [x, i]).filter(([x], i) => x.endsWith("-01") || x.endsWith("-15"));
+      const lastA = act.reduce((k, v, i) => v != null ? i : k, -1);
+      return `<div class="panel"><h3>📈 ${t("الخطة مقابل الفعلي")} <small class="small">${t("المطلوب كل يوم حسب الخطة، واللي على رأس العمل فعلاً")}</small></h3>
+        <div class="pv-legend"><span><i class="pv-plan"></i>${t("المطلوب حسب الخطة")}</span><span><i class="pv-act"></i>${t("على رأس العمل")}</span></div>
+        <svg class="pv" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t("الخطة مقابل الفعلي")}" direction="ltr">
+          ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="pv-grid"/><text x="${L - 6}" y="${Y(v) + 4}" class="pv-ax" text-anchor="end">${v}</text>`).join("")}
+          ${months.map(([x, i]) => `<text x="${X(i)}" y="${H - 10}" class="pv-ax" text-anchor="middle">${fmtDay(x)}</text>`).join("")}
+          ${ti >= 0 ? `<line x1="${X(ti)}" x2="${X(ti)}" y1="${T}" y2="${H - B}" class="pv-today"/><text x="${X(ti)}" y="${T + 10}" class="pv-ax pv-tl" text-anchor="middle">${t(day === todayISO() ? "اليوم" : "التاريخ")}</text>` : ""}
+          <path d="${path(req)}" class="pv-l pv-lp"/>
+          <path d="${path(act)}" class="pv-l pv-la"/>
+          ${lastA >= 0 ? `<circle cx="${X(lastA)}" cy="${Y(act[lastA])}" r="4.5" class="pv-dot"/><text x="${X(lastA) + 8}" y="${Y(act[lastA]) - 8}" class="pv-val">${act[lastA]}</text>` : ""}
+          ${ds.map((x, i) => `<rect x="${(X(i) - (W - L - R) / ds.length / 2).toFixed(1)}" y="${T}" width="${((W - L - R) / ds.length).toFixed(1)}" height="${H - T - B}" class="pv-hit"><title>${fmtDay(x)} — ${t("المطلوب حسب الخطة")}: ${req[i]}${act[i] != null ? " · " + t("على رأس العمل") + ": " + act[i] : ""}</title></rect>`).join("")}
+        </svg></div>`; })() : ""}
     ${reg && plan.length ? (() => {
       // Owner 2026-12-24: inside a region, the plan city by city: each city with a ring per launch (batch + start date):
       // required, hired for it, dates and status. A hire counts for the latest launch of its city that started on or
@@ -4646,6 +4733,7 @@ async function renderDash() {
   const dday = box.querySelector("#dashDay"); if (dday) dday.onchange = (e) => { dashDay = e.target.value || ""; if (dashDayTo && dashDayTo < (dashDay || todayISO())) dashDayTo = ""; renderDash(); };
   const ddayTo = box.querySelector("#dashDayTo"); if (ddayTo) ddayTo.onchange = (e) => { dashDayTo = e.target.value || ""; renderDash(); };
   const dtoday = box.querySelector("#dashToday"); if (dtoday) dtoday.onclick = () => { dashMode = "day"; dashDay = ""; dashDayTo = ""; renderDash(); };
+  const dasof = box.querySelector("#dashAsOf"); if (dasof) dasof.onchange = (e) => { dashDay = e.target.value && e.target.value !== todayISO() ? e.target.value : ""; renderDash(); };
   box.querySelectorAll("tr[data-reg], .rg-ring[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
     if (ev.type === "keydown" && ev.key !== "Enter") return;
     navPush(); dashRegion = el.dataset.reg; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5171,7 +5259,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.44";
+const APP_VERSION = "2.45";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
