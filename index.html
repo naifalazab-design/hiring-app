@@ -363,6 +363,16 @@
   .tab[aria-selected="true"] { background: transparent; color: #fff; box-shadow: none; border-bottom-color: var(--gold); font-weight: 600; }
   /* Owner's request (2026-12-22): at work green, terminated red, reserve yellow */
   .tab .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; vertical-align: middle; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  /* Owner 2026-12-24: a red bubble above the word "Devices" while access requests wait, so management cannot miss them */
+  .tab.has-pending { position: relative; overflow: visible; color: #fff; }
+  .tabs { padding-top: 12px; }
+  .pend-badge { position: absolute; top: -9px; inset-inline-start: 50%; transform: translateX(50%); min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px;
+    background: #e53935; color: #fff; font-size: 12.5px; font-weight: 800; line-height: 22px; text-align: center; box-shadow: 0 0 0 2px #0b2545, 0 2px 8px rgba(229,57,53,.6);
+    animation: pendpulse 1.3s ease-in-out infinite; pointer-events: none; }
+  html[dir=ltr] .pend-badge { transform: translateX(-50%); }
+  @keyframes pendpulse { 50% { transform: translateX(50%) scale(1.15); } }
+  html[dir=ltr] .pend-badge { animation-name: pendpulseL; }
+  @keyframes pendpulseL { 50% { transform: translateX(-50%) scale(1.15); } }
   .tab.t-on .dot { background: #22c55e; } .tab.t-off .dot { background: #ef4444; } .tab.t-rsv .dot { background: #eab308; }
   .tab.t-on[aria-selected="true"] { border-bottom-color: #22c55e; color: #bbf7d0; }
   .tab.t-off[aria-selected="true"] { border-bottom-color: #ef4444; color: #fecaca; }
@@ -574,7 +584,7 @@
     <button class="tab t-on" role="tab" aria-selected="false" data-tab="list"><span class="dot"></span>على رأس العمل (<span id="count">0</span>)</button>
     <button class="tab t-off" role="tab" aria-selected="false" data-tab="off"><span class="dot"></span>مفصول (<span id="countOff">0</span>)</button>
     <button class="tab t-rsv" role="tab" aria-selected="false" data-tab="reserve"><span class="dot"></span>احتياطي (<span id="reserveCount">0</span>)</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="devices" id="tabDevices" hidden>الأجهزة (<span id="pendingCount">0</span>)</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="devices" id="tabDevices" hidden><span class="pend-badge" id="pendBadge" hidden>0</span>الأجهزة (<span id="pendingCount">0</span>)</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="staff" id="tabStaff" hidden>الإدارة</button>
   </div>
 </header>
@@ -1747,6 +1757,13 @@ async function loadDevices() {
   } catch (e) { console.warn(e); return; }
   const pending = devs.filter(d => d.status === "pending");
   $("#pendingCount").textContent = pending.length;
+  // Owner 2026-12-24: red bubble above "Devices" with the number waiting (hidden when none).
+  $("#pendBadge").textContent = pending.length; $("#pendBadge").hidden = !pending.length;
+  $("#tabDevices").classList.toggle("has-pending", pending.length > 0);
+  $("#tabDevices").title = pending.length ? t("🔔 {n} طلب دخول بانتظار موافقتك", { n: pending.length }) : "";
+  // Smart alert: the count also shows on the installed app icon and in the browser tab title, updates every 30 s, and clears itself when none wait.
+  try { pending.length ? navigator.setAppBadge?.(pending.length) : navigator.clearAppBadge?.(); } catch {}
+  document.title = (pending.length ? `(${pending.length}) ` : "") + document.title.replace(/^\(\d+\) /, "");
   if (seenPending === null) { if (pending.length) toast(t("🔔 {n} طلب دخول بانتظار موافقتك", { n: pending.length })); }
   else pending.filter(d => !seenPending.has(d.id)).forEach(d => toast(t("🔔 طلب دخول جديد من {name}", { name: d.name })));
   seenPending = new Set(pending.map(d => d.id));
@@ -4348,7 +4365,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.06";
+const APP_VERSION = "2.07";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
