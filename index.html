@@ -326,6 +326,27 @@
     box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 8px 18px -8px rgba(31,95,176,.75); text-shadow: 0 1px 0 rgba(0,0,0,.2); }
   .btn.blue:hover:not(:disabled) { background: linear-gradient(180deg, #5d9be8 0%, #2569bf 100%); border-bottom-color: #0f3466; }
   .btn.blue:active:not(:disabled) { background: #1f5fb0; box-shadow: 0 3px 6px rgba(0,20,60,.5) inset; }
+  .kpi.rsv { border-top-color: #eab308; } .kpi.rsv .kpi-v { color: #a16207; }
+  .rg-rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .rg-ring { background: var(--card); border: 1px solid #dde2eb; border-radius: 18px; padding: 14px 10px 12px; text-align: center;
+    box-shadow: 0 1px 0 #fff inset, 0 12px 24px -16px rgba(20,32,58,.4); transition: transform .1s, box-shadow .15s; }
+  .rg-ring[data-reg] { cursor: pointer; }
+  .rg-ring[data-reg]:hover { transform: translateY(-2px); box-shadow: 0 16px 28px -16px rgba(20,32,58,.5); border-color: var(--lux-gold); }
+  .rg-ring[data-reg]:active { transform: translateY(1px); }
+  .rg-ring svg { width: min(130px, 100%); height: auto; display: block; margin: 0 auto 4px; }
+  .rg-track { fill: none; stroke: #e8ecf3; stroke-width: 9; }
+  .rg-arc { fill: none; stroke: #2f7a55; stroke-width: 9; stroke-linecap: round; }
+  .rg-num { font: 700 15px var(--display); fill: var(--lux-ink); text-anchor: middle; dominant-baseline: middle; }
+  .rg-num.rg-a { fill: #2f7a55; font-size: 17px; }
+  .rg-lab { font: 500 8px system-ui, sans-serif; fill: #6b7388; text-anchor: middle; dominant-baseline: middle; }
+  .rg-div { stroke: #dde2eb; stroke-width: 1; }
+  .rg-pctb { direction: ltr; unicode-bidi: isolate; display: inline-block; font-size: 12px; font-weight: 700; color: #2f7a55; background: #e7f3ec; border-radius: 99px; padding: 1px 8px; margin-inline-start: 4px; }
+  .rg-ring svg { width: min(150px, 100%); }
+  .rg-name { font-family: var(--display); font-weight: 700; color: var(--lux-ink); font-size: 15px; }
+  .rg-rsv { margin-top: 4px; font-size: 13px; color: #6b5a1e; display: inline-flex; align-items: center; gap: 5px; background: #fef9e7; border: 1px solid #f3e3a6; border-radius: 99px; padding: 2px 10px; }
+  .dot-rsv { width: 8px; height: 8px; border-radius: 50%; background: #eab308; }
+  @media (max-width: 640px) { .rg-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   @media (prefers-reduced-motion: reduce) { main > section:not([hidden]) { animation: none; } }
   .season-tag { display: inline-block; margin-top: 2px; margin-inline-end: 6px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.72); }
   select:focus { outline: none; border-color: #8fb1e3; box-shadow: 0 0 0 4px rgba(18,58,107,.1); background-color: #fff; }
@@ -1539,6 +1560,7 @@ const EN = {
   "⬇ الأهداف الحالية": "⬇ Current targets",
   "كل كود يفتح التطبيق على جوال واحد فقط بدون موافقة: المستخدم يكتب اسمه ومنطقته وبياناته، والكود ينربط بجواله ولا يشتغل على جوال ثاني. الدخول ينتهي مع انتهاء الكود.": "Each code opens the app on one phone only, with no approval: the user enters their name, region and details, and the code is tied to that phone and won't work on another. Access ends when the code expires.",
   "الصفحة الأولى: رقم خط السير والاسم ووين تعيّن أو انفصل (المدينة والفروع). الصفحة الثانية: باقي التفاصيل (الجنسية، البنك، الجوال…).": "Sheet one: route number, name and where they were hired or terminated (city and branches). Sheet two: the other details (nationality, bank, mobile…).",
+  "احتياطي جاهز": "Ready reserve",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -2720,6 +2742,7 @@ async function loadReserves() {
   catch (e) { box.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; return; }
   $("#reserveCount").textContent = $("#reserveCount2").textContent = reserves.length;
   try { localStorage.setItem("reserveCountLast", String(reserves.length)); } catch {}
+  if (!$("#tab-home").hidden) renderDash();   // the reserve by region on the home page
   renderReserves();
 }
 // The last known count shows at once when the app opens (not 0), then the server's count replaces it.
@@ -4162,14 +4185,17 @@ async function renderDash() {
   const onDuty = (r) => !r.stop_date || r.stop_date > to;   // still at work at the end of the range
   const targets = (d.targets || []).filter(inReg), plan = (d.plan || []).filter(inReg);
   const span = (ps) => ({ b: ps.map(p => p.start_date).filter(Boolean).sort()[0] || "", e: ps.map(p => p.end_date).filter(Boolean).sort().pop() || "" });
-  const mk = (name, T, hires, ps, attrs = "") => ({ name, T, a: hires.filter(onDuty).length, s: hires.length - hires.filter(onDuty).length, ...span(ps), attrs });
+  // Owner 2026-12-24: the ready reserve (valid, not hired yet) by region and city, on the home page too.
+  const rsvAll = (reserves || []).filter(r => inReg(r) && Date.now() - Date.parse(r.created_at) < 30 * 864e5);
+  const mk = (name, T, hires, ps, attrs = "", rsv = 0) => ({ name, T, a: hires.filter(onDuty).length, s: hires.length - hires.filter(onDuty).length, ...span(ps), attrs, rsv });
   const rows = reg
     ? targets.slice().sort((x, y) => y.target - x.target).map(x => mk(targetName(x), x.target,
         inRange.filter(r => !x.district || r.district === x.district),
-        plan.filter(p => x.district ? p.district === x.district || (!p.district && p.region === x.region) : true)))
-    : REGIONS.filter(([rc]) => targets.some(x => x.region === rc) || inRange.some(r => r.region === rc)).map(([rc]) => mk(regionName(rc),
+        plan.filter(p => x.district ? p.district === x.district || (!p.district && p.region === x.region) : true), "",
+        rsvAll.filter(r => !x.district || r.district === x.district).length))
+    : REGIONS.filter(([rc]) => targets.some(x => x.region === rc) || inRange.some(r => r.region === rc) || rsvAll.some(r => r.region === rc)).map(([rc]) => mk(regionName(rc),
         targets.filter(x => x.region === rc).reduce((n, x) => n + x.target, 0), inRange.filter(r => r.region === rc), plan.filter(p => p.region === rc),
-        allKSA ? `data-reg="${rc}" role="button" tabindex="0" style="cursor:pointer"` : ""));
+        allKSA ? `data-reg="${rc}" role="button" tabindex="0" style="cursor:pointer"` : "", rsvAll.filter(r => r.region === rc).length));
   const T = rows.reduce((n, r) => n + r.T, 0), A = inRange.filter(onDuty).length, S = inRange.length - A, P = pctOf(A, T);
   const all = span(plan);
   const fd = (iso) => iso ? fmtDay(iso) : "—";
@@ -4186,12 +4212,25 @@ async function renderDash() {
       ${all.b ? `<div class="small" style="flex-basis:100%;margin:0">🚀 ${t("الخطة")}: ${t("البداية")} <b>${fd(all.b)}</b> · ${t("النهاية")} <b>${fd(all.e)}</b></div>` : ""}
     </div>
     <div class="kpis">
-      ${tile(T, "الهدف", "")}${tile(A, "المتحقق (على رأس العمل)", "ok")}${tile(Math.max(0, T - A), "المتبقي", "warn")}${tile(P + "%", "نسبة الإنجاز", "gold")}${tile(S, "موقوفون", "danger")}
+      ${tile(T, "الهدف", "")}${tile(A, "المتحقق (على رأس العمل)", "ok")}${tile(Math.max(0, T - A), "المتبقي", "warn")}${tile(P + "%", "نسبة الإنجاز", "gold")}${tile(S, "موقوفون", "danger")}${tile(rsvAll.length, "احتياطي جاهز", "rsv")}
     </div>
+    ${!reg ? `<div class="rg-rings">${REGIONS.map(([rc]) => {
+      // Owner 2026-12-24: one ring per region: hired (at work) against the region's target, and its ready reserve.
+      const Tr = (d.targets || []).filter(x => x.region === rc).reduce((n, x) => n + x.target, 0);
+      const hr = inRange.filter(r => r.region === rc), Ar = hr.filter(onDuty).length, Pr = pctOf(Ar, Tr);
+      const Zr = rsvAll.filter(r => r.region === rc).length, C = 2 * Math.PI * 40, len = Math.min(100, Pr) / 100 * C;
+      return `<div class="rg-ring" ${allKSA ? `data-reg="${rc}" role="button" tabindex="0"` : ""} title="${escapeHtml(regionName(rc))}: ${Ar} / ${Tr} · ${t("احتياطي")} ${Zr}">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
+          <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${Ar}</text>
+          <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
+          <text x="50" y="62" class="rg-lab">${t("الهدف")}</text><text x="50" y="75" class="rg-num">${Tr}</text></svg>
+        <div class="rg-name">${escapeHtml(regionName(rc))} <span class="rg-pctb">${Pr}%</span></div>
+        <div class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${Zr}</b></div>
+      </div>`; }).join("")}</div>` : ""}
     <div class="panel"><h3>${t(reg ? "حسب المدينة" : "حسب المنطقة")}${allKSA && !reg ? ` <small class="small">${t("اضغط على منطقة لعرض مدنها")}</small>` : ""}</h3>
-      ${rows.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t(reg ? "المدينة" : "المنطقة")}</th><th>${t("البداية")}</th><th>${t("النهاية")}</th><th>${t("الهدف")}</th><th>${t("المتحقق")}</th><th>${t("النسبة")}</th></tr></thead><tbody>
+      ${rows.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t(reg ? "المدينة" : "المنطقة")}</th><th>${t("البداية")}</th><th>${t("النهاية")}</th><th>${t("الهدف")}</th><th>${t("المتحقق")}</th><th>${t("النسبة")}</th><th>${t("احتياطي")}</th></tr></thead><tbody>
         ${rows.map(r => `<tr ${r.attrs}><td><b>${escapeHtml(r.name)}</b></td><td>${fd(r.b)}</td><td>${fd(r.e)}</td><td>${r.T}</td><td><b>${r.a}</b>${r.s ? ` <small style="opacity:.7">(${t("موقوف")} ${r.s})</small>` : ""}</td>
-          <td style="min-width:120px"><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100, pctOf(r.a, r.T))}%"></span></span> <b>${pctOf(r.a, r.T)}%</b></td></tr>`).join("")}
+          <td style="min-width:120px"><span class="bar-track"><span class="bar-fill" style="width:${Math.min(100, pctOf(r.a, r.T))}%"></span></span> <b>${pctOf(r.a, r.T)}%</b></td><td>${r.rsv ? `<span class="pill gold">${r.rsv}</span>` : "—"}</td></tr>`).join("")}
       </tbody></table></div>` : `<div class="small">${t("لا توجد أهداف بعد")}</div>`}
     </div>
     <div class="panel"><h3>⬇ ${t("سحب البيانات")}</h3>
@@ -4218,7 +4257,7 @@ async function renderDash() {
   if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
   box.querySelector("#dashFrom").onchange = (e) => { dashFrom = e.target.value; renderDash(); };
   box.querySelector("#dashTo").onchange = (e) => { dashTo = e.target.value; renderDash(); };
-  box.querySelectorAll("tr[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
+  box.querySelectorAll("tr[data-reg], .rg-ring[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
     if (ev.type === "keydown" && ev.key !== "Enter") return;
     dashRegion = el.dataset.reg; renderDash();
   });
@@ -4743,7 +4782,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.22";
+const APP_VERSION = "2.24";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
