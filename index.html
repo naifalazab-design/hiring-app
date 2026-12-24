@@ -1665,7 +1665,7 @@ const EN = {
   "ناقص {g}": "Short by {g}",
   "تبدأ قريباً · ناقص {g}": "Starts soon · short by {g}",
   "{n} ناقصة": "{n} short",
-  "{n} لازم ينفصلون (انتهت دفعتهم)": "{n} to terminate (batch over)",
+  "{n} انتهت مدتهم (تُنهى خدماتهم)": "{n} contract period over (to end service)",
   "{n} زيادة عن المطلوب": "{n} above the number",
   "{n} تنتهي دفعتهم اليوم": "{n} batch ends today",
   "انتهت {d}": "ended {d}",
@@ -1673,7 +1673,7 @@ const EN = {
   "و{n} غيرهم": "and {n} more",
   "لا يوجد": "None",
   "المتابعة اليوم": "Today's follow-up",
-  "لازم ينفصلون اليوم": "To terminate today",
+  "انتهت مدتهم — تُنهى خدماتهم": "Period over — end of service",
   "دفعتهم انتهت وهم ما زالوا على رأس العمل": "Their batch is over and they are still at work",
   "زيادة عن المطلوب": "Above the number",
   "عدد الدفعة اكتمل وهذول فوقه (آخر من باشر)": "The batch is full; these are beyond it (latest to start)",
@@ -1681,10 +1681,10 @@ const EN = {
   "آخر يوم لهم اليوم حسب الخطة": "Today is their last day in the plan",
   "دفعات ناقصة": "Batches short",
   "بدأت أو تبدأ خلال أسبوع وعددها ما اكتمل": "Started or starting within a week, not full",
-  "انتهت · {n} لازم ينفصلون": "Ended · {n} to terminate",
+  "انتهت · {n} تُنهى خدماتهم": "Ended · {n} end of service",
   "زيادة {n}": "{n} extra",
   "{n} انتقلوا للدفعة الجارية": "{n} moved to the running batch",
-  "باقي {n} نقّصوهم": "{n} left to cut",
+  "باقي {n} تُنهى خدماتهم": "{n} left to cut",
   "{a} على رأس العمل: {m} ينتقلون بكرة للدفعة الجارية، {g} ينفصلون": "{a} at work: {m} move to the running batch tomorrow, {g} go",
   "انتقلوا للدفعة الجارية": "Moved to the running batch",
   "دفعتهم انتهت وكمّلوا في دفعة شغالة بنفس المدينة فيها مكان": "Their batch ended; they carry on in a running batch of the same city with room",
@@ -1707,6 +1707,7 @@ const EN = {
   "من": "From",
   "إلى": "To",
   "هدف الفترة": "Period target",
+  "تشمل كل مدن {s}": "covers every city of {s}",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -1953,20 +1954,20 @@ function planCities(planRows, hires) {
   });
 }
 const planAlerts = (cs) => { const g = (k) => cs.reduce((x, c) => x + c[k], 0); return { red: g("red"), warn: g("warn"), gap: g("gapRed"), end: g("end"), over: g("over"), today: g("today") }; };
-const alertBadge = (a) => (a.end ? `<div class="pa pa-end">⛔ ${t("{n} لازم ينفصلون (انتهت دفعتهم)", { n: a.end })}</div>` : "")
+const alertBadge = (a) => (a.end ? `<div class="pa pa-end">⛔ ${t("{n} انتهت مدتهم (تُنهى خدماتهم)", { n: a.end })}</div>` : "")
   + (a.over ? `<div class="pa pa-over">🔻 ${t("{n} زيادة عن المطلوب", { n: a.over })}</div>` : "")
   + (a.today ? `<div class="pa pa-warn">📅 ${t("{n} تنتهي دفعتهم اليوم", { n: a.today })}</div>` : "")
   + (a.red ? `<div class="pa pa-red">⚠ ${t("{n} دفعة ناقصة · ينقص {g}", { n: a.red, g: a.gap })}</div>` : "")
   + (a.warn ? `<div class="pa pa-warn">⏳ ${t("{n} دفعة تبدأ خلال أسبوع وناقصة", { n: a.warn })}</div>` : "");
 // The "today" box: who to terminate (batch over), whose batch ends today, who is beyond the number, and the batches short.
-function followUpPanel(cs) {
+function followUpPanel(cs, scope) {
   const fd = (iso) => iso ? fmtDay(iso) : "—";
   const rows = { end: [], moved: [], today: [], over: [], short: [] };
   const who = (h) => escapeHtml((lang === "en" ? h.name_en || h.name_ar : h.name_ar || h.name_en) || h.route_no || h.emp_code || t("موظف"));
   for (const c of cs) for (const [i, l] of c.L.entries()) {
-    const where = `${escapeHtml(c.dc ? districtName(c.dc) || c.dc : t("كل المنطقة"))} · ${t("الدفعة {n}", { n: i + 1 })}`;
+    const where = `${c.rc ? escapeHtml(regionName(c.rc)) + " · " : ""}${escapeHtml(c.dc ? districtName(c.dc) || c.dc : t("كل المنطقة"))} · ${t("الدفعة {n}", { n: i + 1 })}`;
     for (const h of l.mustEnd) rows.end.push(`<li><b>${who(h)}</b> <small>${where} · ${t("انتهت {d}", { d: fd(l.ed) })}</small></li>`);
-    if (l.moved.length) rows.moved.push(`<li><b>${where}</b> <small>${t("{n} انتقلوا للدفعة الجارية", { n: l.moved.length })} (${[...new Set(l.moved.map(m => t("الدفعة {n}", { n: c.L.indexOf(m.to) + 1 })))].join("، ")})${l.mustEnd.length ? " · " + t("باقي {n} نقّصوهم", { n: l.mustEnd.length }) : ""}</small></li>`);
+    if (l.moved.length) rows.moved.push(`<li><b>${where}</b> <small>${t("{n} انتقلوا للدفعة الجارية", { n: l.moved.length })} (${[...new Set(l.moved.map(m => t("الدفعة {n}", { n: c.L.indexOf(m.to) + 1 })))].join("، ")})${l.mustEnd.length ? " · " + t("باقي {n} تُنهى خدماتهم", { n: l.mustEnd.length }) : ""}</small></li>`);
     if (l.endsToday.length) rows.today.push(`<li><b>${where}</b> <small>${t("{a} على رأس العمل: {m} ينتقلون بكرة للدفعة الجارية، {g} ينفصلون", { a: l.endsToday.length, m: l.moveTomorrow.length, g: l.goTomorrow.length })}</small></li>`);
     for (const h of l.surplus) rows.over.push(`<li><b>${who(h)}</b> <small>${where} · ${t("باشر {d}", { d: fd(h.start_date) })}</small></li>`);
     if (l.alert === "red" || l.alert === "warn") rows.short.push(`<li><b>${where}</b> <small>${t("ناقص {g}", { g: l.gap })} · ${fd(l.sd)} ${lang === "en" ? "→" : "←"} ${fd(l.ed)}</small></li>`);
@@ -1975,8 +1976,8 @@ function followUpPanel(cs) {
     ${xs.length ? `<ul>${xs.slice(0, 8).join("")}</ul>${xs.length > 8 ? `<div class="small">${t("و{n} غيرهم", { n: xs.length - 8 })}</div>` : ""}` : `<div class="small">✓ ${t("لا يوجد")}</div>`}
     <div class="fu-hint">${t(hint)}</div></div>`; };
   if (!cs.some(c => c.L.length)) return "";
-  return `<div class="panel"><h3>🔔 ${t("المتابعة اليوم")} <small class="small">${fd(todayISO())}</small></h3><div class="fu-grid">
-    ${box("end", "⛔", "لازم ينفصلون اليوم", "دفعتهم انتهت وما فيه مكان لهم في دفعة شغالة (الأقدم أولاً)")}
+  return `<div class="panel"><h3>🔔 ${t("المتابعة اليوم")} · ${escapeHtml(scope)} <small class="small">${fd(todayISO())} · ${t("تشمل كل مدن {s}", { s: scope })}</small></h3><div class="fu-grid">
+    ${box("end", "⛔", "انتهت مدتهم — تُنهى خدماتهم", "دفعتهم انتهت وما فيه مكان لهم في دفعة شغالة (الأقدم أولاً)")}
     ${box("moved", "🔁", "انتقلوا للدفعة الجارية", "دفعتهم انتهت وكمّلوا في دفعة شغالة بنفس المدينة فيها مكان")}
     ${box("over", "🔻", "زيادة عن المطلوب", "عدد الدفعة اكتمل وهذول فوقه (آخر من باشر)")}
     ${box("today", "📅", "دفعات تنتهي اليوم", "توقّع بكرة: كم ينتقل وكم ينفصل")}
@@ -4549,7 +4550,7 @@ async function renderDash() {
         <div class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${g.Z}</b></div>
         ${g.total ? `<div class="rg-sum"><span>${t("المتبقي")} <b>${Math.max(0, g.T - g.A)}</b></span><span class="rg-stop">${t("موقوفون")} <b>${g.S}</b></span></div>` : ""}
       </div>`; }).join("")}</div>
-    ${followUpPanel(reg ? planCities(plan, recs) : REGIONS.flatMap(([rc]) => planCities((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc))))}
+    ${followUpPanel(reg ? planCities(plan, recs) : REGIONS.flatMap(([rc]) => planCities((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc)).map(c => ({ ...c, rc }))), reg ? regionName(reg) : t("المملكة"))}
     ${reg && plan.length ? (() => {
       // Owner 2026-12-24: inside a region, the plan city by city: each city with a ring per launch (batch + start date):
       // required, hired for it, dates and status. A hire counts for the latest launch of its city that started on or
@@ -4561,7 +4562,7 @@ async function renderDash() {
         const st = l.st, full = l.full, P = pctOf(l.A, l.T), len = Math.min(100, P) / 100 * C;
         return `<div class="rg-ring wave-${st}${full ? " wave-full" : ""}${l.alert ? " wave-" + l.alert : ""}" title="${fd(l.sd)} – ${fd(l.ed)}">
           <div class="wave-top"><b>${t("الدفعة {n}", { n: i })}${l.bt ? ` <span class="pill" title="${escapeHtml(l.bt)}">${t("المرحلة {n}", { n: escapeHtml(l.bt.replace(/^\D+/, "") || l.bt) })}</span>` : ""}</b><span class="wave-st">${full ? t("✓ اكتمل") : t(st === "next" ? "قادمة" : st === "done" ? "انتهت" : "جارية الآن")}</span></div>
-          ${l.alert ? `<div class="pa pa-${l.alert}">${l.alert === "end" ? "⛔ " + t("انتهت · {n} لازم ينفصلون", { n: l.mustEnd.length }) + (l.moved.length ? " · 🔁 " + t("{n} انتقلوا", { n: l.moved.length }) : "") : l.alert === "moved" ? "🔁 " + t("انتهت · {n} انتقلوا للدفعة الجارية", { n: l.moved.length }) : l.alert === "over" ? "🔻 " + t("زيادة {n}", { n: l.surplus.length }) : l.alert === "red" ? "⚠ " + t("ناقص {g}", { g: l.gap }) : "⏳ " + t("تبدأ قريباً · ناقص {g}", { g: l.gap })}</div>` : ""}
+          ${l.alert ? `<div class="pa pa-${l.alert}">${l.alert === "end" ? "⛔ " + t("انتهت · {n} تُنهى خدماتهم", { n: l.mustEnd.length }) + (l.moved.length ? " · 🔁 " + t("{n} انتقلوا", { n: l.moved.length }) : "") : l.alert === "moved" ? "🔁 " + t("انتهت · {n} انتقلوا للدفعة الجارية", { n: l.moved.length }) : l.alert === "over" ? "🔻 " + t("زيادة {n}", { n: l.surplus.length }) : l.alert === "red" ? "⚠ " + t("ناقص {g}", { g: l.gap }) : "⏳ " + t("تبدأ قريباً · ناقص {g}", { g: l.gap })}</div>` : ""}
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
             <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${l.A}</text>
             <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
@@ -5127,7 +5128,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.40";
+const APP_VERSION = "2.41";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
