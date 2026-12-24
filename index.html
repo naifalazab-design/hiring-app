@@ -408,7 +408,13 @@
   .wave-full .wave-st { background: #2f7a55; color: #fff; }
   .rg-ring .wave-c { justify-content: center; }
   .rg-over .rg-arc { stroke: #9333ea !important; } .rg-over .rg-pctb { background: #f3e8ff !important; color: #6b21a8 !important; }
-  .rg-full { font-size: 12px; color: #6b7388; margin-top: 2px; } .rg-total .rg-full { color: #c9d1e6; }
+  /* Owner 2026-12-24: every place to attach a file (ID, bank, Iqama, plan, targets) is light green. */
+  .drop { background: #eefaf2 !important; border-color: #8fd1a8 !important; color: #1f6b45 !important; }
+  .drop:hover { background: #e0f5e8 !important; border-color: #2f7a55 !important; }
+  .btn.attach, .btn[data-pick] { background: linear-gradient(180deg, #f1fbf5, #dcf3e5) !important; color: #1f6b45 !important; border-color: #9fd7b6 !important; border-bottom-color: #6fbf91 !important; }
+  .rg-full { display: inline-block; font-size: 12.5px; color: #3a4560; background: #eef1f6; border: 1px solid #dde2eb; border-radius: 8px; padding: 1px 10px; margin-top: 4px; }
+  .rg-full b { font-size: 14px; } .rg-total .rg-full { color: #f6e7c6; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); }
+  .now-line { margin: 0 0 12px; padding: 8px 14px; border-radius: 12px; background: #f6f8fc; border: 1px solid #e3e7ef; font-size: 13.5px; color: #3a4560; }
   .rg-plan { font-size: 12px; color: #4c5568; margin: 2px 0 4px; }
   .rg-total .rg-plan { color: #e9edf7; }
   .waves { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
@@ -1712,6 +1718,7 @@ const EN = {
   "جميع الدفعات": "All batches",
   "كل الموسم · على رأس العمل اليوم {d}": "Whole season · at work today {d}",
   "{n} موظف": "{n} people",
+  "الوضع الآن": "Status now",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -2153,6 +2160,13 @@ function renderGate() {
   const home = open && can("dash");
   $("#dash").hidden = !home;
   $("#tabHome").hidden = !home;
+  if (!homeShown && open) {
+    // Owner 2026-12-24: pulling down to refresh keeps you on the page you were on (and the region you had opened).
+    let keep = ""; try { keep = sessionStorage.getItem("tab") || ""; dashRegion = sessionStorage.getItem("dashRegion") || dashRegion; } catch {}
+    const btn = keep && document.querySelector(`.tab[data-tab="${keep}"]`);
+    if (btn && !btn.hidden && keep !== "home") { homeShown = true; showTab(keep, { back: true }); }
+    else if (home) { homeShown = true; showTab("home", { back: true }); }
+  }
   if (home && !homeShown) { homeShown = true; showTab("home"); }
   else if (!home && !$("#tab-home").hidden) showTab("new");
   $("#btnXlsx").hidden = !can("export");
@@ -2641,6 +2655,7 @@ addEventListener("popstate", () => { if (navSkipPop) { navSkipPop--; return; } i
 function showTab(name, opts = {}) {
   if (!opts.back && curTab && curTab !== name) navPush();
   curTab = name;
+  try { sessionStorage.setItem("tab", name); } catch {}   // Owner 2026-12-24: a refresh stays on this page
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name));
   $("#tab-home").hidden = name !== "home";
   $("#tab-new").hidden = name !== "new";
@@ -4491,7 +4506,9 @@ async function renderDash() {
   const owner = isAdmin() && d.scope === "all";
   const allKSA = (isAdmin() || isKingdom()) && d.scope === "all";   // may pick any region
   const reg = allKSA ? dashRegion : (d.scope === "all" ? getSetting("region") || "" : "");
-  const day = dashDay || todayISO();
+  dashMode = "day"; dashDay = ""; dashDayTo = "";   // always this moment
+  try { sessionStorage.setItem("dashRegion", dashRegion || ""); } catch {}
+  const day = todayISO();
   const iso = (dt) => dt.toLocaleDateString("en-CA");
   const dD = new Date(day + "T12:00:00");
   const bsd = dashMode.startsWith("b:") ? dashMode.slice(2) : "";
@@ -4540,22 +4557,8 @@ async function renderDash() {
       ${allKSA ? `<select id="dashRegion" class="region-sel" aria-label="${t("المنطقة")}">${regionOptions(dashRegion, "🇸🇦 كل المناطق")}</select>`
         : reg ? `<span class="pill gold">📍 ${escapeHtml(regionName(reg))}</span>` : ""}
     </div>
-    <div class="panel" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-      <label style="flex:1;min-width:160px">${t("العرض حسب")}<select id="dashMode">
-        <option value="day"${dashMode === "day" ? " selected" : ""}>${t("يوم")}</option>
-        <option value="week"${dashMode === "week" ? " selected" : ""}>${t("أسبوع")}</option>
-        <option value="month"${dashMode === "month" ? " selected" : ""}>${t("شهر")}</option>
-        ${bdates.map((b, i) => `<option value="b:${b}"${dashMode === "b:" + b ? " selected" : ""}>${t("الدفعة {n}", { n: i + 1 })} · ${fmtDay(b)}</option>`).join("")}
-        ${bdates.length ? `<option value="all"${allB ? " selected" : ""}>${t("جميع الدفعات")}</option>` : ""}
-      </select></label>
-      ${bsd || allB ? "" : dashMode === "day"
-        ? `<label style="flex:1;min-width:140px">${t("من")}<input type="date" id="dashDay" value="${day}" min="2026-12-01" max="2027-03-31"></label>
-           <label style="flex:1;min-width:140px">${t("إلى")}<input type="date" id="dashDayTo" value="${dayTo}" min="${day}" max="2027-03-31"></label>`
-        : `<label style="flex:1;min-width:160px">${t(dashMode === "week" ? "الأسبوع اللي فيه" : "الشهر اللي فيه")}<input type="date" id="dashDay" value="${day}" min="2026-12-01" max="2027-03-31"></label>`}
-      ${dashDay && dashDay !== todayISO() || dashDayTo || dashMode !== "day" ? `<button type="button" class="btn" id="dashToday">${t("↺ اليوم")}</button>` : ""}
-      <div class="small" style="flex-basis:100%;margin:0">📅 ${allB ? t("كل الموسم · على رأس العمل اليوم {d}", { d: fmtDay(day) }) : dashMode === "day" && !isRange ? t("الوضع يوم {d}", { d: fmtDay(day) }) : t("من {a} إلى {b}", { a: fmtDay(from), b: fmtDay(to) })}</div>
-      ${all.b ? `<div class="small" style="flex-basis:100%;margin:0">🚀 ${t("الخطة")}: ${t("البداية")} <b>${fd(all.b)}</b> · ${t("النهاية")} <b>${fd(all.e)}</b></div>` : ""}
-    </div>
+    <!-- Owner 2026-12-24: the "show by" filter was removed: the page always shows this moment (today's target and the season total). -->
+    <div class="now-line">🕒 ${t("الوضع الآن")}: <b>${fmtDay(todayISO())}</b> · ${new Date().toLocaleTimeString(lang === "en" ? "en-GB" : "ar-SA-u-nu-latn", { hour: "2-digit", minute: "2-digit" })}${all.b ? ` · 🚀 ${t("الخطة")}: ${fd(all.b)} ${lang === "en" ? "→" : "←"} ${fd(all.e)}` : ""}</div>
     <!-- Owner 2026-12-24: the number tiles were replaced by the KSA ring (first ring below). -->
     <div class="rg-rings${reg ? " rg-cities" : ""}">${[{ name: reg ? regionName(reg) : t("المملكة"), A: dayA(plan, recs, A), T: dayT(plan, T), full: T, Z: rsvAll.length, S, attrs: "", total: true }, ...(reg
       ? rows.map(r => ({ name: r.name, A: dayA(r.ps, recs.filter(h => !r.dc || h.district === r.dc), r.a), T: dayT(r.ps, r.T), full: r.T, Z: r.rsv, attrs: "" }))
@@ -4571,7 +4574,7 @@ async function renderDash() {
           <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
           <text x="50" y="62" class="rg-lab">${t(allB ? "الهدف الكلي" : bsd ? "المطلوب" : dashMode === "week" ? "هدف الأسبوع" : dashMode === "month" ? "هدف الشهر" : isRange ? "هدف الفترة" : "هدف اليوم")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
         <div class="rg-name">${escapeHtml(g.name)} <span class="rg-pctb">${Pr}%</span></div>
-        ${g.full != null && g.full !== g.T ? `<div class="rg-full">${t("الهدف الكلي {n}", { n: g.full })}</div>` : ""}
+        ${g.full != null ? `<div class="rg-full">${t("الهدف الكلي")} <b>${g.full}</b></div>` : ""}
         ${g.rc ? (() => { const ps = (d.plan || []).filter(p => p.region === g.rc); const nb = new Set(ps.map(p => p.batch || "")).size, nl = new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`)).size;
           return ps.length ? `<div class="rg-plan">${t("{b} مرحلة · {l} دفعة", { b: nb, l: nl })}</div>${alertBadge(planAlerts(planCities(ps, (d.recs || []).filter(r => r.region === g.rc))))}` : ""; })()
           : g.total ? alertBadge(planAlerts(reg ? planCities(plan, recs) : REGIONS.flatMap(([rc]) => planCities((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc))))) : ""}
@@ -4608,13 +4611,13 @@ async function renderDash() {
         ${dl("btnRRs", "⬇ RRs Database", can("export"), "green")}
         ${dl("audit", "🛡 سجل التدقيق (المستخدم والموقع والوقت)", owner, "primary")}
         ${dl("pdf", "📄 PDF للكل", owner && recs.length > 0, "red")}
-        ${dl("tgUp", "⬆ رفع ملف الأهداف", isAdmin() || can("target"))}
+        ${dl("tgUp", "⬆ رفع ملف الأهداف", isAdmin() || can("target"), "attach")}
         ${dl("tgDown", "⬇ الأهداف الحالية", isAdmin() || can("target"))}
       </div>
     </div>
     <div class="panel"><h3>📎 ${t("خطة العمل")}</h3>
       <div id="planFiles" class="small" style="margin-bottom:8px">${t("جاري التحميل…")}</div>
-      ${owner || isKingdom() ? `<button type="button" class="btn primary" id="planUp">📎 ${t("إرفاق ملف خطة العمل")}</button> <span class="small">${t("Excel أو CSV أو PDF — حتى 10 ميجا")}</span>` : ""}
+      ${owner || isKingdom() ? `<button type="button" class="btn attach" id="planUp" data-x="">📎 ${t("إرفاق ملف خطة العمل")}</button> <span class="small">${t("Excel أو CSV أو PDF — حتى 10 ميجا")}</span>` : ""}
     </div>`;
   loadPlanFiles(box);
   const up = box.querySelector("#planUp");
@@ -4627,7 +4630,7 @@ async function renderDash() {
   if (sel) sel.onchange = () => { navPush(); dashRegion = sel.value; renderDash(); };
   const back = box.querySelector("#dashBack");
   if (back) back.onclick = () => { if (navStack.length && navStack[navStack.length - 1].tab === "home") return goBack(); dashRegion = ""; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  box.querySelector("#dashMode").onchange = (e) => { dashMode = e.target.value; renderDash(); };
+
   const dday = box.querySelector("#dashDay"); if (dday) dday.onchange = (e) => { dashDay = e.target.value || ""; if (dashDayTo && dashDayTo < (dashDay || todayISO())) dashDayTo = ""; renderDash(); };
   const ddayTo = box.querySelector("#dashDayTo"); if (ddayTo) ddayTo.onchange = (e) => { dashDayTo = e.target.value || ""; renderDash(); };
   const dtoday = box.querySelector("#dashToday"); if (dtoday) dtoday.onclick = () => { dashMode = "day"; dashDay = ""; dashDayTo = ""; renderDash(); };
@@ -5156,7 +5159,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.42";
+const APP_VERSION = "2.43";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
