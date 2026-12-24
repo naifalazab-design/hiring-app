@@ -607,10 +607,13 @@ Deno.serve(async (req) => {
         if (!sId) missing.push("id_unread");
         else if (sId.doc_seen !== "id") missing.push("wrong_doc_id");
         else {
-          // Relaxed 2026-12-23: an unclear photo is no longer refused; only what the photo did read is compared,
-          // the ID number may differ by one misread digit, the dates are not compared, a name needs one shared word.
+          // Owner's rule (2026-12-24, strict): no editing. The ID number and both names must be read clearly and saved exactly as read.
           const sN = digits(sId.id_number);
-          if (sN.length === 10 && diffs(sN, idN) > 1) missing.push("id_mismatch");
+          if (sN.length !== 10 || !norm(sId.name_ar) || !norm(sId.name_en)) missing.push("id_unclear");
+          else {
+            if (sN !== idN) missing.push("id_mismatch");
+            if (norm(sId.name_ar) !== norm(row.name_ar) || norm(sId.name_en) !== norm(row.name_en)) missing.push("name_mismatch");
+          }
           const nameOk = (sId.name_ar && shareWord(sId.name_ar, row.name_ar)) || (sId.name_en && shareWord(sId.name_en, row.name_en)) || (!sId.name_ar && !sId.name_en);
           if (!nameOk) missing.push("name_mismatch");
           else if (!firstNameKept(sId.name_en, sId.name_ar, row.name_en) || !firstNameKept(sId.name_en, sId.name_ar, row.name_ar)) missing.push("name_mismatch");   // first name replaced (strict, 2026-12-24)
@@ -620,10 +623,13 @@ Deno.serve(async (req) => {
         if (!sBank) missing.push("bank_unread");
         else if (sBank.doc_seen !== "bank") missing.push("wrong_doc_bank");
         else {
-          // Relaxed 2026-12-23: the typed IBAN must still pass its own check digits; it may differ from the photo
-          // by up to 2 misread characters; the account holder needs one shared word with the photo.
           const sI = ibanOf(sBank.iban);
-          if (sI.length === 24 && diffs(sI, ibanN0) > 2) missing.push("iban_mismatch");
+          // Owner's rule (2026-12-24, strict): the IBAN and the account holder must be read clearly and saved exactly as read.
+          if (!ibanValid(sI) || !norm(sBank.bank_holder)) missing.push("bank_unclear");
+          else {
+            if (sI !== ibanN0) missing.push("iban_mismatch");
+            if (norm(sBank.bank_holder) !== norm(row.bank_holder)) missing.push("bank_holder_mismatch");
+          }
           if (norm(sBank.bank_holder) && (!shareWord(sBank.bank_holder, row.bank_holder) || !firstNameKept(sBank.bank_holder, null, row.bank_holder))) missing.push("bank_holder_mismatch");   // first name kept (strict, 2026-12-24)
         }
       }
@@ -634,7 +640,8 @@ Deno.serve(async (req) => {
           const hn = new Set(words(`${sH?.name_ar ?? ""} ${sH?.name_en ?? ""}`));
           if (!sH) missing.push("holder_unread");
           else if (sH.doc_seen !== "id") missing.push("wrong_doc_holder");
-          else if (digits(sH.id_number).length === 10 && diffs(digits(sH.id_number), digits(row.holder_id_number)) > 1) missing.push("holder_id_mismatch");
+          else if (digits(sH.id_number).length !== 10 || (!norm(sH.name_ar) && !norm(sH.name_en))) missing.push("holder_unclear");   // strict 2026-12-24
+          else if (digits(sH.id_number) !== digits(row.holder_id_number)) missing.push("holder_id_mismatch");
           else if (hn.size && (!words(row.bank_holder).some((w) => hn.has(w)) || namesDiffer(sH?.name_en, sH?.name_ar, row.bank_holder) === true)) missing.push("holder_name_mismatch");   // owner's ID must BE the account holder (strict, 2026-12-24)
         }
       }

@@ -2258,16 +2258,19 @@ async function extract(kind, dataUrl) {
 
 const images = { id: null, bank: null, holder: null };
 
+// Owner's rule (2026-12-24): what is read from a photo can't be edited (names, ID number, IBAN, account holder).
+// An unclear photo is refused: the user takes a clearer one. Only the other fields may be completed by hand.
+const STRICT = new Set(["name_ar", "name_en", "id_number", "bank_holder", "iban", "holder_name", "holder_id_number"]);
 // Show the pulled data as a read-only summary (locked) or as editable fields.
 function showReview(kind, locked) {
   const grid = $("#grid" + KIND_EL[kind]);
   grid.hidden = false;
-  grid.querySelectorAll("input").forEach(i => { i.readOnly = locked; if (i.type === "date") i.readOnly = locked; });
-  grid.querySelector("[data-unlock]").hidden = !locked;
+  grid.querySelectorAll("input").forEach(i => { i.readOnly = locked || (STRICT.has(i.name) && !!images[kind]); });
+  grid.querySelector("[data-unlock]").hidden = !locked || [...grid.querySelectorAll("input")].every(i => STRICT.has(i.name));
 }
 document.querySelectorAll("[data-unlock]").forEach(b => b.onclick = () => {
   const grid = document.getElementById(b.dataset.unlock);
-  grid.querySelectorAll("input").forEach(i => i.readOnly = false);
+  grid.querySelectorAll("input").forEach(i => i.readOnly = STRICT.has(i.name));
   b.hidden = true; grid.querySelector("input").focus();
 });
 // A PDF (e.g. the bank's IBAN certificate) becomes a picture of its first page, then goes the same way as a photo.
@@ -2320,10 +2323,20 @@ async function handlePhoto(kind, file, inp) {
         return;
       }
       // Owner's rule (2026-12-22, strict): a photo that is not clear, or whose key fields can't be read, is refused at once.
-      const need = kind === "bank" ? ["bank_holder", "iban"] : kind === "holder" ? ["id_number", "name"] : ["id_number", "name", "nationality"];
-      const has = (f) => f === "name" ? (data.name_ar || data.name_en) : f === "iban" ? ibanValid(data.iban) : /_date$|_expiry$/.test(f) ? /^\d{4}-\d{2}-\d{2}$/.test(String(data[f] || "")) : String(data[f] || "").trim();
-      const LBL = { id_number: "رقم الهوية", name: "الاسم", nationality: "الجنسية", birth_date: "تاريخ الميلاد", id_expiry: "تاريخ انتهاء الهوية", bank_holder: "اسم صاحب الحساب", iban: "الآيبان كاملاً وصحيحاً" };
+      const need = kind === "bank" ? ["bank_holder", "iban"] : kind === "holder" ? ["id_number", "name"] : ["id_number", "name_ar", "name_en", "nationality"];
+      const has = (f) => f === "name" ? (data.name_ar || data.name_en) : f === "id_number" ? /^\d{10}$/.test(String(data.id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "")) : f === "iban" ? ibanValid(data.iban) : /_date$|_expiry$/.test(f) ? /^\d{4}-\d{2}-\d{2}$/.test(String(data[f] || "")) : String(data[f] || "").trim();
+      const LBL = { id_number: "رقم الهوية", name: "الاسم", name_ar: "الاسم بالعربي", name_en: "الاسم بالإنجليزي", nationality: "الجنسية", birth_date: "تاريخ الميلاد", id_expiry: "تاريخ انتهاء الهوية", bank_holder: "اسم صاحب الحساب", iban: "الآيبان كاملاً وصحيحاً" };
       const lost = need.filter(f => !has(f));
+      // Owner's rule (2026-12-24): nothing doubtful is saved. A photo whose key data isn't read clearly is refused.
+      if (lost.length || (data.clear === false && kind !== "id")) {   // an ID unsure only of its dates is kept (dates are not locked)
+        delete images[kind]; img.removeAttribute("src"); img.hidden = true;
+        for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
+        showReview(kind, false);
+        const what = lost.length ? t("ما قدرنا نقرأ: {x}.", { x: lost.map(f => t(LBL[f])).join("، ") }) : t("الصورة مو واضحة.");
+        setStatus(kind, "err", `<b style="color:#b91c1c">⛔ ${what}</b><br><span style="color:#b91c1c">${t("صوّر الوثيقة من جديد بصورة أوضح (إضاءة جيدة، بدون انعكاس، كل الوثيقة داخل الصورة). البيانات تُقرأ من الصورة فقط ولا تُكتب يدوياً.")}</span>`);
+        toast(t("⛔ الصورة مو واضحة — ارفع صورة أوضح"));
+        return;
+      }
       // Relaxed (owner 2026-12-23): an unclear photo is kept; what was read is filled in and the rest is typed by hand.
       const partial = data.clear === false || lost.length ? (lost.length ? t("ما قدرنا نقرأ: {x} — اكتبها يدوياً من الوثيقة.", { x: lost.map(f => t(LBL[f])).join("، ") }) : t("الصورة مو واضحة تماماً — راجع البيانات مع الوثيقة.")) : "";
       // Owner 2026-12-23: an expired ID / Iqama is no longer refused, only noted.
@@ -4387,7 +4400,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.10";
+const APP_VERSION = "2.11";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
