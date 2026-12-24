@@ -331,6 +331,10 @@
   html[dir=rtl] body, html[dir=rtl] h1, html[dir=rtl] h2, html[dir=rtl] h3, html[dir=rtl] .btn, html[dir=rtl] .tab, input, select, textarea { letter-spacing: 0 !important; }
   input[type=date] { direction: ltr; text-align: start; unicode-bidi: plaintext; }
   html[dir=rtl] input[type=date] { text-align: right; }
+  /* Owner 2026-12-24: some browsers draw the empty Arabic date hint backwards ("موي / رهش / ةنس").
+     While a date field is empty and not being typed in, its own hint is hidden and a correct one is drawn instead. */
+  html[dir=rtl] input[type=date].dt-empty:not(:focus)::-webkit-datetime-edit { color: transparent; }
+  html[dir=rtl] input[type=date].dt-empty:not(:focus) { color: transparent; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='24'%3E%3Ctext x='150' y='17' text-anchor='end' font-family='Tajawal%2CSegoe UI%2CTahoma%2CArial%2Csans-serif' font-size='15' fill='%238a90a0'%3E%D9%8A%D9%88%D9%85 / %D8%B4%D9%87%D8%B1 / %D8%B3%D9%86%D8%A9%3C/text%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 44px center !important; background-size: 150px 24px !important; }
   .back-btn { position: fixed; z-index: 30; bottom: calc(18px + env(safe-area-inset-bottom)); inset-inline-start: 18px; border-radius: 99px !important; padding: 11px 20px;
     font-weight: 700; background: linear-gradient(180deg, #2a3b66, #16223f) !important; color: #f6e7c6 !important; border-color: #0f1830 !important; border-bottom-color: #070d1c !important;
     box-shadow: 0 10px 24px -8px rgba(10,18,40,.7), 0 1px 0 rgba(255,255,255,.14) inset !important; }
@@ -1806,6 +1810,15 @@ const DISTRICTS = [   // [code, region, Arabic, English]
   ["qunfudah", "south", "القنفذة", "Qunfudah"], ["sharurah", "south", "شرورة", "Sharurah"], ["wadi_dawasir", "south", "وادي الدواسر", "Wadi Dawasir"],
 ];
 const regionName = (code, en = lang === "en") => { const r = REGIONS.find(x => x[0] === code); return r ? r[en ? 2 : 1] : ""; };
+// Owner 2026-12-24: keep the "dt-empty" mark on date fields in step with their value (typed, picked or set by code).
+const dtSync = (el) => { if (el && el.type === "date") el.classList.toggle("dt-empty", !el.value); };
+{ const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  Object.defineProperty(HTMLInputElement.prototype, "value", { ...d, set(v) { d.set.call(this, v); if (this.type === "date") dtSync(this); } }); }
+for (const ev of ["input", "change", "focusout"]) document.addEventListener(ev, (e) => dtSync(e.target), true);
+const dtAll = () => document.querySelectorAll('input[type="date"]').forEach(dtSync);
+new MutationObserver(dtAll).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("reset", () => setTimeout(dtAll), true);
+dtAll();
 // Owner 2026-12-24: in English, the nationality and the bank (saved as read in Arabic) are shown in English too.
 const NAT_EN = { "اليمن": "Yemen", "يمني": "Yemen", "اثيوبيا": "Ethiopia", "اثيوبي": "Ethiopia", "السودان": "Sudan", "سوداني": "Sudan", "نيجيريا": "Nigeria", "نيجيري": "Nigeria",
   "مصر": "Egypt", "مصري": "Egypt", "تشاد": "Chad", "تشادي": "Chad", "بنجلاديش": "Bangladesh", "بنغلاديش": "Bangladesh", "بنجلاديشي": "Bangladesh", "باكستان": "Pakistan", "باكستاني": "Pakistan",
@@ -4919,7 +4932,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.33";
+const APP_VERSION = "2.34";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
