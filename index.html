@@ -367,6 +367,8 @@
   .rg-total .rg-num { fill: #fff; } .rg-total .rg-num.rg-a { fill: #e6c98d; } .rg-total .rg-lab { fill: rgba(255,255,255,.7); } .rg-total .rg-div { stroke: rgba(255,255,255,.2); }
   .rg-sum { margin-top: 8px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: #e9edf7; }
   .rg-stop { color: #fecaca; }
+  .pa-moved { background: #e8f1fd; color: #1d4f91; border: 1px solid #b6d0f3; }
+  .fu-moved { border-top-color: #2b6cb0; background: #f5f9ff; }
   .pa-end { background: #7a1010; color: #fff; border: 1px solid #5a0a0a; }
   .pa-over { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
   .rg-ring.wave-end { border-color: #7a1010 !important; background: #fff2f2; box-shadow: 0 0 0 2px rgba(122,16,16,.25); }
@@ -1676,6 +1678,16 @@ const EN = {
   "بدأت أو تبدأ خلال أسبوع وعددها ما اكتمل": "Started or starting within a week, not full",
   "انتهت · {n} لازم ينفصلون": "Ended · {n} to terminate",
   "زيادة {n}": "{n} extra",
+  "{n} انتقلوا للدفعة الجارية": "{n} moved to the running batch",
+  "باقي {n} نقّصوهم": "{n} left to cut",
+  "{a} على رأس العمل: {m} ينتقلون بكرة للدفعة الجارية، {g} ينفصلون": "{a} at work: {m} move to the running batch tomorrow, {g} go",
+  "انتقلوا للدفعة الجارية": "Moved to the running batch",
+  "دفعتهم انتهت وكمّلوا في دفعة شغالة بنفس المدينة فيها مكان": "Their batch ended; they carry on in a running batch of the same city with room",
+  "دفعتهم انتهت وما فيه مكان لهم في دفعة شغالة (الأقدم أولاً)": "Their batch ended and no running batch has room (earliest first)",
+  "دفعات تنتهي اليوم": "Batches ending today",
+  "توقّع بكرة: كم ينتقل وكم ينفصل": "Tomorrow: how many move on and how many go",
+  "{n} انتقلوا": "{n} moved",
+  "انتهت · {n} انتقلوا للدفعة الجارية": "Ended · {n} moved to the running batch",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -1883,18 +1895,36 @@ function planCities(planRows, hires) {
       const l = open.find(x => x.hs.length < x.T) || open.pop() || L.filter(x => x.sd <= h.start_date).pop() || L[0];
       if (l) l.hs.push(h);
     }
+
+    // Owner 2026-12-24: when a batch is over, its people first move on to a batch of the same city that is still running and
+    // has room (the latest to start move, the earliest go); only the rest are to be terminated. On a batch's last day the
+    // same is shown ahead: how many will move on tomorrow and how many go.
+    const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString("en-CA");
+    const carry = (from, ok, keep, key = "inn") => {
+      const room = () => L.filter(x => x !== from && ok(x) && keep(x) < x.T);
+      const stay = [...from.hs], moved = [];
+      while (stay.length) { const to = room()[0]; if (!to) break; const h = stay.pop(); moved.push({ h, to }); to[key] = (to[key] || 0) + 1; }
+      return { moved, go: stay };
+    };
     for (const l of L) {
-      l.A = l.hs.length;
       l.st = today < l.sd ? "next" : l.ed && today > l.ed ? "done" : "live";
-      l.full = l.T > 0 && l.A >= l.T; l.gap = Math.max(0, l.T - l.A);
-      l.mustEnd = l.st === "done" ? l.hs : [];                       // their batch is over: to be terminated
-      l.endsToday = l.ed === today ? l.hs : [];                      // their batch ends today
-      l.surplus = l.st !== "done" && l.A > l.T ? l.hs.slice(l.T) : [];  // more than required: the latest ones
-      l.alert = l.mustEnd.length ? "end" : l.surplus.length ? "over" : l.full || !l.T || l.st === "done" ? "" : l.st === "live" ? "red" : l.sd <= soon ? "warn" : "";
+      l.inn = 0; l.innT = 0; l.moved = []; l.mustEnd = []; l.endsToday = []; l.goTomorrow = []; l.moveTomorrow = [];
+    }
+    for (const l of L.filter(x => x.st === "done")) { const r = carry(l, x => x.st === "live", x => x.hs.length + x.inn); l.moved = r.moved; l.mustEnd = r.go; }
+    for (const l of L.filter(x => x.ed === today)) {
+      const r = carry(l, x => x.sd <= tomorrow && (!x.ed || x.ed >= tomorrow), x => x.hs.length + x.inn + x.innT, "innT");
+      l.endsToday = l.hs; l.moveTomorrow = r.moved; l.goTomorrow = r.go;
+    }
+    for (const l of L) {
+      l.A = l.st === "done" ? l.hs.length : l.hs.length + l.inn;
+      l.full = l.T > 0 && l.A + l.innT >= l.T; l.gap = Math.max(0, l.T - l.A - l.innT);   // innT: moving in tomorrow
+      l.surplus = l.st !== "done" && l.hs.length > l.T ? l.hs.slice(l.T) : [];  // more than required: the latest ones
+      l.alert = l.mustEnd.length ? "end" : l.surplus.length ? "over" : l.st === "done" ? (l.moved.length ? "moved" : "") : l.full || !l.T ? "" : l.st === "live" ? "red" : l.sd <= soon ? "warn" : "";
     }
     const sum = (f) => L.reduce((x, l) => x + f(l), 0);
     return { dc, L, T: sum(l => l.T), A: sum(l => l.A), red: L.filter(l => l.alert === "red").length, warn: L.filter(l => l.alert === "warn").length,
-      gapRed: sum(l => l.alert === "red" ? l.gap : 0), end: sum(l => l.mustEnd.length), over: sum(l => l.surplus.length), today: sum(l => l.endsToday.length) };
+      gapRed: sum(l => l.alert === "red" ? l.gap : 0), end: sum(l => l.mustEnd.length), over: sum(l => l.surplus.length), today: sum(l => l.endsToday.length),
+      moved: sum(l => l.moved.length) };
   });
 }
 const planAlerts = (cs) => { const g = (k) => cs.reduce((x, c) => x + c[k], 0); return { red: g("red"), warn: g("warn"), gap: g("gapRed"), end: g("end"), over: g("over"), today: g("today") }; };
@@ -1906,12 +1936,13 @@ const alertBadge = (a) => (a.end ? `<div class="pa pa-end">⛔ ${t("{n} لازم
 // The "today" box: who to terminate (batch over), whose batch ends today, who is beyond the number, and the batches short.
 function followUpPanel(cs) {
   const fd = (iso) => iso ? fmtDay(iso) : "—";
-  const rows = { end: [], today: [], over: [], short: [] };
+  const rows = { end: [], moved: [], today: [], over: [], short: [] };
   const who = (h) => escapeHtml((lang === "en" ? h.name_en || h.name_ar : h.name_ar || h.name_en) || h.route_no || h.emp_code || t("موظف"));
   for (const c of cs) for (const [i, l] of c.L.entries()) {
     const where = `${escapeHtml(c.dc ? districtName(c.dc) || c.dc : t("كل المنطقة"))} · ${t("الدفعة {n}", { n: i + 1 })}`;
     for (const h of l.mustEnd) rows.end.push(`<li><b>${who(h)}</b> <small>${where} · ${t("انتهت {d}", { d: fd(l.ed) })}</small></li>`);
-    for (const h of l.endsToday) rows.today.push(`<li><b>${who(h)}</b> <small>${where}</small></li>`);
+    if (l.moved.length) rows.moved.push(`<li><b>${where}</b> <small>${t("{n} انتقلوا للدفعة الجارية", { n: l.moved.length })} (${[...new Set(l.moved.map(m => t("الدفعة {n}", { n: c.L.indexOf(m.to) + 1 })))].join("، ")})${l.mustEnd.length ? " · " + t("باقي {n} نقّصوهم", { n: l.mustEnd.length }) : ""}</small></li>`);
+    if (l.endsToday.length) rows.today.push(`<li><b>${where}</b> <small>${t("{a} على رأس العمل: {m} ينتقلون بكرة للدفعة الجارية، {g} ينفصلون", { a: l.endsToday.length, m: l.moveTomorrow.length, g: l.goTomorrow.length })}</small></li>`);
     for (const h of l.surplus) rows.over.push(`<li><b>${who(h)}</b> <small>${where} · ${t("باشر {d}", { d: fd(h.start_date) })}</small></li>`);
     if (l.alert === "red" || l.alert === "warn") rows.short.push(`<li><b>${where}</b> <small>${t("ناقص {g}", { g: l.gap })} · ${fd(l.sd)} ${lang === "en" ? "→" : "←"} ${fd(l.ed)}</small></li>`);
   }
@@ -1920,9 +1951,10 @@ function followUpPanel(cs) {
     <div class="fu-hint">${t(hint)}</div></div>`; };
   if (!cs.some(c => c.L.length)) return "";
   return `<div class="panel"><h3>🔔 ${t("المتابعة اليوم")} <small class="small">${fd(todayISO())}</small></h3><div class="fu-grid">
-    ${box("end", "⛔", "لازم ينفصلون اليوم", "دفعتهم انتهت وهم ما زالوا على رأس العمل")}
+    ${box("end", "⛔", "لازم ينفصلون اليوم", "دفعتهم انتهت وما فيه مكان لهم في دفعة شغالة (الأقدم أولاً)")}
+    ${box("moved", "🔁", "انتقلوا للدفعة الجارية", "دفعتهم انتهت وكمّلوا في دفعة شغالة بنفس المدينة فيها مكان")}
     ${box("over", "🔻", "زيادة عن المطلوب", "عدد الدفعة اكتمل وهذول فوقه (آخر من باشر)")}
-    ${box("today", "📅", "تنتهي دفعتهم اليوم", "آخر يوم لهم اليوم حسب الخطة")}
+    ${box("today", "📅", "دفعات تنتهي اليوم", "توقّع بكرة: كم ينتقل وكم ينفصل")}
     ${box("short", "⚠", "دفعات ناقصة", "بدأت أو تبدأ خلال أسبوع وعددها ما اكتمل")}
   </div></div>`;
 }
@@ -4471,7 +4503,7 @@ async function renderDash() {
         const st = l.st, full = l.full, P = pctOf(l.A, l.T), len = Math.min(100, P) / 100 * C;
         return `<div class="rg-ring wave-${st}${full ? " wave-full" : ""}${l.alert ? " wave-" + l.alert : ""}" title="${fd(l.sd)} – ${fd(l.ed)}">
           <div class="wave-top"><b>${t("الدفعة {n}", { n: i })}${l.bt ? ` <span class="pill" title="${escapeHtml(l.bt)}">${t("المرحلة {n}", { n: escapeHtml(l.bt.replace(/^\D+/, "") || l.bt) })}</span>` : ""}</b><span class="wave-st">${full ? t("✓ اكتمل") : t(st === "next" ? "قادمة" : st === "done" ? "انتهت" : "جارية الآن")}</span></div>
-          ${l.alert ? `<div class="pa pa-${l.alert}">${l.alert === "end" ? "⛔ " + t("انتهت · {n} لازم ينفصلون", { n: l.mustEnd.length }) : l.alert === "over" ? "🔻 " + t("زيادة {n}", { n: l.surplus.length }) : l.alert === "red" ? "⚠ " + t("ناقص {g}", { g: l.gap }) : "⏳ " + t("تبدأ قريباً · ناقص {g}", { g: l.gap })}</div>` : ""}
+          ${l.alert ? `<div class="pa pa-${l.alert}">${l.alert === "end" ? "⛔ " + t("انتهت · {n} لازم ينفصلون", { n: l.mustEnd.length }) + (l.moved.length ? " · 🔁 " + t("{n} انتقلوا", { n: l.moved.length }) : "") : l.alert === "moved" ? "🔁 " + t("انتهت · {n} انتقلوا للدفعة الجارية", { n: l.moved.length }) : l.alert === "over" ? "🔻 " + t("زيادة {n}", { n: l.surplus.length }) : l.alert === "red" ? "⚠ " + t("ناقص {g}", { g: l.gap }) : "⏳ " + t("تبدأ قريباً · ناقص {g}", { g: l.gap })}</div>` : ""}
           <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
             <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${l.A}</text>
             <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
@@ -5035,7 +5067,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.35";
+const APP_VERSION = "2.36";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
