@@ -813,6 +813,13 @@
     .ds-s b { font-size: 19px; }
     #dash .dash-head h2 { flex-basis: 100%; }
   }
+  /* Phase 1 (2026-12-25): message kinds (a coloured edge only; the look is unchanged) and busy buttons */
+  .toast.t-ok { border-inline-start: 4px solid #22c55e; }
+  .toast.t-warn { border-inline-start: 4px solid #f59e0b; }
+  .toast.t-err { border-inline-start: 4px solid #ef4444; }
+  .toast.t-busy { border-inline-start: 4px solid #94a3b8; }
+  [aria-busy="true"] { cursor: progress; opacity: .65; }
+  .empty.load-err { color: #b45309; }
 </style>
 </head>
 <body>
@@ -870,7 +877,7 @@
     <div id="replaceBanner" class="target-banner" hidden></div>
     <form id="form" autocomplete="off">
       <input type="hidden" name="id">
-      <input type="hidden" name="replaces_id">
+      <input type="hidden" name="replaces_id"><input type="hidden" name="replace_date"><input type="hidden" name="replace_reason">
       <input type="hidden" name="bank_holder_differs">
 
       <div class="card">
@@ -1231,7 +1238,7 @@
       <option>انتهاء الحاجة / نهاية الموسم</option>
       <option value="other">سبب آخر (اكتبه)</option>
     </select></label>
-    <label id="stopNoteRow" hidden>اكتب السبب *<input type="text" id="stopNote" maxlength="140"></label>
+    <label id="stopNoteRow" hidden>اكتب السبب *<input type="text" id="stopNote" minlength="3" maxlength="140"></label>
     <div class="actions" style="margin-top:16px">
       <button class="btn primary" value="stop" id="btnStopConfirm" style="background:var(--danger);border-color:var(--danger)">⛔ تأكيد الإيقاف</button>
       <button class="btn" value="cancel" formnovalidate>إغلاق</button>
@@ -1280,7 +1287,7 @@
   </form>
 </dialog>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/+esm";
@@ -2403,7 +2410,8 @@ async function openSystem() {
       <td style="text-align:center"><input type="checkbox" data-def="supervisor:${k}" ${c.defaults.supervisor[k] && !mgrOnly ? "checked" : ""} ${mgrOnly ? "disabled" : ""}></td>
       <td style="text-align:center"><input type="checkbox" data-def="manager:${k}" ${c.defaults.manager[k] ? "checked" : ""}></td></tr>`).join("")}
     </tbody></table></div>`;
-  $("#sysSave").onclick = async () => {
+  $("#sysSave").onclick = () => once("sysSave", sysSave, $("#sysSave"));
+  const sysSave = async () => {
     const defaults = { supervisor: {}, manager: {} };
     $("#sysBody").querySelectorAll("[data-def]").forEach(cb => { const [r, k] = cb.dataset.def.split(":"); defaults[r][k] = cb.checked; });
     const config = { gps: $("#sysGps").value, back_days: +$("#sysBack").value, ahead_start: +$("#sysAheadStart").value, ahead_stop: +$("#sysAheadStop").value,
@@ -2431,10 +2439,17 @@ let seenPending = null;
 async function loadDevices() {
   if (!can("approve")) return;   // a user allowed by the owner sees only the requests waiting
   let devs;
+  { const b = $("#devices"); if (b && !b.children.length) b.innerHTML = `<div class="empty" role="status">${t("⏳ جاري التحميل…")}</div>`; }
   try {
     devs = (await callFunction("device", { action: "list" })).devices;
     if (isAdmin() && !staffList) staffList = (await callFunction("device", { action: "staff" })).staff;
-  } catch (e) { console.warn(e); return; }
+  } catch (e) {
+    console.warn(e);
+    // Phase 1: say so instead of leaving an empty or out-of-date list (an earlier list stays, marked).
+    const box = $("#devices");
+    if (box) box.querySelector(".load-err")?.remove(), box.insertAdjacentHTML("afterbegin", `<div class="empty load-err" role="alert">${escapeHtml(e.message)} — ${t("قائمة الأجهزة لم تُحدَّث")}</div>`);
+    return;
+  }
   const pending = devs.filter(d => d.status === "pending");
   $("#pendingCount").textContent = pending.length;
   // Owner 2026-12-24: red bubble above "Devices" with the number waiting (hidden when none).
@@ -2457,7 +2472,8 @@ const inviteState = (c) => c.revoked_at ? ["⛔ ملغي", "off"] : c.used_at ? 
 const fmtCode = (c) => c.slice(0, 4) + "-" + c.slice(4);
 async function loadInvites() {
   if (!isAdmin()) return;
-  try { invites = (await callFunction("device", { action: "invite_list" })).codes || []; } catch (e) { console.warn(e); return; }
+  try { invites = (await callFunction("device", { action: "invite_list" })).codes || []; }
+  catch (e) { console.warn(e); $("#inviteBox").innerHTML = `<div class="empty" role="alert">${escapeHtml(e.message)} — ${t("الأكواد لم تُحدَّث")}</div>`; return; }
   const free = invites.filter(c => inviteState(c)[0] === "🟢 متاح").length, used = invites.filter(c => c.used_at).length;
   $("#inviteCounts").textContent = invites.length ? t("({free} متاح · {used} مستخدم من {all})", { free, used, all: invites.length }) : "";
   $("#inviteBox").innerHTML = invites.length ? invites.map(c => {
@@ -2469,17 +2485,20 @@ async function loadInvites() {
         ${c.user ? `<span>👤 ${escapeHtml(c.user.name)} · 🪪 ${escapeHtml(c.user.employee_no || "")} · <span dir="ltr">${escapeHtml(c.user.phone || "")}</span></span>` : ""}</div></div>
       <div class="actions">${!c.used_at && !c.revoked_at ? `<button class="btn sm danger" type="button" data-inv-revoke="${c.id}">${t("إلغاء الكود")}</button>` : ""}</div></div>`;
   }).join("") : `<div class="empty">${t("لا توجد أكواد بعد")}</div>`;
-  $("#inviteBox").querySelectorAll("[data-inv-revoke]").forEach(b => b.onclick = async () => {
+  $("#inviteBox").querySelectorAll("[data-inv-revoke]").forEach(b => b.onclick = () => {
     if (!confirm(t("إلغاء هذا الكود؟ لن يعمل بعدها."))) return;
-    try { await callFunction("device", { action: "invite_revoke", id: b.dataset.invRevoke }); toast(t("تم إلغاء الكود")); } catch (e) { toast(e.message); }
-    loadInvites();
+    return once("inv:" + b.dataset.invRevoke, async () => {
+      try { await callFunction("device", { action: "invite_revoke", id: b.dataset.invRevoke }); toast(t("تم إلغاء الكود")); } catch (e) { toast(e.message); }
+      loadInvites();
+    }, b);
   });
 }
 $("#btnInviteNew").onclick = () => {
   $("#invRegion").innerHTML = `<option value="">${t("📍 يختارها المستخدم عند التفعيل")}</option>` + REGIONS.map(([c]) => `<option value="${c}">${regionName(c)}</option>`).join("");
   $("#dlgInvite").showModal();
 };
-$("#invCreate").onclick = async () => {
+$("#invCreate").onclick = () => once("invCreate", invCreate);
+async function invCreate() {
   const count = +$("#invCount").value, role = $("#invRole").value;
   if (!Number.isInteger(count) || count < 1 || count > 200) return toast(t("العدد من 1 إلى 200"));
   if (role === "manager" && !confirm(t("أكواد بمستوى الإدارة: يشوف ويعدّل وينزّل بيانات موظفي منطقته. متأكد؟"))) return;
@@ -2492,7 +2511,7 @@ $("#invCreate").onclick = async () => {
     loadInvites();
   } catch (e) { toast(e.message); }
   $("#invCreate").disabled = false;
-};
+}
 $("#btnInviteXlsx").onclick = async () => { await loadInvites(); if (!invites.length) return toast(t("لا توجد أكواد بعد")); exportInvites(invites, `Activation-Codes-All-${todayISO()}`); };
 // Excel: one row per code, with a ready message to send to each user (the owner sends it; nothing is sent from the app).
 async function exportInvites(codes, file) {
@@ -2578,29 +2597,37 @@ function renderDevices(devs) {
     } catch (e) { toast(e.message); return false; }
   };
   // On an approved phone, picking another region moves it at once (keeping its level); on a pending one it waits for "Approve".
-  box.querySelectorAll("select[data-reg]").forEach(s => s.onchange = async () => {
+  box.querySelectorAll("select[data-reg]").forEach(s => s.onchange = () => {
     if (s.dataset.status !== "approved" || !s.value) return;
-    try { await callFunction("device", { action: "decide", id: s.dataset.reg, status: "approved", region: s.value }); toast(t("✓ تم تغيير المنطقة")); dashCache.at = 0; }
-    catch (e) { toast(e.message); }
-    loadDevices();
+    const dv = devs.find(x => x.id === s.dataset.reg);
+    // Phase 1 (owner 2026-12-25): moving a user to another region changes what they see and where they hire: confirm first.
+    if (!confirm(t("نقل {name} من {a} إلى {b}؟ سيرى ويعيّن في المنطقة الجديدة فقط.", { name: dv?.name || "", a: dv?.region ? regionName(dv.region) : "—", b: regionName(s.value) }))) { s.value = dv?.region || ""; return; }
+    return once("dev:" + s.dataset.reg, async () => {
+      try { await callFunction("device", { action: "decide", id: s.dataset.reg, status: "approved", region: s.value }); toast(t("✓ تم تغيير المنطقة")); dashCache.at = 0; }
+      catch (e) { toast(e.message); }
+      loadDevices();
+    }, s);
   });
-  box.querySelectorAll("select[data-level]").forEach(s => s.onchange = async () => {
+  box.querySelectorAll("select[data-level]").forEach(s => s.onchange = () => {
     if (s.value === "manager" && !confirm(t(MGR_WARN))) { s.value = "supervisor"; return; }
-    try { await callFunction("device", { action: "set_role", id: s.dataset.level, role: s.value }); toast(t("✓ تم تغيير المستوى")); }
-    catch (e) { toast(e.message); }
-    loadDevices();
+    return once("dev:" + s.dataset.level, async () => {
+      try { await callFunction("device", { action: "set_role", id: s.dataset.level, role: s.value }); toast(t("✓ تم تغيير المستوى")); }
+      catch (e) { toast(e.message); }
+      loadDevices();
+    }, s);
   });
   box.querySelectorAll("[data-perms]").forEach(b => b.onclick = () => openPerms(devs.find(x => x.id === b.dataset.perms)));
-  box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
-    if (b.dataset.dec === "rejected") {
-      if (!confirm(t("منع هذا الجهاز من الدخول؟"))) return;
-      try { await callFunction("device", { action: "decide", id: b.dataset.id, status: "rejected" }); toast(t("تم منع الجهاز")); }
-      catch (e) { toast(e.message); }
-      return loadDevices();
-    }
-    b.disabled = true;
-    await link(b.dataset.id, box.querySelector(`select[data-reg="${b.dataset.id}"]`)?.value, b.dataset.role);
-    b.disabled = false; loadDevices();
+  box.querySelectorAll("[data-dec]").forEach(b => b.onclick = () => {
+    if (b.dataset.dec === "rejected" && !confirm(t("منع هذا الجهاز من الدخول؟"))) return;
+    return once("dev:" + b.dataset.id, async () => {
+      if (b.dataset.dec === "rejected") {
+        try { await callFunction("device", { action: "decide", id: b.dataset.id, status: "rejected" }); toast(t("تم منع الجهاز")); }
+        catch (e) { toast(e.message); }
+        return loadDevices();
+      }
+      await link(b.dataset.id, box.querySelector(`select[data-reg="${b.dataset.id}"]`)?.value, b.dataset.role);
+      loadDevices();
+    }, b);
   });
 }
 
@@ -2635,7 +2662,8 @@ function openPerms(d) {
       </select></label>`;
   }).join("");
   $("#permsNote").textContent = (mgr ? "" : t("التعديل والأهداف لمستوى الإدارة فقط.") + " ") + t("«حسب المستوى» = يتبع الإعدادات الافتراضية في إعدادات النظام.");
-  $("#permsSave").onclick = async () => {
+  $("#permsSave").onclick = () => once("permsSave", permsSave, $("#permsSave"));
+  const permsSave = async () => {
     const perms = Object.fromEntries([...$("#permsList").querySelectorAll("select[data-perm]")].filter(s => !s.disabled && s.value).map(s => [s.dataset.perm, s.value === "yes"]));
     try { await callFunction("device", { action: "set_perms", id: d.id, perms }); toast(t("✓ تم حفظ الصلاحيات")); $("#dlgPerms").close(); loadDevices(); }
     catch (e) { toast(e.message); }
@@ -2651,6 +2679,7 @@ async function renderStaff(reload) {
   if (!isAdmin()) return;
   const box = $("#staffBox");
   if (reload || !staffList) {
+    if (!staffList) box.innerHTML = `<div class="empty" role="status">${t("⏳ جاري التحميل…")}</div>`;
     try { staffList = (await callFunction("device", { action: "staff" })).staff; }
     catch (e) { box.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; return; }
   }
@@ -2679,12 +2708,14 @@ async function renderStaff(reload) {
       </div>
     </div>`).join("") : `<div class="empty">${t("لا توجد بيانات بعد")}</div>`;
   box.querySelectorAll("[data-sedit]").forEach(b => b.onclick = () => openStaff(staffList.find(s => s.id === b.dataset.sedit)));
-  box.querySelectorAll("[data-sdel]").forEach(b => b.onclick = async () => {
+  box.querySelectorAll("[data-sdel]").forEach(b => b.onclick = () => {
     const s = staffList.find(x => x.id === b.dataset.sdel); if (!s) return;
     if (!confirm(t("حذف {name} من فريق الإدارة؟ التعيينات السابقة تبقى باسمه، وجهازه (إن وجد) يُفك ربطه.", { name: s.name }))) return;
-    try { await callFunction("device", { action: "staff_delete", id: s.id }); toast(t("تم الحذف")); }
-    catch (e) { toast(e.message); }
-    renderStaff(true); loadRoster();
+    return once("sdel:" + s.id, async () => {
+      try { await callFunction("device", { action: "staff_delete", id: s.id }); toast(t("تم الحذف")); }
+      catch (e) { toast(e.message); }
+      renderStaff(true); loadRoster();
+    }, b);
   });
 }
 function openStaff(s) {
@@ -2772,7 +2803,15 @@ function showTab(name, opts = {}) {
 }
 
 /* ---------------- helpers ---------------- */
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+// Phase 1 (2026-12-25): the message's kind follows its first sign (✓ done, ⚠ warning, ⛔/✗ refused, ⏳ working);
+// warnings and refusals stay longer so they can be read.
+function toast(msg, kind) {
+  const el = $("#toast"); msg = String(msg ?? "");
+  kind ||= /^\s*[✓✔]/.test(msg) ? "ok" : /^\s*[⛔✗🔒]/u.test(msg) ? "err" : /^\s*⚠/.test(msg) ? "warn" : /^\s*⏳/.test(msg) ? "busy" : "";
+  el.textContent = msg; el.className = "toast show" + (kind ? " t-" + kind : "");
+  el.setAttribute("role", kind === "err" ? "alert" : "status");
+  clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove("show"), kind === "err" || kind === "warn" ? 5200 : kind === "busy" ? 8000 : 2600);
+}
 const KIND_EL = { id: "Id", bank: "Bank", holder: "Holder" };
 function setStatus(kind, cls, html) { const el = $("#status" + KIND_EL[kind]); el.className = "status " + cls; el.innerHTML = html; }
 
@@ -2903,6 +2942,26 @@ const FIELDS = {
   bank: ["bank_holder","bank_name","iban"],
   holder: ["holder_name","holder_id_number"],   // read from the account owner's Iqama / ID
 };
+Object.assign(EN, {
+  "⚠ لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مرة أخرى": "⚠ No internet connection — check the network and try again",
+  "⚠ الخادم لا يستجيب الآن — حاول بعد قليل": "⚠ The server is not responding — try again shortly",
+  "⚠ حدث خطأ في الخادم، لم يُحفظ شيء — حاول مرة أخرى": "⚠ Server error, nothing was saved — try again",
+  "⏳ العملية جارية… انتظر حتى تنتهي": "⏳ Already working… please wait",
+  "⏳ جاري الحفظ… انتظر حتى ينتهي": "⏳ Saving… please wait",
+  "⏳ انتظر حتى تنتهي قراءة الصورة: {x} — ثم اضغط حفظ.": "⏳ Wait until the photo is read: {x} — then press Save.",
+  "⚠ حدث خطأ غير متوقع، لم يُحفظ شيء — حاول مرة أخرى": "⚠ Unexpected error, nothing was saved — try again",
+  "جاري تجهيز الصورة…": "Preparing the photo…",
+  "⚠ أُرسل {ok} من {n}": "⚠ Sent {ok} of {n}",
+  "الباقي بدون اتصال، أعد المحاولة لاحقاً": "the rest had no connection, try again later",
+  "أدخل بيانات الموظف البديل — {name} يبقى على رأس العمل حتى يُحفظ البديل": "Enter the replacement's details — {name} stays at work until the replacement is saved",
+  "⚠ لم يتم الإيقاف — اختر التاريخ واكتب السبب (3 أحرف على الأقل)": "⚠ Not stopped — pick the date and write the reason (at least 3 letters)",
+  "نقل {name} من {a} إلى {b}؟ سيرى ويعيّن في المنطقة الجديدة فقط.": "Move {name} from {a} to {b}? They will see and hire in the new region only.",
+  "قائمة الأجهزة لم تُحدَّث": "the device list was not refreshed",
+  "الأكواد لم تُحدَّث": "the codes were not refreshed",
+  "⏳ جاري التحميل…": "⏳ Loading…",
+  "⏳ جاري تجهيز الملف…": "⏳ Preparing the file…",
+  "⚠ لا يوجد اتصال — المعروض نسخة هذا الجهاز وقد لا تكون محدّثة": "⚠ No connection — showing this phone's copy, it may be out of date",
+});
 const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
   reserve_expired: "⛔ انتهت صلاحية هذا الاحتياطي (30 يوماً) — أدخله من جديد بصور جديدة",
@@ -2916,6 +2975,7 @@ const SERVER_ERRORS = {
   not_found: "غير موجود — حدّث الصفحة",
   replace_late: "انتهت مهلة الاستبدال (5 أيام من تاريخ المباشرة) — استخدم «إيقاف الموظف»",
   replace_invalid: "الموظف اللي تستبدله غير صالح أو تم استبداله مسبقاً",
+  server_error: "⚠ حدث خطأ في الخادم، لم يُحفظ شيء — حاول مرة أخرى",
   stopped_locked: "الموظف موقوف — لا يمكن التعديل عليه. لإعادته عيّنه من جديد بنفس رقم الهوية (من اليوم التالي لتاريخ الإيقاف)",
   replace_same: "بيانات البديل (الهوية / الآيبان / الجوال) نفس بيانات الموظف المستبدَل — أدخل بيانات البديل نفسه",
   bad_branch: "فرع غير موجود أو من منطقة ثانية — اختر الفروع من القائمة",
@@ -2947,18 +3007,46 @@ const SERVER_ERRORS = {
   bad_file: "الملف غير مقبول — Excel أو CSV أو PDF وبحجم أقل من 10 ميجا",
   too_many_tries: "محاولات خاطئة كثيرة — انتظر 15 دقيقة",
 };
+// Phase 1 (owner 2026-12-25): every failure says which kind it is — no connection, a server fault, no permission,
+// or data to fix — so the user knows whether to retry, wait, ask the owner or correct the form.
+// err.kind: "connection" | "server" | "permission" | "data". A failure with no err.code never reached a decision on the
+// server (kept on the phone for resending where the flow allows it).
+const PERM_ERRORS = new Set(["unauthorized", "no_permission", "not_your_hire", "wrong_region", "no_region", "too_many_tries", "stop_locked", "stopped_locked", "locked", "no_edit", "backdated"]);
 async function callFunction(name, body) {
-  if (!supabase) throw new Error(t("الخادم غير مُعدّ بعد"));
-  const { data, error } = await supabase.functions.invoke(name, { body: { ...authBody(), ...body } });
-  if (error) throw new Error(t("لا يوجد اتصال بالخادم — تأكد من الإنترنت"));
+  if (!supabase) throw Object.assign(new Error(t("الخادم غير مُعدّ بعد")), { kind: "server" });
+  let data, error;
+  try { ({ data, error } = await supabase.functions.invoke(name, { body: { ...authBody(), ...body } })); }
+  catch (e) { error = e; }
+  if (error) {
+    const offline = navigator.onLine === false || error.name === "FunctionsFetchError" || error.name === "TypeError";
+    const err = new Error(t(offline ? "⚠ لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مرة أخرى" : "⚠ الخادم لا يستجيب الآن — حاول بعد قليل"));
+    err.kind = offline ? "connection" : "server";
+    throw err;
+  }
   if (data?.error === "unauthorized" && !isAdmin()) checkAccess();   // approval was withdrawn
   if (!data?.ok) {
-    const err = new Error(t(SERVER_ERRORS[data?.error] || "حدث خطأ في الخادم، حاول مرة أخرى"));
-    err.code = data?.error; err.data = data;
+    const code = data?.error;
+    const err = new Error(t(SERVER_ERRORS[code] || "⚠ حدث خطأ في الخادم، لم يُحفظ شيء — حاول مرة أخرى"));
+    err.code = code; err.data = data;
+    err.kind = !code || code === "server_error" ? "server" : PERM_ERRORS.has(code) ? "permission" : "data";
     throw err;
   }
   return data;
 }
+// Phase 1 (owner 2026-12-25): a sensitive action runs once at a time. A second tap while it runs does nothing
+// (the server also answers a repeated request with the first result, so a lost reply can be retried safely).
+const busyKeys = new Set();
+async function once(key, fn, el) {
+  if (busyKeys.has(key)) { toast(t("⏳ العملية جارية… انتظر حتى تنتهي")); return; }
+  busyKeys.add(key);
+  const els = [el].flat().filter(Boolean);
+  els.forEach(e => { e.disabled = true; e.setAttribute("aria-busy", "true"); });
+  try { return await fn(); }
+  finally { busyKeys.delete(key); els.forEach(e => { e.disabled = false; e.removeAttribute("aria-busy"); }); }
+}
+// Photos being read right now (kind -> scan number). Saving waits until every reading has finished.
+const scanning = {};
+let scanSeq = 0;
 async function extract(kind, dataUrl) {
   return (await callFunction("extract", { kind, image: dataUrl })).data;
 }
@@ -3010,12 +3098,18 @@ document.querySelectorAll('.drop input[type=file]').forEach(inp => {
 async function handlePhoto(kind, file, inp) {
   {
     const img = $("#img" + KIND_EL[kind]);
+    // Phase 1 (2026-12-25): saving is blocked while this photo is read; a newer photo (or a cleared form) makes this reading stale.
+    const tok = ++scanSeq; scanning[kind] = tok;
+    const stale = () => scanning[kind] !== tok;
     try {
       if (isPdf(file)) setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري فتح ملف PDF…"));
+      else setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري تجهيز الصورة…"));
       const dataUrl = await resizeImage(isPdf(file) ? await pdfToImage(file) : file);
-      images[kind] = dataUrl; img.src = dataUrl; img.hidden = false;
+      if (stale()) return;
+      images[kind] = dataUrl; img.src = dataUrl; img.hidden = false;   // (saving waits for the reading below)
       setStatus(kind, "busy", '<span class="spin"></span> ' + t("جاري قراءة البيانات…"));
       const data = await extract(kind === "holder" ? "id" : kind, dataUrl);   // the account owner's Iqama is read like an ID
+      if (stale()) return;
       // Owner's rule (2026-12-22): a bank card in an ID box (or an ID in the bank box) is refused, with a red notice.
       const want = kind === "bank" ? "bank" : "id";
       if (data.doc_seen && data.doc_seen !== want) {
@@ -3062,9 +3156,10 @@ async function handlePhoto(kind, file, inp) {
       checkNameMatch();
     } catch (e) {
       console.error(e);
+      if (stale()) return;
       setStatus(kind, "err", "✗ " + escapeHtml(friendlyError(e)) + "<br>" + t("يمكنك إدخال البيانات يدوياً أدناه أو رفع صورة أوضح."));
       showReview(kind, false);
-    } finally { inp.value = ""; }
+    } finally { inp.value = ""; if (scanning[kind] === tok) delete scanning[kind]; }
   }
 }
 document.querySelectorAll(".grid input").forEach(i => i.addEventListener("input", () => i.classList.remove("flag")));
@@ -3122,11 +3217,14 @@ function lockForStopOnly(on) {
   document.querySelectorAll("[data-pick]").forEach(b => b.disabled = on);
   $("#stopOnlyNote").hidden = !on;
 }
+let formReqId = null;
 function resetForm() {
   holderNames = { ar: "", en: "" };
   lockForStopOnly(false);
   form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = ""; $("#holderResult").textContent = "";
-  form.elements.replaces_id.value = ""; $("#replaceBanner").hidden = true;
+  form.elements.replaces_id.value = ""; form.elements.replace_date.value = ""; form.elements.replace_reason.value = ""; $("#replaceBanner").hidden = true;
+  formReqId = crypto.randomUUID();   // one id per form: a double tap or a retry sends the same hire, never a second one
+  for (const k of Object.keys(scanning)) delete scanning[k];   // a reading still running for the old form is ignored
   form.elements.branch_codes.value = ""; $("#branchSearch").value = ""; $("#baladiyaStatusRow").hidden = true;
   $("#staffSel").value = ""; $("#district").value = ""; fillStaff();   // back to the phone's own person and city
   images.id = images.bank = images.holder = null;
@@ -3220,8 +3318,23 @@ $("#hrOk").onclick = async () => {
 };
 $("#btnReset").onclick = () => { if (confirm(t("مسح كل البيانات في النموذج؟"))) resetForm(); };
 
+// Phase 1 (owner 2026-12-25): one save at a time; never while a photo is still being read.
+let saveBusy = false;
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
+  if (saveBusy) return toast(t("⏳ جاري الحفظ… انتظر حتى ينتهي"));
+  const reading = Object.keys(scanning);
+  if (reading.length) {
+    const box = { id: "الهوية / الإقامة", bank: "البطاقة البنكية / الآيبان", holder: "إقامة / هوية صاحب الحساب" };
+    return showReject([t("⏳ انتظر حتى تنتهي قراءة الصورة: {x} — ثم اضغط حفظ.", { x: reading.map(k => t(box[k])).join("، ") })]);
+  }
+  saveBusy = true;
+  const btn = $("#btnSave"); btn.disabled = true; btn.setAttribute("aria-busy", "true");
+  try { await submitHire(); }
+  catch (e) { console.error(e); showReject([e.message || t("⚠ حدث خطأ غير متوقع، لم يُحفظ شيء — حاول مرة أخرى")]); }
+  finally { saveBusy = false; btn.disabled = false; btn.removeAttribute("aria-busy"); }
+});
+async function submitHire() {
   const d = Object.fromEntries(new FormData(form).entries());
   const prev = d.id ? (await allRecords()).find(r => r.id === d.id) : null;
   d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
@@ -3295,7 +3408,7 @@ form.addEventListener("submit", async (ev) => {
   const { id_image: _i, bank_image: _b, holder_image: _h, ...prevFields } = prev || {};
   const rec = {
     ...prevFields, ...d,   // fields locked on the form (e.g. "started with") keep their saved value
-    id: d.id || crypto.randomUUID(),
+    id: d.id || (formReqId ||= crypto.randomUUID()),
     created_at: prev?.created_at || new Date().toISOString(),
     updated_at: new Date().toISOString(),
     id_image: images.id ?? prev?.id_image ?? null,
@@ -3316,30 +3429,32 @@ form.addEventListener("submit", async (ev) => {
     toast(t("⏳ جاري حفظ {name} في الاحتياطي…", { name }));
     try { await callFunction("save", { record: { ...fields, reserve: true }, id_image, bank_image, holder_image }); }
     catch (e) {
-      $("#btnSave").disabled = false;
-      return showReject(e.code ? rejectReasons({ ok: false, code: e.code, message: e.message, existing: e.data?.existing, data: e.data })
-        : [t("لا يوجد اتصال بالخادم — الاحتياطي يُحفظ فقط مع الإنترنت، حاول مرة أخرى")]);
+      return showReject(e.code && e.code !== "server_error" ? rejectReasons({ ok: false, code: e.code, message: e.message, existing: e.data?.existing, data: e.data })
+        : [e.kind === "connection" ? t("لا يوجد اتصال بالخادم — الاحتياطي يُحفظ فقط مع الإنترنت، حاول مرة أخرى") : e.message]);
     }
-    $("#btnSave").disabled = false;
     resetForm(); loadReserves();
     return toast(t("✓ تم حفظ {name} في الاحتياطي", { name }));
   }
   $("#btnSave").disabled = true;
   toast(t("⏳ جاري إرسال {name}…", { name }));
   const res = await sendRecord(rec);
-  $("#btnSave").disabled = false;
   if (!res.ok && (res.code || HARD_ERRORS.includes(res.code))) {
     // Refused by the server (any reason): nothing is saved, the form stays as it is. Only a lost connection is kept.
     return showReject(rejectReasons(res));
   }
   if (!res.ok) await putRecord(rec);   // no connection: keep it on the phone and resend later
+  if (res.ok && rec.replaces_id && rec.replace_date) {   // the server ended the replaced hire together with this save
+    const old = (await allRecords()).find(x => x.id === rec.replaces_id);
+    if (old) await putRecord({ ...old, stop_date: rec.replace_date, stop_type: "replaced", replaced_by: rec.id });
+  }
   resetForm(); updateCount(); dashCache.at = 0;
   toast(t(res.ok ? (rec.route_no ? "✓ تم حفظ وإرسال {name} — رقم خط السير {r}" : "✓ تم حفظ وإرسال {name}") : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name, r: rec.route_no }));
   if (res.ok && !prev) offerPdf(rec);   // new hire: the seasonal employee info image for the person who entered it (never sent to the employee)
-});
+}
 
 /* ---------------- refusals: shown in red, with every reason ---------------- */
 const MISSING = {
+  replace_info: "الاستبدال يحتاج آخر يوم للموظف المستبدَل وسببه — ابدأ الاستبدال من جديد",
   name: "اسم الموظف غير موجود",
   id_number: "رقم الهوية / الإقامة غير موجود",
   id_image: "صورة الهوية / الإقامة غير موجودة",
@@ -3498,7 +3613,7 @@ function showTarget(x) {
   el.className = "target-banner " + s.cls; el.hidden = false;
   el.innerHTML = `<span>${s.icon} ${escapeHtml(targetName(x))}: ${t("الفعلي")} <b>${x.actual}</b> ${t("من الهدف")} <b>${x.target}</b> — ${escapeHtml(s.text)}</span><button type="button" aria-label="${t("إغلاق")}">✕</button>`;
   el.querySelector("button").onclick = () => { el.hidden = true; };
-  if (s.cls === "over") alert(`⛔ ${targetName(x)}\n${t("الفعلي")} ${x.actual} ${t("من الهدف")} ${x.target}\n${s.text}`);
+  if (s.cls === "over") showReject([`⛔ ${targetName(x)}\n${t("الفعلي")} ${x.actual} ${t("من الهدف")} ${x.target}\n${s.text}`]);
 }
 async function sendRecord(rec) {
   const { id_image, bank_image, holder_image, ...fields } = rec;
@@ -3517,18 +3632,22 @@ async function sendRecord(rec) {
     return { ok: true };
   } catch (e) { console.warn("Send failed:", e); return { ok: false, code: e.code, message: e.message, existing: e.data?.existing, data: e.data }; }
 }
-$("#btnResend").onclick = async () => {
+$("#btnResend").onclick = () => once("resend", async () => {
   const pending = (await allRecords()).filter(r => !r.sent);
   if (!pending.length) return toast(t("كل السجلات مُرسلة ✓"));
   toast(t("⏳ جاري إرسال {name}…", { name: pending.length }));
-  let ok = 0;
+  let ok = 0, offline = 0;
+  const refused = [];
   for (const r of pending) {
-    const res = await sendRecord(r);
+    const res = await sendRecord(r);   // the same hire id each time: a resend never makes a second hire
     if (res.ok) ok++;
-    else if (res.code === "duplicate") alert(duplicateMessage(res.existing || {}));
+    else if (res.code && res.code !== "server_error") refused.push(`${r.name_ar || r.name_en || "?"}: ${rejectReasons(res).join(" — ")}`);
+    else offline++;
   }
-  toast(t("✓ أُرسل {ok} من {n}", { ok, n: pending.length })); renderList();
-};
+  if (refused.length) showReject(refused);
+  toast(t(ok === pending.length ? "✓ أُرسل {ok} من {n}" : "⚠ أُرسل {ok} من {n}", { ok, n: pending.length }) + (offline ? " — " + t("الباقي بدون اتصال، أعد المحاولة لاحقاً") : ""));
+  renderList();
+}, $("#btnResend"));
 
 async function editRecord(id) {
   const r = (await allRecords()).find(x => x.id === id); if (!r) return;
@@ -3559,8 +3678,9 @@ async function editRecord(id) {
 async function listRecords() {
   const local = await allRecords();
   let server = null;
-  try { server = (await dashRecords()).recs; } catch (e) { console.warn(e); }
-  if (!server) return local.map(r => ({ ...r, _local: true }));   // offline: what this device has
+  try { server = (await dashRecords()).recs; } catch (e) { console.warn(e); listRecords.err = e; }
+  listRecords.offline = !server;
+  if (!server) return local.map(r => ({ ...r, _local: true }));   // offline: what this device has (labelled on the list)
   // Copies on this device follow the server: a sent hire that was deleted there is removed here too.
   const live = new Set(server.map(r => r.id));
   for (const r of local) if (r.sent && !live.has(r.id)) await delRecord(r.id);
@@ -3589,7 +3709,8 @@ async function updateCount() {
   }
   try { setCounts(await listRecords()); } catch { setCounts(await allRecords()); }
 }
-$("#search").addEventListener("input", renderList);
+// Phase 1 (2026-12-25): the search waits until typing stops (0.3 s) and filters what is already loaded: no request per key.
+{ let h; $("#search").addEventListener("input", () => { clearTimeout(h); h = setTimeout(() => renderList({ cached: true }), 300); }); }
 $("#cityFilter").addEventListener("change", renderList);
 // Owner's rule (2026-12-21): filter the records by city. The list holds only the cities that have hires (with their count).
 function fillCityFilter(recs) {
@@ -3623,9 +3744,15 @@ async function syncLocal() {
     updateCount();
   } catch (e) { console.warn(e); }
 }
-async function renderMine() {
+let mineErr = null;
+// Phase 1 (2026-12-25): old data on the phone is never shown as if it were fresh from the server.
+const staleNote = (on) => on ? `<div class="empty load-err" role="status">${t("⚠ لا يوجد اتصال — المعروض نسخة هذا الجهاز وقد لا تكون محدّثة")}</div>` : "";
+async function renderMine(opt) {
   const box = $("#records");
-  try { mineCache = (await callFunction("device", { action: "mine" })).employees; await pruneLocal(mineCache); } catch (e) { console.warn(e); }
+  if (!box.children.length) box.innerHTML = `<div class="empty" role="status">${t("⏳ جاري التحميل…")}</div>`;
+  if (!(opt?.cached && mineCache)) {
+    try { mineCache = (await callFunction("device", { action: "mine" })).employees; await pruneLocal(mineCache); mineErr = null; } catch (e) { console.warn(e); mineErr = e; }
+  }
   const local = await allRecords(), ids = new Set((mineCache || []).map(r => r.id));
   const q = normName($("#search").value);
   const cityQ = fillCityFilter([...new Map([...local, ...(mineCache || [])].map(r => [r.id, r])).values()]);
@@ -3639,8 +3766,9 @@ async function renderMine() {
     .filter(r => !cityQ || r.district === cityQ)
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   listHeading(recs.length);
-  if (!recs.length) { box.innerHTML = `<div class="empty">${t(listMode === "off" ? "لا يوجد مفصولين" : "لا توجد سجلات بعد")}</div>`; return; }
-  box.innerHTML = recs.map(r => `
+  const note = staleNote(!!mineErr);   // the server could not be reached: what is shown is this phone's copy
+  if (!recs.length) { box.innerHTML = note + `<div class="empty">${t(listMode === "off" ? "لا يوجد مفصولين" : "لا توجد سجلات بعد")}</div>`; return; }
+  box.innerHTML = note + recs.map(r => `
     <div class="rec emp ${r.pending ? "pend" : r.stop_date ? "off" : ""}">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
       <div>
@@ -3657,22 +3785,24 @@ async function renderMine() {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
     r.stop_date ? offerStopNotice(r) : offerCard(r, t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها في الاستديو."));
   });
-  box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => replaceHire(recs.find(x => x.id === b.dataset.mrep)));
-  box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = async () => {
+  box.querySelectorAll("[data-mrep]").forEach(b => b.onclick = () => once("rep:" + b.dataset.mrep, () => replaceHire(recs.find(x => x.id === b.dataset.mrep)), b));
+  box.querySelectorAll("[data-mstop]").forEach(b => b.onclick = () => once("stop:" + b.dataset.mstop, async () => {
     const r = recs.find(x => x.id === b.dataset.mstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
     const reason = askStopDate.reason;
     const res = await sendRecord({ ...slim(r), stop_date: date, stop_reason: reason });
-    if (!res.ok && HARD_ERRORS.includes(res.code)) return toast(res.message);
+    if (!res.ok && res.code && res.code !== "server_error") return showReject(rejectReasons(res));   // refused: nothing kept
     if (!res.ok) await putRecord({ ...slim(r), stop_date: date, stop_reason: reason, sent: false });   // offline: send later
     toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
     renderList();
     if (res.ok) offerStopNotice({ ...r, stop_date: date });
-  });
+  }, b));
 }
 
-async function renderList() {
-  if (!canSeeAll()) return renderMine();
+async function renderList(opt) {
+  if (!canSeeAll()) return renderMine(opt?.cached ? opt : undefined);
+  const lbox = $("#records");
+  if (!lbox.children.length) lbox.innerHTML = `<div class="empty" role="status">${t("⏳ جاري التحميل…")}</div>`;
   const all = await listRecords();
   setCounts(all);
   const q = $("#search").value.trim().toLowerCase();
@@ -3683,8 +3813,9 @@ async function renderList() {
     .filter(r => !cityQ || r.district === cityQ);
   listHeading(recs.length);
   const box = $("#records");
-  if (!recs.length) { box.innerHTML = `<div class="empty">${t(listMode === "off" ? "لا يوجد مفصولين" : "لا توجد سجلات بعد")}</div>`; return; }
-  box.innerHTML = recs.map(r => `
+  const note = staleNote(!!listRecords.offline);
+  if (!recs.length) { box.innerHTML = note + `<div class="empty">${t(listMode === "off" ? "لا يوجد مفصولين" : "لا توجد سجلات بعد")}</div>`; return; }
+  box.innerHTML = note + recs.map(r => `
     <div class="rec emp ${!r.sent ? "pend" : r.stop_date ? "off" : ""}">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
       <div>
@@ -3715,16 +3846,16 @@ async function renderList() {
       </div>
     </div>`).join("");
   const find = (id) => recs.find(x => x.id === id);
-  box.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => replaceHire(find(b.dataset.rep)));
+  box.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => once("rep:" + b.dataset.rep, () => replaceHire(find(b.dataset.rep)), b));
   box.querySelectorAll("[data-spv]").forEach(b => b.onclick = () => changeSpv(find(b.dataset.spv)));
-  box.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => fixHire(find(b.dataset.fix)));
-  box.querySelectorAll("[data-stop]").forEach(b => b.onclick = async () => {
+  box.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => once("fix:" + b.dataset.fix, () => fixHire(find(b.dataset.fix)), b));
+  box.querySelectorAll("[data-stop]").forEach(b => b.onclick = () => once("stop:" + b.dataset.stop, async () => {
     const r = find(b.dataset.stop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
     const reason = askStopDate.reason;
     if (r._local) {   // not on the server yet: send it with the stop date
       const res = await sendRecord({ ...r, stop_date: date, stop_reason: reason });
-      if (!res.ok && HARD_ERRORS.includes(res.code)) return toast(res.message);
+      if (!res.ok && res.code && res.code !== "server_error") return showReject(rejectReasons(res));
       if (!res.ok) await putRecord({ ...r, _local: undefined, stop_date: date, stop_reason: reason, sent: false });
       toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
       if (res.ok) offerStopNotice({ ...r, stop_date: date });
@@ -3737,7 +3868,7 @@ async function renderList() {
       offerStopNotice({ ...r, stop_date: date });
     }
     dashCache.at = 0; renderList(); renderDash();
-  });
+  }, b));
   box.querySelectorAll("[data-ledit]").forEach(b => b.onclick = async () => {
     const r = find(b.dataset.ledit); if (!r) return;
     const loc = (await allRecords()).find(x => x.id === r.id) || {};
@@ -4007,18 +4138,16 @@ function askReplace(r) {
 async function replaceHire(r) {
   if (!r) return;
   const ans = await askReplace(r); if (!ans) return;
-  try { await callFunction("device", { action: "stop", kind: "replace", id: r.id, stop_date: ans.date, reason: ans.reason }); }
-  catch (e) { return toast(e.message); }
-  const loc = (await allRecords()).find(x => x.id === r.id);
-  if (loc) await putRecord({ ...loc, stop_date: ans.date, stop_type: "replaced" });
-  dashCache.at = 0;
+  // Safe replacement (owner 2026-12-25): the employee is NOT ended here. The last day and the reason go with the
+  // replacement's save, and the server ends the old hire only when the replacement is saved, in one step.
   showTab("new"); resetForm();
   form.elements.replaces_id.value = r.id;
+  form.elements.replace_date.value = ans.date; form.elements.replace_reason.value = ans.reason;
   $("#replaceBanner").innerHTML = `🔄 ${t("تعيين بديل عن")} <b>${escapeHtml(nmOf(r))}</b> — ${escapeHtml(ans.reason)}<br><span class="small">${t("يأخذ البديل نفس رقم خط السير {r}. أدخل كل بيانات البديل ومستنداته (الهوية، البنك، الصور) — لا تُنقل أي بيانات من الموظف المستبدَل.", { r: r.route_no || "" })}</span>`;
   $("#replaceBanner").hidden = false;
   $("#modePick").hidden = true; applyMode();   // a replacement is always a hire
   window.scrollTo({ top: 0, behavior: "smooth" });
-  toast(t("✓ تم تسجيل استبدال {name} — أدخل بيانات الموظف البديل", { name: nmOf(r) }));
+  toast(t("أدخل بيانات الموظف البديل — {name} يبقى على رأس العمل حتى يُحفظ البديل", { name: nmOf(r) }));
 }
 /* ---------------- stop an employee ---------------- */
 // Opens the stop dialog; resolves with the chosen date, or null if closed.
@@ -4106,7 +4235,9 @@ function askStopDate(r, preset) {
     hij();
     dlg.onclose = () => {
       askStopDate.reason = rs.value === "other" ? note.value.trim() : rs.value;
-      res(dlg.returnValue === "stop" && inp.value && askStopDate.reason.length >= 3 ? inp.value : null);
+      const ok = dlg.returnValue === "stop" && inp.value && askStopDate.reason.length >= 3;
+      if (dlg.returnValue === "stop" && !ok) toast(t("⚠ لم يتم الإيقاف — اختر التاريخ واكتب السبب (3 أحرف على الأقل)"));
+      res(ok ? inp.value : null);
     };
     dlg.returnValue = ""; dlg.showModal();
   });
@@ -4408,7 +4539,7 @@ const keyName = (key) => key.startsWith("region:") ? regionName(key.slice(7)) + 
 async function uploadTargets(file) {
   let parsed;
   try { parsed = parseTargets(await readSheetRows(file)); } catch (e) { console.warn(e); return toast(t("تعذر قراءة الملف")); }
-  if (!parsed.items.length) return alert(t("ما لقيت أهداف في الملف. لازم يكون فيه عمود المدينة وعمود الهدف (أو الإجمالي)."));
+  if (!parsed.items.length) return showReject([t("ما لقيت أهداف في الملف. لازم يكون فيه عمود المدينة وعمود الهدف (أو الإجمالي).")]);
   const cur = new Map((dashCache.targets || []).map(x => [x.key, x.target]));
   const changed = parsed.items.filter(x => cur.get(x.key) !== x.target);
   const total = parsed.items.reduce((a, x) => a + x.target, 0);
@@ -5287,8 +5418,8 @@ $("#dlgMoves").addEventListener("close", async () => {
   try { toast(t("جاري تجهيز الملف…")); const n = await exportMovements(a, b); toast(t("🟩 {h} تعيين · 🟥 {s} فصل", { h: n.nH, s: n.nT })); }
   catch (e) { console.error(e); toast(e.message || t("حدث خطأ في الخادم، حاول مرة أخرى")); }
 });
-$("#btnRRs").onclick = () => { toast(t("جاري تجهيز الملف…")); exportRRs().catch(e => { console.error(e); toast(e.message); }); };
-$("#btnBranchList").onclick = () => { toast(t("جاري تجهيز الملف…")); exportBranchList().catch(e => { console.error(e); toast(e.message); }); };
+$("#btnRRs").onclick = () => { toast(t("⏳ جاري تجهيز الملف…")); return exportRRs().catch(e => { console.error(e); toast(e.message); }); };
+$("#btnBranchList").onclick = () => { toast(t("⏳ جاري تجهيز الملف…")); return exportBranchList().catch(e => { console.error(e); toast(e.message); }); };
 $("#btnCsv").onclick = async () => {
   try {
     const recs = await exportRecords();
@@ -5309,7 +5440,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.46";
+const APP_VERSION = "2.47";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
@@ -5379,6 +5510,11 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 // Opened from an employee card's QR code: show that hire's Iqama and bank photos.
 setTimeout(syncLocal, 2500);   // drop stale copies of hires the server no longer has
 { const d = new URLSearchParams(location.search).get("doc"); if (d && /^[0-9a-f-]{36}$/i.test(d)) setTimeout(() => openDocs(d), 400); }
+// Phase 1 (owner 2026-12-25): a download runs once at a time (a second tap while the file is made does nothing).
+for (const id of ["btnXlsx", "btnCsv", "btnJson", "btnRRs", "btnBranchList", "btnInviteXlsx"]) {
+  const b = document.getElementById(id), fn = b?.onclick;
+  if (fn) b.onclick = (ev) => once("dl:" + id, () => fn.call(b, ev), b);
+}
 </script>
 </body>
 </html>

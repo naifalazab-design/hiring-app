@@ -72,8 +72,8 @@ const BASE_DEFAULTS: Record<string, Record<string, boolean>> = {
 const MGR_ONLY = ["edit", "target", "approve"];
 // System settings (owner): GPS for everyone / per user / off, how far back and ahead dates may go, and the locks.
 // bank_shared: a bank account already used by another hire may be saved again by phones too (always for the owner), with a warning.
-type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; defaults: Record<string, Record<string, boolean>> };
-const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true, bank_shared: false };
+type Cfg = { gps: string; back_days: number; ahead_start: number; ahead_stop: number; lock_core: boolean; stop_once: boolean; bank_shared: boolean; replace_days: number; defaults: Record<string, Record<string, boolean>> };
+const CFG_BASE = { gps: "per_user", back_days: 7, ahead_start: 60, ahead_stop: 30, lock_core: true, stop_once: true, bank_shared: false, replace_days: 5 };
 async function loadCfg(): Promise<Cfg> {
   const { data } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
   const c = (data?.config ?? {}) as Partial<Cfg>;
@@ -349,6 +349,7 @@ async function stopHire(who: Who, body: Record<string, any>) {
   if (!cur) return json({ ok: false, error: "not_found" });
   if (who.device && cur.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
   if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
+  if (cur.stop_date && cur.stop_date === body.stop_date) return json({ ok: true, repeat: true });   // the same stop sent twice (2026-12-25)
   if (who.device) {
     const cfg = await loadCfg();
     if (cur.stop_date && cfg.stop_once) return json({ ok: false, error: "stop_locked" });
@@ -398,7 +399,14 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   const { data: r, error: e0 } = await reserveScope(db.from("reserves").select("*").eq("id", body.id), who).maybeSingle();
   if (e0) throw e0;
   if (!r) return json({ ok: false, error: "not_found" });
-  if (r.hired_at) return json({ ok: false, error: "reserve_hired" });
+  if (r.hired_at) {
+    // The same person sending the same hire twice (double tap, lost reply) gets the first result (2026-12-25).
+    if (r.hired_by === who.actor && r.hired_employee_id) {
+      const { data: e } = await db.from("employees").select("route_no,emp_code").eq("id", r.hired_employee_id).maybeSingle();
+      if (e) return json({ ok: true, repeat: true, route_no: e.route_no, emp_code: e.emp_code, name: r.name_ar || r.name_en });
+    }
+    return json({ ok: false, error: "reserve_hired" });
+  }
   if (r.created_at < reserveCutoff()) return json({ ok: false, error: "reserve_expired" });
   {   // blocked sponsor (owner 2026-12-24): checked again from the reserve's ID photo reading
     let emp = r.employer as string | null;
@@ -459,6 +467,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   Object.assign(row, { start_date: start, stop_date: null, stopped_at: null, stop_type: null, created_at: now, updated_at: now, updated_by: who.actor,
     flags: { ...(r.flags ?? {}), from_reserve: true, reserve_entered_at: r.created_at, entered_late_days: 0 } });
   const { data: saved, error } = await db.from("employees").insert(row).select("id,route_no,emp_code,region,district").single();
+  if (error?.code === "23505") return json({ ok: false, error: "reserve_hired" });   // a same-moment second request (the hire id is the reserve id)
   if (error?.code === "2200H") return json({ ok: false, error: "route_full" });
   if (String(error?.message ?? "").startsWith("budget_full")) return json({ ok: false, error: "target_full" });   // the database lock caught a same-moment hire
   if (error) throw error;
@@ -814,11 +823,25 @@ Deno.serve(async (req) => {
     // Owner's rules (2026-12-22): the only thing they share is the route number; the replacement is fully documented
     // like any hire (ID, photos, bank) and may not reuse the replaced hire's ID, IBAN or mobile.
     let replaces: { id: string } | null = null;
+    // Safe replacement (owner 2026-12-25): the app no longer ends the old hire first. It sends the replacement with the
+    // old hire's last day and the reason; the old hire is ended only after the replacement is saved (below). The older
+    // way (the old hire already ended as "replaced") is still accepted for copies of the app not yet updated.
+    let replaceStop: { date: string; reason: string } | null = null;
     if (!cur && UUID.test(record.replaces_id ?? "")) {
-      const { data: old, error: e4 } = await db.from("employees").select("id,region,device_id,stop_type,replaced_by,route_no,id_number,iban,phone").eq("id", record.replaces_id).maybeSingle();
+      const { data: old, error: e4 } = await db.from("employees").select("id,region,device_id,stop_type,stop_date,start_date,replaced_by,route_no,id_number,iban,phone").eq("id", record.replaces_id).maybeSingle();
       if (e4) throw e4;
-      if (!old || old.stop_type !== "replaced" || old.replaced_by) return json({ ok: false, error: "replace_invalid" });
+      if (!old || old.replaced_by) return json({ ok: false, error: "replace_invalid" });
       if (who.device && old.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
+      if (old.stop_type !== "replaced") {
+        if (old.stop_date) return json({ ok: false, error: "replace_invalid" });   // ended by a normal stop: not replaceable
+        const date = DATE.test(record.replace_date ?? "") ? String(record.replace_date) : "";
+        const reason = String(record.replace_reason ?? "").trim().slice(0, 80);
+        if (!date || reason.length < 3) return json({ ok: false, error: "missing", missing: ["replace_info"] });
+        if (old.start_date && date < old.start_date) return json({ ok: false, error: "bad_dates" });
+        if (who.device && (cfg.replace_days <= 0 || !old.start_date || old.start_date < saDay(-cfg.replace_days))) return json({ ok: false, error: "replace_late", days: cfg.replace_days });
+        if (date > saDay() && date > (old.start_date ?? "")) return json({ ok: false, error: "too_far", days: 0 });
+        replaceStop = { date, reason };
+      }
       const same = [norm(old.id_number) && norm(old.id_number) === norm(row.id_number) ? "id_number" : "",
         ibanOf(old.iban) && ibanOf(old.iban) === ibanOf(row.iban) ? "iban" : "",
         digits(old.phone) && digits(old.phone).slice(-9) === digits(row.phone).slice(-9) ? "phone" : ""].filter(Boolean);
@@ -841,15 +864,31 @@ Deno.serve(async (req) => {
     if (row.stop_date !== (cur?.stop_date ?? null)) row.stop_type = row.stop_date ? (cur?.stop_type === "replaced" ? "replaced" : "stop") : null;
     if (reserve) {
       const { error: eI } = await db.from("reserves").insert(row);
+      if (eI?.code === "23505") return json({ ok: true, reserve: true, repeat: true });   // the same reserve sent twice at the same moment
       if (eI) throw eI;
       return json({ ok: true, reserve: true });
     }
+    // Safe replacement (owner 2026-12-25): the old hire is ended, the replacement saved and the two linked in ONE database
+    // transaction (save_replacement). If the old hire was already ended or replaced, or the insert is refused, nothing changes.
     const { data: saved, error } = cur ? await db.from("employees").update(row).eq("id", record.id).select("route_no,emp_code").single()
+      : replaceStop ? await db.rpc("save_replacement", { p_row: row, p_old: replaces!.id, p_date: replaceStop.date, p_reason: replaceStop.reason, p_actor: who.actor }).single()
       : await db.from("employees").insert(row).select("route_no,emp_code").single();
+    if (replaceStop && String(error?.message ?? "").includes("replace_invalid")) {
+      // The same replacement sent twice at the same moment: the first one did it all; answer with it.
+      const { data: first } = await db.from("employees").select("route_no,emp_code,device_id").eq("id", record.id).maybeSingle();
+      if (first && (!who.device || first.device_id === who.device.id)) return json({ ok: true, repeat: true, route_no: first.route_no ?? null, emp_code: first.emp_code ?? null });
+      return json({ ok: false, error: "replace_invalid" });
+    }
+    if (replaceStop && String(error?.message ?? "").includes("replace_late")) return json({ ok: false, error: "replace_late", days: cfg.replace_days });
+    if (!cur && error?.code === "23505") {
+      // The same hire sent twice at the same moment (double tap, lost reply): the first one is saved; answer with it (2026-12-25).
+      const { data: first } = await db.from("employees").select("route_no,emp_code,device_id").eq("id", record.id).maybeSingle();
+      if (first && (!who.device || first.device_id === who.device.id)) return json({ ok: true, repeat: true, route_no: first.route_no ?? null, emp_code: first.emp_code ?? null });
+    }
     if (error?.code === "2200H") return json({ ok: false, error: "route_full" });   // all 5000 route numbers are used
     if (String(error?.message ?? "").startsWith("budget_full")) return json({ ok: false, error: "target_full" });   // the database lock caught a same-moment hire
     if (error) throw error;
-    if (replaces) {
+    if (replaces && !replaceStop) {   // the older way: the old hire was already ended as "replaced"
       const { error: e5 } = await db.from("employees").update({ replaced_by: record.id, updated_at: now, updated_by: who.actor }).eq("id", replaces.id).is("replaced_by", null);
       if (e5) throw e5;
     }
