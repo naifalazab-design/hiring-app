@@ -2368,7 +2368,7 @@ function holderDiffers(nameEn, nameAr, holder) {
   const firstOk = [en, ar].some(n => n.length && (eq(h[0], n[0]) || (n[1] && eq(h[0], n[0] + n[1])) || (h[1] && eq(h[0] + h[1], n[0]))));
   if (!firstOk) return true;
   const rest = h.slice(1).filter(w => w.length > 1);
-  return rest.length > 0 && !rest.some(w => all.slice(1).some(n => eq(w, n)) || all.some(n => n.length > 4 && n.includes(w) && w.length > 3));
+  return rest.length > 0 && !rest.some(w => all.slice(1).some(n => eq(w, n)) || all.some(n => n.length > 4 && n.includes(w) && w.length > 3) || all.slice(1).some(n => n.length >= 3 && w.length > n.length && w.includes(n)));   // glued names ("دينمحمد")
 }
 function checkNameMatch() {
   const holder = form.elements.bank_holder.value.trim();

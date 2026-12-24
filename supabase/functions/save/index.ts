@@ -249,7 +249,7 @@ function namesDiffer(nameEn: unknown, nameAr: unknown, holder: unknown): boolean
   const firstOk = [en, ar].some((n) => n.length > 0 && (eq(h[0], n[0]) || (!!n[1] && eq(h[0], n[0] + n[1])) || (!!h[1] && eq(h[0] + h[1], n[0]))));
   if (!firstOk) return true;
   const rest = h.slice(1).filter((w) => w.length > 1);
-  return rest.length > 0 && !rest.some((w) => all.slice(1).some((n) => eq(w, n)) || all.some((n) => n.length > 4 && n.includes(w) && w.length > 3));
+  return rest.length > 0 && !rest.some((w) => all.slice(1).some((n) => eq(w, n)) || all.some((n) => n.length > 4 && n.includes(w) && w.length > 3) || all.slice(1).some((n) => n.length >= 3 && w.length > n.length && w.includes(n)));   // glued names ("دينمحمد")
 }
 function holderDiffers(row: Record<string, unknown>) {
   return namesDiffer(row.name_en, row.name_ar, row.bank_holder) === true;
