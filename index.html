@@ -350,8 +350,36 @@
   .rg-name { font-family: var(--display); font-weight: 700; color: var(--lux-ink); font-size: 15px; }
   .rg-rsv { margin-top: 4px; font-size: 13px; color: #6b5a1e; display: inline-flex; align-items: center; gap: 5px; background: #fef9e7; border: 1px solid #f3e3a6; border-radius: 99px; padding: 2px 10px; }
   .dot-rsv { width: 8px; height: 8px; border-radius: 50%; background: #eab308; }
+  .rg-rings { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rg-total { background: linear-gradient(160deg, #18213b 0%, #22305a 60%, #2b3d6b 100%); border-color: #18213b; }
+  .rg-total .rg-name { color: #f0d9a6; }
+  .rg-total .rg-track { stroke: rgba(255,255,255,.14); }
+  .rg-total .rg-arc { stroke: #e6c98d; }
+  .rg-total .rg-num { fill: #fff; } .rg-total .rg-num.rg-a { fill: #e6c98d; } .rg-total .rg-lab { fill: rgba(255,255,255,.7); } .rg-total .rg-div { stroke: rgba(255,255,255,.2); }
+  .rg-sum { margin-top: 8px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: #e9edf7; }
+  .rg-stop { color: #fecaca; }
+  .batch { margin-top: 10px; } .batch + .batch { border-top: 1px dashed #dde2eb; padding-top: 12px; }
+  .batch-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-family: var(--display); color: var(--lux-ink); font-size: 15px; }
+  .rg-ring .wave-top { margin-bottom: 6px; }
+  .rg-ring.wave-live { border-color: #9fd7b6; } .rg-ring.wave-next { border-color: #ecdcb8; } .rg-ring.wave-done { opacity: .75; }
+  .rg-ring.wave-full { border-color: #2f7a55; box-shadow: 0 0 0 2px rgba(47,122,85,.25), 0 12px 24px -16px rgba(20,32,58,.4); }
+  .wave-full .wave-st { background: #2f7a55; color: #fff; }
+  .rg-ring .wave-c { justify-content: center; }
+  .rg-plan { font-size: 12px; color: #4c5568; margin: 2px 0 4px; }
+  .rg-total .rg-plan { color: #e9edf7; }
+  .waves { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .wave { border: 1px solid #dde2eb; border-inline-start: 4px solid #94a3b8; border-radius: 14px; padding: 12px 14px; background: #fff; }
+  .wave-live { border-inline-start-color: #2f7a55; background: #f3fbf6; } .wave-next { border-inline-start-color: var(--lux-gold); } .wave-done { opacity: .7; }
+  .wave-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--display); color: var(--lux-ink); }
+  .wave-st { font-size: 11.5px; font-weight: 700; border-radius: 99px; padding: 1px 9px; background: #eef1f6; color: #4c5568; }
+  .wave-live .wave-st { background: #2f7a55; color: #fff; } .wave-next .wave-st { background: #faf4e6; color: #8c7142; }
+  .wave-n { font: 800 26px var(--display); color: var(--lux-ink); margin-top: 6px; } .wave-n small { font-size: 13px; font-weight: 500; color: #6b7388; }
+  .wave-d { font-size: 13px; color: #4c5568; margin-top: 2px; }
+  .wave-c { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .wave-c span { font-size: 12px; background: #f1f3f8; border: 1px solid #e3e7ef; border-radius: 8px; padding: 1px 8px; color: #3a4560; }
   .rg-rings.rg-cities { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  @media (max-width: 640px) { .rg-rings, .rg-rings.rg-cities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 900px) { .rg-rings { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .rg-rings, .rg-rings.rg-cities { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rg-total { grid-column: 1 / -1; } .rg-total svg { width: 150px; } }
   .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   @media (prefers-reduced-motion: reduce) { main > section:not([hidden]) { animation: none; } }
   .season-tag { display: inline-block; margin-top: 2px; margin-inline-end: 6px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.72); }
@@ -1568,6 +1596,20 @@ const EN = {
   "الصفحة الأولى: رقم خط السير والاسم ووين تعيّن أو انفصل (المدينة والفروع). الصفحة الثانية: باقي التفاصيل (الجنسية، البنك، الجوال…).": "Sheet one: route number, name and where they were hired or terminated (city and branches). Sheet two: the other details (nationality, bank, mobile…).",
   "احتياطي جاهز": "Ready reserve",
   "→ كل المناطق": "← All regions", "← كل المناطق": "← All regions",
+  "المملكة": "KSA (Kingdom)",
+  "الدفعات": "Hiring waves",
+  "{n} دفعة · {m} موظف": "{n} waves · {m} people",
+  "الدفعة {n}": "Wave {n}",
+  "قادمة": "Upcoming",
+  "انتهت": "Ended",
+  "جارية الآن": "Running now",
+  "موظف": "people",
+  "الدفعات والانطلاقات": "Batches and launches",
+  "{b} دفعة · {l} انطلاقة · {m} موظف": "{b} batches · {l} launches · {m} people",
+  "{b} دفعة · {l} انطلاقة": "{b} batches · {l} launches",
+  "{l} انطلاقة": "{l} launches",
+  "الانطلاقة {n}": "Launch {n}",
+  "✓ اكتمل": "✓ Complete",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -4219,25 +4261,59 @@ async function renderDash() {
       <label style="flex:1;min-width:140px">${t("إلى تاريخ")}<input type="date" id="dashTo" value="${to}" min="2026-12-01" max="2027-03-31"></label>
       ${all.b ? `<div class="small" style="flex-basis:100%;margin:0">🚀 ${t("الخطة")}: ${t("البداية")} <b>${fd(all.b)}</b> · ${t("النهاية")} <b>${fd(all.e)}</b></div>` : ""}
     </div>
-    <div class="kpis">
-      ${tile(T, "الهدف", "")}${tile(A, "المتحقق (على رأس العمل)", "ok")}${tile(Math.max(0, T - A), "المتبقي", "warn")}${tile(P + "%", "نسبة الإنجاز", "gold")}${tile(S, "موقوفون", "danger")}${tile(rsvAll.length, "احتياطي جاهز", "rsv")}
-    </div>
-    <div class="rg-rings${reg ? " rg-cities" : ""}">${(reg
+    <!-- Owner 2026-12-24: the number tiles were replaced by the KSA ring (first ring below). -->
+    <div class="rg-rings${reg ? " rg-cities" : ""}">${[{ name: reg ? regionName(reg) : t("المملكة"), A, T, Z: rsvAll.length, S, attrs: "", total: true }, ...(reg
       ? rows.map(r => ({ name: r.name, A: r.a, T: r.T, Z: r.rsv, attrs: "" }))
       : REGIONS.map(([rc]) => ({ name: regionName(rc), A: inRange.filter(r => r.region === rc).filter(onDuty).length,
           T: (d.targets || []).filter(x => x.region === rc).reduce((n, x) => n + x.target, 0), Z: rsvAll.filter(r => r.region === rc).length,
-          attrs: allKSA ? `data-reg="${rc}" role="button" tabindex="0"` : "" }))
-    ).map(g => {
+          attrs: allKSA ? `data-reg="${rc}" role="button" tabindex="0"` : "", rc })))
+    ].map(g => {
       // Owner 2026-12-24: one ring per region (and, inside a region, per city): achieved and target inside, rate and ready reserve under it.
       const Pr = pctOf(g.A, g.T), C = 2 * Math.PI * 40, len = Math.min(100, Pr) / 100 * C;
-      return `<div class="rg-ring" ${g.attrs} title="${escapeHtml(g.name)}: ${g.A} / ${g.T} · ${t("احتياطي")} ${g.Z}">
+      return `<div class="rg-ring${g.total ? " rg-total" : ""}" ${g.attrs} title="${escapeHtml(g.name)}: ${g.A} / ${g.T} · ${t("احتياطي")} ${g.Z}">
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
           <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${g.A}</text>
           <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
           <text x="50" y="62" class="rg-lab">${t("الهدف")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
         <div class="rg-name">${escapeHtml(g.name)} <span class="rg-pctb">${Pr}%</span></div>
+        ${g.rc ? (() => { const ps = (d.plan || []).filter(p => p.region === g.rc); const nb = new Set(ps.map(p => p.batch || "")).size, nl = new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`)).size;
+          return ps.length ? `<div class="rg-plan">${t("{b} دفعة · {l} انطلاقة", { b: nb, l: nl })}</div>` : ""; })() : ""}
         <div class="rg-rsv"><span class="dot-rsv"></span>${t("احتياطي")} <b>${g.Z}</b></div>
+        ${g.total ? `<div class="rg-sum"><span>${t("المتبقي")} <b>${Math.max(0, g.T - g.A)}</b></span><span class="rg-stop">${t("موقوفون")} <b>${g.S}</b></span></div>` : ""}
       </div>`; }).join("")}</div>
+    ${reg && plan.length ? (() => {
+      // Owner 2026-12-24: inside a region, the plan as rings: each batch (B1, B2 …) and, under it, each launch (a start date)
+      // with its headcount and how many are hired for it. A hire counts for the latest launch of its city that started on or
+      // before its start date (or the city's first launch when it started earlier).
+      const L = [...new Set(plan.map(p => `${p.batch || ""}|${p.start_date}`))].map(k => { const [bt, sd] = k.split("|"); return { bt, sd }; })
+        .filter(x => x.sd).sort((x, y) => x.sd.localeCompare(y.sd));
+      for (const l of L) { l.ps = plan.filter(p => (p.batch || "") === l.bt && p.start_date === l.sd); l.ed = l.ps.map(p => p.end_date).filter(Boolean).sort().pop() || "";
+        l.T = l.ps.reduce((x, p) => x + (p.required || 0), 0); l.A = 0; l.byA = {}; l.byT = {}; for (const p of l.ps) l.byT[p.district || ""] = (l.byT[p.district || ""] || 0) + (p.required || 0); }
+      for (const h of recs.filter(r => r.start_date && !r.stop_date)) {
+        const mine = L.filter(l => l.byT[h.district || ""] != null);
+        if (!mine.length) continue;
+        const l = mine.filter(x => x.sd <= h.start_date).pop() || mine[0];
+        l.A++; l.byA[h.district || ""] = (l.byA[h.district || ""] || 0) + 1;
+      }
+      const today = todayISO(), C = 2 * Math.PI * 40;
+      const batches = [...new Set(L.map(l => l.bt))];
+      const ring = (l, i) => {
+        const st = today < l.sd ? "next" : l.ed && today > l.ed ? "done" : "live", full = l.T > 0 && l.A >= l.T, P = pctOf(l.A, l.T), len = Math.min(100, P) / 100 * C;
+        return `<div class="rg-ring wave-${st}${full ? " wave-full" : ""}" title="${fd(l.sd)} ${lang === "en" ? "→" : "←"} ${fd(l.ed)}">
+          <div class="wave-top"><b>${t("الانطلاقة {n}", { n: i })}</b><span class="wave-st">${full ? t("✓ اكتمل") : t(st === "next" ? "قادمة" : st === "done" ? "انتهت" : "جارية الآن")}</span></div>
+          <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
+            <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${l.A}</text>
+            <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
+            <text x="50" y="62" class="rg-lab">${t("المطلوب")}</text><text x="50" y="75" class="rg-num">${l.T}</text></svg>
+          <div class="wave-d">${fd(l.sd)} ${lang === "en" ? "→" : "←"} ${fd(l.ed)} <span class="rg-pctb">${P}%</span></div>
+          <div class="wave-c">${Object.entries(l.byT).sort((x, y) => y[1] - x[1]).map(([k, n]) => `<span>${escapeHtml(k ? districtName(k) || k : t("كل المنطقة"))} <b>${l.byA[k] || 0}/${n}</b></span>`).join("")}</div>
+        </div>`; };
+      let n = 0;
+      return `<div class="panel"><h3>🗓 ${t("الدفعات والانطلاقات")} <small class="small">${t("{b} دفعة · {l} انطلاقة · {m} موظف", { b: batches.length, l: L.length, m: L.reduce((x, l) => x + l.T, 0) })}</small></h3>
+        ${batches.map((bt, bi) => { const ls = L.filter(l => l.bt === bt), T2 = ls.reduce((x, l) => x + l.T, 0), A2 = ls.reduce((x, l) => x + l.A, 0);
+          return `<div class="batch"><div class="batch-h"><b>${t("الدفعة {n}", { n: bi + 1 })}</b>${bt ? ` <span class="pill">${escapeHtml(bt)}</span>` : ""} <span class="small">${t("{l} انطلاقة", { l: ls.length })} · ${A2} / ${T2} · ${pctOf(A2, T2)}%</span></div>
+            <div class="rg-rings rg-cities">${ls.map(l => ring(l, ++n)).join("")}</div></div>`; }).join("")}
+      </div>`; })() : ""}
     <div class="panel"><h3>${t(reg ? "حسب المدينة" : "حسب المنطقة")}${allKSA && !reg ? ` <small class="small">${t("اضغط على منطقة لعرض مدنها")}</small>` : ""}</h3>
       ${rows.length ? `<div class="table-wrap"><table class="recent"><thead><tr><th>${t(reg ? "المدينة" : "المنطقة")}</th><th>${t("البداية")}</th><th>${t("النهاية")}</th><th>${t("الهدف")}</th><th>${t("المتحقق")}</th><th>${t("النسبة")}</th><th>${t("احتياطي")}</th></tr></thead><tbody>
         ${rows.map(r => `<tr ${r.attrs}><td><b>${escapeHtml(r.name)}</b></td><td>${fd(r.b)}</td><td>${fd(r.e)}</td><td>${r.T}</td><td><b>${r.a}</b>${r.s ? ` <small style="opacity:.7">(${t("موقوف")} ${r.s})</small>` : ""}</td>
@@ -4795,7 +4871,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.26";
+const APP_VERSION = "2.28";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
