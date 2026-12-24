@@ -326,6 +326,11 @@
     box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 8px 18px -8px rgba(31,95,176,.75); text-shadow: 0 1px 0 rgba(0,0,0,.2); }
   .btn.blue:hover:not(:disabled) { background: linear-gradient(180deg, #5d9be8 0%, #2569bf 100%); border-bottom-color: #0f3466; }
   .btn.blue:active:not(:disabled) { background: #1f5fb0; box-shadow: 0 3px 6px rgba(0,20,60,.5) inset; }
+  /* Arabic must never be letter-spaced (Safari breaks the joined letters); the date box is laid out left to right so
+     iPad's day / month / year hint is not shown back to front (owner 2026-12-24). */
+  html[dir=rtl] body, html[dir=rtl] h1, html[dir=rtl] h2, html[dir=rtl] h3, html[dir=rtl] .btn, html[dir=rtl] .tab, input, select, textarea { letter-spacing: 0 !important; }
+  input[type=date] { direction: ltr; text-align: start; unicode-bidi: plaintext; }
+  html[dir=rtl] input[type=date] { text-align: right; }
   .kpi.rsv { border-top-color: #eab308; } .kpi.rsv .kpi-v { color: #a16207; }
   .rg-rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
   .rg-ring { background: var(--card); border: 1px solid #dde2eb; border-radius: 18px; padding: 14px 10px 12px; text-align: center;
@@ -4782,7 +4787,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.24";
+const APP_VERSION = "2.25";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
