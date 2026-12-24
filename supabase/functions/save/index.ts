@@ -233,11 +233,26 @@ async function scanCheck(kind: "id" | "bank", dataUrl: string, row: Record<strin
   const edited = Object.entries(cmp).filter(([f, fn]) => fn(s[f]) && fn(s[f]) !== fn(row[f])).map(([f]) => f);
   return { status: edited.length ? "edited" : "match", edited };
 }
-// The account is in someone else's name when no word of the holder's name is in the employee's names.
+// Owner's rule (2026-12-24): one shared word is NOT enough (a son "Ziyad Saeed" passed on his father's "Saeed Ahmed ... Saeed").
+// Same person only when the holder's FIRST name is the person's first name and the holder's other names are in the person's names.
+// Returns null when there is nothing to compare. Same logic as the app (index.html holderDiffers).
+function namesDiffer(nameEn: unknown, nameAr: unknown, holder: unknown): boolean | null {
+  const nk = (s: unknown) => String(s ?? "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\b(abd|abdu|abdel|abdul) (al |el )?/g, "abdul").replace(/(^| )عبد ال/g, "$1عبدال").replace(/ (الدين|الله|الرحمن)(?= |$)/g, "$1").trim();
+  const toks = (s: unknown) => nk(s).split(" ").filter((w) => w && w !== "-");
+  const bare = (w: string) => w.replace(/^(al|el)(?=\w{3})/, "").replace(/^ال(?=\S{3})/, "");
+  const skel = (w: string) => /^[a-z]+$/.test(w) ? bare(w).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1") : "";
+  const eq = (a: string, b: string) => a === b || bare(a) === bare(b) || (skel(a).length >= 3 && skel(a) === skel(b));
+  const en = toks(nameEn), ar = toks(nameAr), h = toks(holder);
+  if (!h.length || (!en.length && !ar.length)) return null;
+  const all = [...en, ...ar];
+  const firstOk = [en, ar].some((n) => n.length > 0 && (eq(h[0], n[0]) || (!!n[1] && eq(h[0], n[0] + n[1])) || (!!h[1] && eq(h[0] + h[1], n[0]))));
+  if (!firstOk) return true;
+  const rest = h.slice(1).filter((w) => w.length > 1);
+  return rest.length > 0 && !rest.some((w) => all.slice(1).some((n) => eq(w, n)) || all.some((n) => n.length > 4 && n.includes(w) && w.length > 3));
+}
 function holderDiffers(row: Record<string, unknown>) {
-  const names = new Set(norm(`${row.name_en ?? ""} ${row.name_ar ?? ""}`).split(" "));
-  const words = norm(row.bank_holder).split(" ").filter((w) => w.length > 2);
-  return words.length > 0 && names.size > 0 && !words.some((w) => names.has(w));
+  return namesDiffer(row.name_en, row.name_ar, row.bank_holder) === true;
 }
 
 // ---------- Reserves (owner's request 2026-12-22) ----------
@@ -326,7 +341,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     if (!ibanValid(r.iban)) miss.push("bad_iban");
     if (!r.id_image_path) miss.push("id_image");
     if (!r.bank_image_path) miss.push("bank_image");
-    if (r.bank_holder_differs && (!r.holder_id_number || !r.holder_id_image_path)) miss.push("holder_id_image");
+    if ((r.bank_holder_differs || holderDiffers(r)) && (!r.holder_id_number || !r.holder_id_image_path)) miss.push("holder_id_image");   // decided again (strict rule 2026-12-24)
     if (!r.staff_id) miss.push("started_with");
     if (miss.length) return json({ ok: false, error: "missing", missing: miss });
     if (r.staff_id) {
@@ -602,7 +617,7 @@ Deno.serve(async (req) => {
           if (!sH) missing.push("holder_unread");
           else if (sH.doc_seen !== "id") missing.push("wrong_doc_holder");
           else if (digits(sH.id_number).length === 10 && diffs(digits(sH.id_number), digits(row.holder_id_number)) > 1) missing.push("holder_id_mismatch");
-          else if (hn.size && !words(row.bank_holder).some((w) => hn.has(w))) missing.push("holder_name_mismatch");
+          else if (hn.size && (!words(row.bank_holder).some((w) => hn.has(w)) || namesDiffer(sH?.name_en, sH?.name_ar, row.bank_holder) === true)) missing.push("holder_name_mismatch");   // owner's ID must BE the account holder (strict, 2026-12-24)
         }
       }
     }
