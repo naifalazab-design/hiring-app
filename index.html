@@ -407,6 +407,7 @@
   .rg-ring.wave-full { border-color: #2f7a55; box-shadow: 0 0 0 2px rgba(47,122,85,.25), 0 12px 24px -16px rgba(20,32,58,.4); }
   .wave-full .wave-st { background: #2f7a55; color: #fff; }
   .rg-ring .wave-c { justify-content: center; }
+  .rg-full { font-size: 12px; color: #6b7388; margin-top: 2px; } .rg-total .rg-full { color: #c9d1e6; }
   .rg-plan { font-size: 12px; color: #4c5568; margin: 2px 0 4px; }
   .rg-total .rg-plan { color: #e9edf7; }
   .waves { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
@@ -1692,6 +1693,17 @@ const EN = {
   "توقّع بكرة: كم ينتقل وكم ينفصل": "Tomorrow: how many move on and how many go",
   "{n} انتقلوا": "{n} moved",
   "انتهت · {n} انتقلوا للدفعة الجارية": "Ended · {n} moved to the running batch",
+  "هدف اليوم": "Today's target",
+  "الهدف الكلي {n}": "Season total {n}",
+  "العرض حسب": "Show by",
+  "أسبوع": "Week",
+  "الأسبوع اللي فيه": "Week of",
+  "الشهر اللي فيه": "Month of",
+  "↺ اليوم": "↺ Today",
+  "الوضع يوم {d}": "Status on {d}",
+  "من {a} إلى {b}": "From {a} to {b}",
+  "هدف الأسبوع": "Week's target",
+  "هدف الشهر": "Month's target",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -4433,7 +4445,10 @@ function barsPanel(title, pairs) {
 const isYes = (v) => v === true || v === "yes";
 // Home (dashboard): only the hiring targets, short and clear. Filters: region and a date range (start dates);
 // per region (or per city once a region is chosen): plan start / end, target, achieved and %. Then the data downloads.
-let dashFrom = "2026-12-01", dashTo = "";   // "" = today
+// Owner 2026-12-24: the period filter: a day (default today, every time the page opens), a week, a month, or one batch.
+// Day: the target is what the plan asks for that day and the achieved are those at work that day. Week / month: the
+// batches starting in it and the hires who started in it. Batch: that batch's number and the hires counted for it.
+let dashMode = "day", dashDay = "";   // "" = today; not kept, so opening the app always shows today
 async function renderDash() {
   if (!can("dash")) { $("#dash").innerHTML = ""; return; }
   const box = $("#dash");
@@ -4446,21 +4461,38 @@ async function renderDash() {
   const owner = isAdmin() && d.scope === "all";
   const allKSA = (isAdmin() || isKingdom()) && d.scope === "all";   // may pick any region
   const reg = allKSA ? dashRegion : (d.scope === "all" ? getSetting("region") || "" : "");
-  const from = dashFrom || "2026-12-01", to = dashTo || todayISO();
+  const day = dashDay || todayISO();
+  const iso = (dt) => dt.toLocaleDateString("en-CA");
+  const dD = new Date(day + "T12:00:00");
+  const bsd = dashMode.startsWith("b:") ? dashMode.slice(2) : "";
+  let from = "2026-12-01", to = day;
+  if (dashMode === "week") { const s0 = new Date(dD); s0.setDate(dD.getDate() - dD.getDay()); const e0 = new Date(s0); e0.setDate(s0.getDate() + 6); from = iso(s0); to = iso(e0); }
+  if (dashMode === "month") { from = day.slice(0, 7) + "-01"; to = iso(new Date(dD.getFullYear(), dD.getMonth() + 1, 0, 12)); }
   const inReg = (x) => !reg || x.region === reg;
   const recs = (d.recs || []).filter(inReg);
+  const targets = (d.targets || []).filter(inReg), plan = (d.plan || []).filter(inReg);
+  const bdates = [...new Set(plan.map(p => p.start_date).filter(Boolean))].sort();
+  if (bsd) { const bp = plan.filter(p => p.start_date === bsd); from = bsd; to = bp.map(p => p.end_date).filter(Boolean).sort().pop() || bsd; }
   const inRange = recs.filter(r => r.start_date && r.start_date >= from && r.start_date <= to);
   const onDuty = (r) => !r.stop_date || r.stop_date > to;   // still at work at the end of the range
-  const targets = (d.targets || []).filter(inReg), plan = (d.plan || []).filter(inReg);
   const span = (ps) => ({ b: ps.map(p => p.start_date).filter(Boolean).sort()[0] || "", e: ps.map(p => p.end_date).filter(Boolean).sort().pop() || "" });
   // Owner 2026-12-24: the ready reserve (valid, not hired yet) by region and city, on the home page too.
   const rsvAll = (reserves || []).filter(r => inReg(r) && Date.now() - Date.parse(r.created_at) < 30 * 864e5);
-  const mk = (name, T, hires, ps, attrs = "", rsv = 0) => ({ name, T, a: hires.filter(onDuty).length, s: hires.length - hires.filter(onDuty).length, ...span(ps), attrs, rsv });
+  const mk = (name, T, hires, ps, attrs = "", rsv = 0) => ({ name, T, a: hires.filter(onDuty).length, s: hires.length - hires.filter(onDuty).length, ...span(ps), attrs, rsv, ps });
+  // Owner 2026-12-24: the target of the day: what the plan asks for on the day shown (the batches running that day),
+  // not the season's total; the total stays written under the ring. Where there is no plan, the target file is used.
+  const sumReq = (xs) => xs.reduce((n, p) => n + (p.required || 0), 0);
+  const dayT = (ps, full) => !ps.length ? full
+    : bsd ? sumReq(ps.filter(p => p.start_date === bsd))
+    : dashMode === "day" ? sumReq(ps.filter(p => p.start_date && p.start_date <= day && (!p.end_date || p.end_date >= day)))
+    : sumReq(ps.filter(p => p.start_date && p.start_date >= from && p.start_date <= to));
+  // In batch mode the achieved are the hires counted for that batch (after moves), else those on duty in the period.
+  const dayA = (ps, hs, dflt) => bsd && ps.length ? planCities(ps, hs).flatMap(c => c.L).filter(l => l.sd === bsd).reduce((n, l) => n + l.A, 0) : dflt;
   const rows = reg
     ? targets.slice().sort((x, y) => y.target - x.target).map(x => mk(targetName(x), x.target,
         inRange.filter(r => !x.district || r.district === x.district),
         plan.filter(p => x.district ? p.district === x.district || (!p.district && p.region === x.region) : true), "",
-        rsvAll.filter(r => !x.district || r.district === x.district).length))
+        rsvAll.filter(r => !x.district || r.district === x.district).length)).map((r, i) => ({ ...r, dc: targets.slice().sort((x, y) => y.target - x.target)[i].district }))
     : REGIONS.filter(([rc]) => targets.some(x => x.region === rc) || inRange.some(r => r.region === rc) || rsvAll.some(r => r.region === rc)).map(([rc]) => mk(regionName(rc),
         targets.filter(x => x.region === rc).reduce((n, x) => n + x.target, 0), inRange.filter(r => r.region === rc), plan.filter(p => p.region === rc),
         allKSA ? `data-reg="${rc}" role="button" tabindex="0" style="cursor:pointer"` : "", rsvAll.filter(r => r.region === rc).length));
@@ -4476,15 +4508,22 @@ async function renderDash() {
         : reg ? `<span class="pill gold">📍 ${escapeHtml(regionName(reg))}</span>` : ""}
     </div>
     <div class="panel" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-      <label style="flex:1;min-width:140px">${t("من تاريخ")}<input type="date" id="dashFrom" value="${from}" min="2026-12-01" max="2027-03-31"></label>
-      <label style="flex:1;min-width:140px">${t("إلى تاريخ")}<input type="date" id="dashTo" value="${to}" min="2026-12-01" max="2027-03-31"></label>
+      <label style="flex:1;min-width:160px">${t("العرض حسب")}<select id="dashMode">
+        <option value="day"${dashMode === "day" ? " selected" : ""}>${t("يوم")}</option>
+        <option value="week"${dashMode === "week" ? " selected" : ""}>${t("أسبوع")}</option>
+        <option value="month"${dashMode === "month" ? " selected" : ""}>${t("شهر")}</option>
+        ${bdates.map((b, i) => `<option value="b:${b}"${dashMode === "b:" + b ? " selected" : ""}>${t("الدفعة {n}", { n: i + 1 })} · ${fmtDay(b)}</option>`).join("")}
+      </select></label>
+      ${bsd ? "" : `<label style="flex:1;min-width:160px">${t(dashMode === "day" ? "اليوم" : dashMode === "week" ? "الأسبوع اللي فيه" : "الشهر اللي فيه")}<input type="date" id="dashDay" value="${day}" min="2026-12-01" max="2027-03-31"></label>`}
+      ${dashDay && dashDay !== todayISO() || dashMode !== "day" ? `<button type="button" class="btn" id="dashToday">${t("↺ اليوم")}</button>` : ""}
+      <div class="small" style="flex-basis:100%;margin:0">📅 ${dashMode === "day" ? t("الوضع يوم {d}", { d: fmtDay(day) }) : t("من {a} إلى {b}", { a: fmtDay(from), b: fmtDay(to) })}</div>
       ${all.b ? `<div class="small" style="flex-basis:100%;margin:0">🚀 ${t("الخطة")}: ${t("البداية")} <b>${fd(all.b)}</b> · ${t("النهاية")} <b>${fd(all.e)}</b></div>` : ""}
     </div>
     <!-- Owner 2026-12-24: the number tiles were replaced by the KSA ring (first ring below). -->
-    <div class="rg-rings${reg ? " rg-cities" : ""}">${[{ name: reg ? regionName(reg) : t("المملكة"), A, T, Z: rsvAll.length, S, attrs: "", total: true }, ...(reg
-      ? rows.map(r => ({ name: r.name, A: r.a, T: r.T, Z: r.rsv, attrs: "" }))
-      : REGIONS.map(([rc]) => ({ name: regionName(rc), A: inRange.filter(r => r.region === rc).filter(onDuty).length,
-          T: (d.targets || []).filter(x => x.region === rc).reduce((n, x) => n + x.target, 0), Z: rsvAll.filter(r => r.region === rc).length,
+    <div class="rg-rings${reg ? " rg-cities" : ""}">${[{ name: reg ? regionName(reg) : t("المملكة"), A: dayA(plan, recs, A), T: dayT(plan, T), full: T, Z: rsvAll.length, S, attrs: "", total: true }, ...(reg
+      ? rows.map(r => ({ name: r.name, A: dayA(r.ps, recs.filter(h => !r.dc || h.district === r.dc), r.a), T: dayT(r.ps, r.T), full: r.T, Z: r.rsv, attrs: "" }))
+      : REGIONS.map(([rc]) => ({ name: regionName(rc), A: dayA((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc), inRange.filter(r => r.region === rc).filter(onDuty).length),
+          ...(() => { const full = (d.targets || []).filter(x => x.region === rc).reduce((n, x) => n + x.target, 0); return { full, T: dayT((d.plan || []).filter(p => p.region === rc), full) }; })(), Z: rsvAll.filter(r => r.region === rc).length,
           attrs: allKSA ? `data-reg="${rc}" role="button" tabindex="0"` : "", rc })))
     ].map(g => {
       // Owner 2026-12-24: one ring per region (and, inside a region, per city): achieved and target inside, rate and ready reserve under it.
@@ -4493,8 +4532,9 @@ async function renderDash() {
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="rg-track"/>${len > 0 ? `<circle cx="50" cy="50" r="40" class="rg-arc" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ""}
           <text x="50" y="30" class="rg-lab">${t("المتحقق")}</text><text x="50" y="43" class="rg-num rg-a">${g.A}</text>
           <line x1="30" y1="52" x2="70" y2="52" class="rg-div"/>
-          <text x="50" y="62" class="rg-lab">${t("الهدف")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
+          <text x="50" y="62" class="rg-lab">${t(bsd ? "المطلوب" : dashMode === "week" ? "هدف الأسبوع" : dashMode === "month" ? "هدف الشهر" : "هدف اليوم")}</text><text x="50" y="75" class="rg-num">${g.T}</text></svg>
         <div class="rg-name">${escapeHtml(g.name)} <span class="rg-pctb">${Pr}%</span></div>
+        ${g.full != null && g.full !== g.T ? `<div class="rg-full">${t("الهدف الكلي {n}", { n: g.full })}</div>` : ""}
         ${g.rc ? (() => { const ps = (d.plan || []).filter(p => p.region === g.rc); const nb = new Set(ps.map(p => p.batch || "")).size, nl = new Set(ps.map(p => `${p.batch || ""}|${p.start_date}`)).size;
           return ps.length ? `<div class="rg-plan">${t("{b} مرحلة · {l} دفعة", { b: nb, l: nl })}</div>${alertBadge(planAlerts(planCities(ps, (d.recs || []).filter(r => r.region === g.rc))))}` : ""; })()
           : g.total ? alertBadge(planAlerts(reg ? planCities(plan, recs) : REGIONS.flatMap(([rc]) => planCities((d.plan || []).filter(p => p.region === rc), (d.recs || []).filter(r => r.region === rc))))) : ""}
@@ -4550,8 +4590,9 @@ async function renderDash() {
   if (sel) sel.onchange = () => { navPush(); dashRegion = sel.value; renderDash(); };
   const back = box.querySelector("#dashBack");
   if (back) back.onclick = () => { if (navStack.length && navStack[navStack.length - 1].tab === "home") return goBack(); dashRegion = ""; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  box.querySelector("#dashFrom").onchange = (e) => { dashFrom = e.target.value; renderDash(); };
-  box.querySelector("#dashTo").onchange = (e) => { dashTo = e.target.value; renderDash(); };
+  box.querySelector("#dashMode").onchange = (e) => { dashMode = e.target.value; renderDash(); };
+  const dday = box.querySelector("#dashDay"); if (dday) dday.onchange = (e) => { dashDay = e.target.value || ""; renderDash(); };
+  const dtoday = box.querySelector("#dashToday"); if (dtoday) dtoday.onclick = () => { dashMode = "day"; dashDay = ""; renderDash(); };
   box.querySelectorAll("tr[data-reg], .rg-ring[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
     if (ev.type === "keydown" && ev.key !== "Enter") return;
     navPush(); dashRegion = el.dataset.reg; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5077,7 +5118,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.37";
+const APP_VERSION = "2.39";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
