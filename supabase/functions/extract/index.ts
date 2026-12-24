@@ -36,7 +36,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 const SPECS: Record<string, { fields: string[]; prompt: string }> = {
   // Only what the hiring sheet needs (RRs Database): names, ID number, nationality; account holder, bank name and IBAN.
   id: {
-    fields: ["name_ar", "name_en", "id_number", "nationality", "birth_date", "id_expiry"],
+    fields: ["name_ar", "name_en", "id_number", "nationality", "birth_date", "id_expiry", "employer"],
     prompt: `يُفترض أن تكون هذه صورة هوية وطنية سعودية أو إقامة (هوية مقيم) أو وثيقة هوية مشابهة.
 استخرج هذه الحقول فقط كما هي مكتوبة في الوثيقة بدقة:
 - name_ar: الاسم بالعربي كاملاً. name_en: الاسم بالإنجليزي كاملاً كما هو مطبوع.
@@ -44,6 +44,7 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
 - nationality: الجنسية بالعربي كما في الوثيقة (للهوية الوطنية: سعودي).
 - birth_date: تاريخ الميلاد بالميلادي بصيغة YYYY-MM-DD. إذا كان مكتوباً بالهجري فقط فحوّله إلى الميلادي بدقة.
 - id_expiry: تاريخ انتهاء الهوية/الإقامة بالميلادي بصيغة YYYY-MM-DD. إذا كان مكتوباً بالهجري فقط فحوّله إلى الميلادي بدقة.
+- employer: صاحب العمل / الكفيل كما هو مكتوب في الإقامة بالعربي (مثل: شركة ... المحدودة، أو اسم الكفيل الفرد). للهوية الوطنية السعودية أو إذا لم يظهر اتركه "". هذا الحقل لا يؤثر على clear.
 - حوّل الأرقام العربية (٠١٢٣) إلى إنجليزية (0123).
 - إذا لم يظهر حقل أو لم يكن مقروءاً اترك قيمته "" ولا تخمّن.
 - doc_seen: نوع الوثيقة في الصورة فعلاً: "id" إذا كانت هوية وطنية أو إقامة أو جواز، "bank" إذا كانت بطاقة بنكية أو شهادة آيبان أو كشف حساب، "other" لأي شيء آخر.
@@ -113,7 +114,8 @@ Deno.serve(async (req) => {
 
     // The same photo read before: its reading is returned (no cost, not counted).
     const { data: had } = await db.from("scans").select("data").eq("image_sha", sha).eq("kind", kind).order("at", { ascending: false }).limit(1).maybeSingle();
-    if (had?.data) return json({ ok: true, data: had.data, cached: true });
+    // An ID read before the employer was asked for (owner 2026-12-24: blocked sponsors) is read again.
+    if (had?.data && !(kind === "id" && !("employer" in (had.data as Record<string, unknown>)))) return json({ ok: true, data: had.data, cached: true });
 
     if (who) {
       const since = new Date(Date.now() - 864e5).toISOString();

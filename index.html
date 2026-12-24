@@ -2229,6 +2229,7 @@ const SERVER_ERRORS = {
   need_region: "اختر المنطقة أولاً",
   no_permission: "هذه الخدمة غير مفعّلة لك — تواصل مع المالك",
   not_your_hire: "⛔ هذا الموظف عيّنه مستخدم آخر — الإيقاف للمستخدم اللي عيّنه فقط",
+  employer_blocked: "⛔ ممنوع التعيين: الكفيل في الإقامة من الجهات الممنوعة (شركة النمو والتفوق لحلول التسويق / إسماعيل علي أبو داود)",
   no_edit: "🔒 بعد الحفظ ممنوع التعديل — المسموح فقط إيقاف الموظف وتحديد تاريخ الإيقاف",
   not_found: "لم يُعثر على هذا الموظف في النظام",
   profile_missing: "المستخدم لم يُدخل رقم الجوال بعد",
@@ -2768,7 +2769,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full", "budget_date", "reserve_full", "reserve_expired"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full", "budget_date", "reserve_full", "reserve_expired", "employer_blocked"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -4441,7 +4442,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.12";
+const APP_VERSION = "2.13";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

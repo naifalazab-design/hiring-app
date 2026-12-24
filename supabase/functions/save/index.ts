@@ -131,6 +131,24 @@ const norm = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFKC")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const digits = (s: unknown) => String(s ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
 const ibanOf = (s: unknown) => String(s ?? "").replace(/\s/g, "").toUpperCase();
+// Owner's rule (2026-12-24): nobody sponsored by these employers (the employer on the Iqama) may be hired or put in the reserve.
+// More can be added in app_settings.config.blocked_employers (a list of names); spelling and spaces are evened out.
+const BLOCKED_EMPLOYERS = ["شركة النمو والتفوق لحلول التسويق المحدودة", "النمو والتفوق", "اسماعيل علي ابو داود"];
+const tight = (s: unknown) => norm(s).replace(/^(شركه|مؤسسه)\s+/, "").replace(/\s+/g, "");
+async function blockedEmployer(employer: unknown): Promise<string | null> {
+  const e = tight(employer);
+  if (!e) return null;
+  const { data } = await db.from("app_settings").select("config").eq("id", 1).maybeSingle();
+  const extra = ((data?.config as Record<string, unknown> | undefined)?.blocked_employers ?? []) as unknown[];
+  for (const b of [...BLOCKED_EMPLOYERS, ...(Array.isArray(extra) ? extra : [])]) {
+    const k = tight(b);
+    if (k && (e.includes(k) || k.includes(e) && e.length >= 8)) return String(employer);
+    const want = norm(b).split(" ").filter((w) => w.length > 1 && !["شركه", "مؤسسه", "المحدوده", "لحلول"].includes(w));
+    const have = new Set(norm(employer).split(" "));
+    if (want.length >= 2 && want.every((w) => have.has(w))) return String(employer);
+  }
+  return null;
+}
 const FAR = "9999-12-31";
 // A Saudi IBAN is SA + 22 digits and its two check digits must be right (ISO 13616, mod 97 = 1): a misread digit fails.
 function ibanValid(s: unknown) {
@@ -357,6 +375,15 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   if (!r) return json({ ok: false, error: "not_found" });
   if (r.hired_at) return json({ ok: false, error: "reserve_hired" });
   if (r.created_at < reserveCutoff()) return json({ ok: false, error: "reserve_expired" });
+  {   // blocked sponsor (owner 2026-12-24): checked again from the reserve's ID photo reading
+    let emp = r.employer as string | null;
+    if (!emp && r.id_number) {
+      const { data: sc } = await db.from("scans").select("data").eq("kind", "id").eq("data->>id_number", digits(r.id_number)).order("at", { ascending: false }).limit(1).maybeSingle();
+      emp = (sc?.data as Record<string, any> | undefined)?.employer ?? null;
+    }
+    const bad = await blockedEmployer(emp);
+    if (bad) return json({ ok: false, error: "employer_blocked", employer: bad });
+  }
   // Everything is checked again before the hire (owner's rule 2026-12-22): nothing incomplete or wrong reaches the records.
   {
     const miss: string[] = [];
@@ -609,6 +636,7 @@ Deno.serve(async (req) => {
     //  - what was typed matches the photo: the ID number on the ID, the IBAN on the bank document;
     //  - an account in another person's name: that person's ID photo is required, and the ID number and the name on it
     //    must match the typed account owner's ID number and the account holder's name on the bank document.
+    let blockedSponsor: string | null = null;
     if (!cur) {
       const idN = digits(row.id_number), ibanN0 = ibanOf(row.iban);
       if (row.id_number && !idValid(idN)) missing.push("bad_id_number");
@@ -619,6 +647,9 @@ Deno.serve(async (req) => {
         return (data?.data ?? null) as Record<string, any> | null;
       };
       const sId = await scanOf(id_image, "id"), sBank = await scanOf(bank_image, "bank");
+      // The employer (sponsor) is taken from the photo, never from what was typed; a blocked sponsor is refused.
+      if (sId?.employer) row.employer = String(sId.employer).slice(0, 200);
+      blockedSponsor = await blockedEmployer(sId?.employer || row.employer);
       // Owner's rule (relaxed 2026-12-23): what is saved must agree with the photo, allowing for small misreads.
       if (id_image) {
         if (!sId) missing.push("id_unread");
@@ -663,6 +694,7 @@ Deno.serve(async (req) => {
         }
       }
     }
+    if (blockedSponsor) return json({ ok: false, error: "employer_blocked", employer: blockedSponsor });
     if (missing.length) return json({ ok: false, error: "missing", missing: [...new Set(missing)] });
 
     // Dates (phones only, owner's settings): no start date too far back or ahead, and the stop rules.
