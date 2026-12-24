@@ -4334,6 +4334,47 @@ async function exportRRs() {
     if (row.getCell(23).value === "No") row.getCell(23).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
   }
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: H.length } };
+  // Owner's rule (2026-12-24): a second sheet with the open reserves (not hired yet), marked «احتياطي».
+  let rs = [];
+  try { rs = (await callFunction("save", { action: "reserves_export" })).reserves || []; } catch (x) { console.warn(x); }
+  const wr = wb.addWorksheet("Reserves احتياطي", { views: [{ state: "frozen", ySplit: 2, showGridLines: false }], properties: { tabColor: { argb: "FFE6C619" } } });
+  wr.columns = ws.columns.map(c => ({ width: c.width }));
+  wr.mergeCells(1, 1, 1, H.length);
+  const ttl = wr.getCell(1, 1);
+  ttl.value = t("احتياطي — مرشحون لم يُعيَّنوا بعد (ليس لهم تاريخ مباشرة ولا رقم خط سير)") + ` · ${rs.length}`;
+  ttl.font = { name: "Calibri", size: 13, bold: true, color: { argb: "FF000000" } };
+  ttl.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6C619" } };
+  ttl.alignment = { vertical: "middle", horizontal: "center" }; wr.getRow(1).height = 26;
+  const HR = H.slice(0, 23).concat(["Entered On"]);
+  const hr = wr.getRow(2); hr.values = HR; hr.height = 32;
+  hr.eachCell((c, col) => {
+    const bank = col >= 18 && col <= 23;
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bank ? (col === 21 ? "FFFFFF00" : "FFE6C619") : XL_NAVY } };
+    c.font = { name: "Calibri", size: 11, bold: true, color: { argb: bank ? "FF000000" : "FFFFFFFF" } };
+    c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    c.border = { bottom: { style: "medium", color: { argb: XL_GOLD } } };
+  });
+  for (const r of rs) {
+    const st = byStaff.get(r.staff_id);
+    const row = wr.addRow([String(r.id_number || ""), "", "", r.name_en || "", r.name_ar || "", "احتياطي", "", "",
+      rrsEn(r.nationality, RRS_NATION), String(r.phone || ""), regionName(r.region, true), districtName(r.district, true),
+      r.started_with || st?.name || r.supervisor || "", String(st?.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "",
+      r.bank_holder || "", r.iban || "", rrsEn(r.bank_name, RRS_BANKS),
+      String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
+      r.bank_holder ? (other(r) ? "No" : "Yes") : "", D0(String(r.created_at || "").slice(0, 10))]);
+    row.height = 20;
+    for (let c = 1; c <= HR.length; c++) {
+      const cell = row.getCell(c);
+      cell.border = { top: LINE, bottom: LINE, left: LINE, right: LINE };
+      cell.alignment = { vertical: "middle", horizontal: c === 23 || c === 6 ? "center" : undefined };
+      cell.font = { name: "Calibri", size: 11, color: { argb: "FF000000" } };
+      if (c === 24) cell.numFmt = "dd/mm/yyyy";
+      if ([1, 10, 14, 19, 21].includes(c)) cell.numFmt = "@";
+    }
+    row.getCell(6).font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF9A7B00" } };
+    if (row.getCell(23).value === "No") row.getCell(23).font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFB91C1C" } };
+  }
+  wr.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2, column: HR.length } };
   await saveWb(wb, `Ramadan_2027_RRs_Database_${todayISO()}.xlsx`);
 }
 
@@ -4400,7 +4441,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.11";
+const APP_VERSION = "2.12";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

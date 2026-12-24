@@ -333,6 +333,22 @@ async function listReserves(who: Who) {
   if (error) throw error;
   return json({ ok: true, reserves: data ?? [], valid_days: RESERVE_DAYS, max: RESERVE_MAX });
 }
+// Owner's rule (2026-12-24): the RRs Database download has a second sheet with the open reserves. Management with "export" only.
+async function exportReserves(who: Who) {
+  if (who.device && !(who.device.role === "manager" && permsOf(who.device, await loadCfg()).export)) return json({ ok: false, error: "no_permission" });
+  const q = db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,region,district,started_with,supervisor,staff_id,device_id,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,holder_id_number,holder_name,bank_holder_differs,created_at")
+    .is("hired_at", null).gte("created_at", reserveCutoff()).order("created_at", { ascending: false });
+  const { data, error } = await reserveScope(q, who);
+  if (error) throw error;
+  const ids = [...new Set((data ?? []).map((r) => r.device_id).filter(Boolean))] as string[];
+  const spv: Record<string, { name: string; phone: string | null }> = {};
+  if (ids.length) {
+    const { data: ds, error: e2 } = await db.from("devices").select("id,name,phone").in("id", ids);
+    if (e2) throw e2;
+    for (const d of ds ?? []) spv[d.id] = { name: d.name, phone: d.phone };
+  }
+  return json({ ok: true, reserves: data ?? [], spv });
+}
 async function hireReserve(who: Who, body: Record<string, any>) {
   if (!UUID.test(body.id ?? "") || !DATE.test(body.start_date ?? "")) return json({ ok: false, error: "bad_request" });
   const start = body.start_date as string;
@@ -411,6 +427,7 @@ Deno.serve(async (req) => {
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (body.action === "reserves") return await listReserves(who);
     if (body.action === "hire_reserve") return await hireReserve(who, body);
+    if (body.action === "reserves_export") return await exportReserves(who);
     if (body.action === "stop") return await stopHire(who, body);
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
     for (const img of [id_image, bank_image, holder_image]) if (img != null && (typeof img !== "string" || !img.startsWith("data:image/jpeg;base64,"))) return json({ ok: false, error: "bad_request" });
