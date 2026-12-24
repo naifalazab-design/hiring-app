@@ -1787,6 +1787,21 @@ const DISTRICTS = [   // [code, region, Arabic, English]
   ["qunfudah", "south", "القنفذة", "Qunfudah"], ["sharurah", "south", "شرورة", "Sharurah"], ["wadi_dawasir", "south", "وادي الدواسر", "Wadi Dawasir"],
 ];
 const regionName = (code, en = lang === "en") => { const r = REGIONS.find(x => x[0] === code); return r ? r[en ? 2 : 1] : ""; };
+// Owner 2026-12-24: in English, the nationality and the bank (saved as read in Arabic) are shown in English too.
+const NAT_EN = { "اليمن": "Yemen", "يمني": "Yemen", "اثيوبيا": "Ethiopia", "اثيوبي": "Ethiopia", "السودان": "Sudan", "سوداني": "Sudan", "نيجيريا": "Nigeria", "نيجيري": "Nigeria",
+  "مصر": "Egypt", "مصري": "Egypt", "تشاد": "Chad", "تشادي": "Chad", "بنجلاديش": "Bangladesh", "بنغلاديش": "Bangladesh", "بنجلاديشي": "Bangladesh", "باكستان": "Pakistan", "باكستاني": "Pakistan",
+  "ارتيريا": "Eritrea", "اريتريا": "Eritrea", "ارتيري": "Eritrea", "النيجر": "Niger", "الهند": "India", "هندي": "India", "الفلبين": "Philippines", "فلبيني": "Philippines", "سوريا": "Syria", "سوري": "Syria",
+  "الاردن": "Jordan", "اردني": "Jordan", "فلسطين": "Palestine", "فلسطيني": "Palestinian", "فلسطيني بوثيقه مصريه": "Palestinian (Egyptian document)", "السعوديه": "Saudi Arabia", "سعودي": "Saudi",
+  "الصومال": "Somalia", "صومالي": "Somalia", "نيبال": "Nepal", "نيبالي": "Nepal", "سريلانكا": "Sri Lanka", "اندونيسيا": "Indonesia", "افغانستان": "Afghanistan", "المغرب": "Morocco", "تونس": "Tunisia",
+  "الجزائر": "Algeria", "لبنان": "Lebanon", "العراق": "Iraq", "مالي": "Mali", "غانا": "Ghana", "كينيا": "Kenya", "اوغندا": "Uganda", "بورما": "Myanmar", "ميانمار": "Myanmar", "معالجه": "Under processing",
+  "الكاميرون": "Cameroon", "السنغال": "Senegal", "غينيا": "Guinea", "موريتانيا": "Mauritania", "جيبوتي": "Djibouti", "جزر القمر": "Comoros", "تركيا": "Turkey", "ايران": "Iran", "الصين": "China" };
+const BANK_EN = { "مصرف الراجحي": "Al Rajhi Bank", "الراجحي": "Al Rajhi Bank", "مصرف الانماء": "Alinma Bank", "الانماء": "Alinma Bank", "البنك الاهلي السعودي": "Saudi National Bank (SNB)", "البنك الاهلي": "Saudi National Bank (SNB)",
+  "بنك stc": "STC Bank", "stc بنك": "STC Bank", "بنك الرياض": "Riyad Bank", "البنك العربي الوطني": "Arab National Bank", "البنك السعودي الاول (ساب)": "Saudi Awwal Bank (SAB)", "البنك السعودي الاول": "Saudi Awwal Bank (SAB)", "ساب": "Saudi Awwal Bank (SAB)",
+  "يور باي": "urpay", "بنك البلاد": "Bank Albilad", "البلاد": "Bank Albilad", "بنك الجزيره": "Bank AlJazira", "البنك السعودي الفرنسي": "Banque Saudi Fransi", "بنك الاستثمار": "Saudi Investment Bank",
+  "البنك السعودي للاستثمار": "Saudi Investment Bank", "بنك الخليج الدولي": "Gulf International Bank", "ميم": "Meem", "d360": "D360 Bank", "بنك d360": "D360 Bank" };
+const enKey = (v) => String(v ?? "").trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ");
+const natShow = (v) => lang === "en" ? (NAT_EN[enKey(v)] ?? v) : v;
+const bankShow = (v) => lang === "en" ? (BANK_EN[enKey(v)] ?? v) : v;
 const districtName = (code, en = lang === "en") => { const d = DISTRICTS.find(x => x[0] === code); return d ? d[en ? 3 : 2] : ""; };
 const placeName = (region, district) => [regionName(region), districtName(district)].filter(Boolean).join(" · ");
 const regionOptions = (sel, blank) => `<option value="">${t(blank)}</option>` +
@@ -2811,8 +2826,8 @@ function renderReserves() {
         <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span> ${left(r) > 0 ? `<span class="pill">${t("صالح {n} يوم", { n: left(r) })}</span>` : `<span class="pill off">${t("⛔ انتهت صلاحيته — أدخله من جديد")}</span>`}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
-          ${r.nationality ? `<span>${escapeHtml(r.nationality)}</span>` : ""}
-          ${r.bank_name ? `<span>🏦 ${escapeHtml(r.bank_name)}</span>` : ""}
+          ${r.nationality ? `<span>${escapeHtml(natShow(r.nationality))}</span>` : ""}
+          ${r.bank_name ? `<span>🏦 ${escapeHtml(bankShow(r.bank_name))}</span>` : ""}
           ${r.phone ? `<span dir="ltr">📱 ${escapeHtml(r.phone)}</span>` : ""}
           ${placeName(r.region, r.district) ? `<span>📍 ${escapeHtml(placeName(r.region, r.district))}</span>` : ""}
           ${r.started_with ? `<span>👤 ${t("المشرف:")} ${escapeHtml(r.started_with)}</span>` : ""}
@@ -3324,8 +3339,8 @@ async function renderList() {
           ${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span>` : ""}
           ${brCodes(r).length ? `<span>🏬 ${t("{n} فرع", { n: brCodes(r).length })}</span>` : ""}
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
-          ${r.nationality ? `<span>${escapeHtml(r.nationality)}</span>` : ""}
-          ${r.bank_name ? `<span>🏦 ${escapeHtml(r.bank_name)}</span>` : ""}
+          ${r.nationality ? `<span>${escapeHtml(natShow(r.nationality))}</span>` : ""}
+          ${r.bank_name ? `<span>🏦 ${escapeHtml(bankShow(r.bank_name))}</span>` : ""}
           <span>📅 ${t("مباشرة:")} ${escapeHtml(r.start_date || "—")}</span>
           ${r.channel ? `<span>${escapeHtml(chName(r.channel))}</span>` : ""}
           ${r.phone ? `<span dir="ltr">📱 ${escapeHtml(r.phone)}</span>` : ""}
@@ -4871,7 +4886,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.28";
+const APP_VERSION = "2.29";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
