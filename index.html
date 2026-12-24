@@ -820,14 +820,233 @@
   .toast.t-busy { border-inline-start: 4px solid #94a3b8; }
   [aria-busy="true"] { cursor: progress; opacity: .65; }
   .empty.load-err { color: #b45309; }
+  /* ===================================================================================================================
+     Design system (phase 2, owner-approved 2026-12-25): ONE calm layer in place of the five older themes.
+     Navy #1E2A4A for primary actions and titles, a calm gold #B8955A used sparingly (the open tab, a few accents),
+     white secondary buttons with grey borders, calm red for dangerous actions, status colours only for meaning.
+     Radii: 8 (fields, buttons) · 12 (cards) · 16 (dialogs). Type: 12 · 13 · 14 · 16 · 20 · 28. Icons: inline SVG (no emoji).
+     =================================================================================================================== */
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1b2540; --muted: #667085; --line: #e4e7ec; --line-2: #d0d5dd; --field: #ffffff;
+    --navy: #1e2a4a; --navy-2: #2b3b63; --navy-3: #16203a; --brand: #1e2a4a; --brand-ink: #ffffff; --brand-soft: #eef1f6;
+    --gold: #b8955a; --gold-2: #8f6f3a; --gold-soft: #f7f1e6;
+    --ok: #1f7a4d; --ok-soft: #e8f4ee; --warn: #b54708; --warn-soft: #fef4e6; --danger: #b42318; --danger-soft: #fdeceb;
+    --over: #6b21a8; --over-soft: #f4ecfb;
+    --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --radius: 12px;
+    --sh-1: 0 1px 2px rgba(16,24,40,.05); --sh-2: 0 1px 2px rgba(16,24,40,.04), 0 4px 12px rgba(16,24,40,.06);
+    --sh-3: 0 12px 32px -8px rgba(16,24,40,.22), 0 4px 8px rgba(16,24,40,.06); --shadow: var(--sh-2);
+    --display: "IBM Plex Sans Arabic", system-ui, sans-serif;
+    --lux-ink: #1b2540; --lux-gold: #b8955a; --lux-hair: #e4e7ec; --lux-shadow: var(--sh-2);
+    --focus: 0 0 0 3px rgba(30,42,74,.18);
+  }
+  body { background: var(--bg); color: var(--ink); font-size: 14px; letter-spacing: 0; }
+  body::before { content: none; }
+  h1, h2, h3, h4, h5, .tab, .kpi-v, .tg-big, .tg-tile .v, .pl-tile .v, .step { font-family: var(--display); letter-spacing: 0; }
+  .card h2::after, .panel h3::after, dialog h3::after, header::after { content: none !important; display: none !important; }
+
+  /* ---------- SVG icons ---------- */
+  .ic { width: 1.15em; height: 1.15em; flex: none; display: inline-block; vertical-align: -.2em; fill: none; stroke: currentColor;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-inline-end: .35em; }
+  .btn > .ic, .tab > .ic { margin-inline-end: 0; }
+  .btn .ic { width: 1.1em; height: 1.1em; }
+  .ic-dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; vertical-align: .05em; margin-inline-end: .35em; background: #98a2b3; }
+  .ic-dot.green { background: #22a06b; } .ic-dot.red { background: #d92d20; } .ic-dot.yellow { background: #e0a100; }
+  .logo .ic { width: 24px; height: 24px; margin: 0; }
+
+  /* ---------- Header: flat navy, no stars, no lantern ---------- */
+  header { background: var(--navy); color: #fff; border-radius: 0; border-bottom: 1px solid var(--navy-3); box-shadow: 0 1px 0 rgba(16,24,40,.08), 0 6px 18px -10px rgba(16,24,40,.45); }
+  .lantern { display: none !important; }
+  .bar { padding: 14px 20px 8px; }
+  .logo { width: 40px; height: 40px; border-radius: var(--r-sm); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); box-shadow: none; color: #e9d7b3; }
+  .bar h1 { font-size: 18px; font-weight: 700; color: #fff; }
+  .season-tag { color: rgba(255,255,255,.66); font-weight: 500; font-size: 12px; }
+  .role-chip { border-radius: 99px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); color: #f1e6cf; font-size: 12px; }
+  header .btn, #btnLang.btn, #btnSettings.btn, #btnVer.btn { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.28); box-shadow: none; text-shadow: none; }
+  #btnLang.btn, #btnSettings.btn, #btnVer.btn { background: transparent !important; color: #fff !important; border-color: rgba(255,255,255,.28) !important; border-bottom-color: rgba(255,255,255,.28) !important; }
+  #btnLang.btn:hover, #btnSettings.btn:hover, #btnVer.btn:hover { background: rgba(255,255,255,.1) !important; border-color: rgba(255,255,255,.45) !important; }
+  header .btn:hover:not(:disabled) { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.45); }
+  header .btn:active:not(:disabled) { background: rgba(255,255,255,.16); transform: none; }
+  #btnInstall.btn { background: var(--gold); color: var(--navy); border-color: var(--gold); }
+  .ver-chip { opacity: .8; }
+  .verbar { background: rgba(0,0,0,.18); color: #f1e6cf; }
+  .verbar.new, header .verbar.new { background: #b42318; color: #fff; border-bottom: 0; animation: none; }
+
+  /* Tabs: plain text with an underline for the open page; the status dot stays (green at work, red terminated, yellow reserve) */
+  .tabs { gap: 2px; padding: 4px 16px 0; }
+  .tabs { scrollbar-width: none; -webkit-overflow-scrolling: touch; } .tabs::-webkit-scrollbar { display: none; }
+  .tab { background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; box-shadow: none; color: rgba(255,255,255,.7);
+    padding: 10px 14px 11px; font-size: 14px; font-weight: 500; transform: none; margin: 0; transition: color .15s, border-color .15s; }
+  .tab:hover { background: rgba(255,255,255,.05); color: #fff; }
+  .tab:active { transform: none; margin: 0; }
+  .tab[aria-selected="true"], .tab.t-on[aria-selected="true"], .tab.t-off[aria-selected="true"], .tab.t-rsv[aria-selected="true"] {
+    background: transparent; color: #fff; font-weight: 700; border: 0; border-bottom: 3px solid var(--gold); box-shadow: none; transform: none; margin: 0; }
+  .tab .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 6px; vertical-align: middle; box-shadow: none; }
+  .tab.t-on .dot { background: #32d583; } .tab.t-off .dot { background: #f97066; } .tab.t-rsv .dot { background: #fdb022; }
+  .tab.has-pending { position: relative; overflow: visible; color: #fff; }
+  .tabs { padding-top: 12px; }
+  .pend-badge { position: absolute; top: -7px; inset-inline-start: 50%; transform: translateX(50%); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px;
+    background: #d92d20; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--navy); pointer-events: none; }
+  html[dir=ltr] .pend-badge { transform: translateX(-50%); }
+
+  /* ---------- Surfaces ---------- */
+  main { padding-top: 24px; }
+  .card, .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-1); }
+  .card { padding: 20px 22px; }
+  .card h2 { font-size: 16px; font-weight: 700; color: var(--ink); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .panel h3 { font-size: 14px; font-weight: 700; color: var(--ink); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .section-title, .dash-head h2, .tg-head h3 { color: var(--ink); font-weight: 700; }
+  #tab-list[data-mode="on"] #listTitle { color: var(--ok); }
+  #tab-list[data-mode="off"] #listTitle { color: var(--danger); }
+  #tab-reserve .section-title { color: #93600a; }
+  .step { width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--navy); border: 1px solid #d9deea; box-shadow: none; font-size: 13px; }
+  .kpi, .tg-block, .tg-tile, .rec, .empty { border-radius: var(--r-md); }
+  .kpi { border: 1px solid var(--line); border-top: 3px solid var(--navy); box-shadow: var(--sh-1); }
+  .kpi.ok { border-top-color: var(--ok); } .kpi.danger { border-top-color: var(--danger); } .kpi.gold { border-top-color: var(--gold); } .kpi.warn { border-top-color: var(--warn); }
+  .kpi::after { display: none; }
+  .kpi-v { font-weight: 700; color: var(--ink); }
+  .app-foot { max-width: 1180px; margin: 0 auto; padding: 8px 20px 28px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: #98a2b3; font-size: 12px; border-top: 1px solid var(--line); }
+  .banner, .target-banner, .now-line { border-radius: var(--r-sm); }
+  .empty::before { content: none; }
+  .empty { color: var(--muted); }
+
+  /* ---------- Fields ---------- */
+  label { color: #344054; font-weight: 500; font-size: 13px; }
+  input[type=text], input[type=tel], input[type=date], input[type=password], input[type=email], input[type=number], input[type=search], textarea, select {
+    border-radius: var(--r-sm); border: 1px solid var(--line-2); background: #fff; color: var(--ink); min-height: 40px; box-shadow: var(--sh-1); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--navy-2); box-shadow: var(--focus); }
+  input[readonly], .review input[readonly] { box-shadow: none; }
+  .review input[readonly] { min-height: 0; }
+
+  /* Attach boxes: one look everywhere (ID, bank, Iqama, plan, targets) */
+  .drop { border-radius: var(--r-md); border: 1.5px dashed #b9c1d0; background: #fafbfc; color: var(--navy); font-size: 13px; }
+  .drop:hover { border-color: var(--navy-2); background: var(--brand-soft); }
+  .drop .ic { width: 28px; height: 28px; display: block; margin: 0 auto 4px; color: var(--navy-2); stroke-width: 1.6; }
+
+  /* ---------- Buttons: four kinds only (primary, secondary, danger, quiet) and the same states for all ---------- */
+  .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 16px;
+    font: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; border-radius: var(--r-sm); cursor: pointer;
+    background: #fff; color: #344054; border: 1px solid var(--line-2); box-shadow: var(--sh-1); text-shadow: none;
+    transition: background .15s, border-color .15s, box-shadow .15s, color .15s; transform: none; margin-bottom: 0; }
+  .btn:hover:not(:disabled) { background: #f9fafb; border-color: #98a2b3; color: var(--ink); box-shadow: var(--sh-1); }
+  .btn:active:not(:disabled) { background: #f2f4f7; box-shadow: inset 0 1px 2px rgba(16,24,40,.12); transform: none; margin-bottom: 0; border-bottom-width: 1px; }
+  .btn:focus-visible, .tab:focus-visible, [role="button"]:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(184,149,90,.55); }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; box-shadow: none; border-bottom-width: 1px; margin-bottom: 0; }
+  .btn.sm { min-height: 34px; padding: 5px 12px; font-size: 13px; border-radius: var(--r-sm); }
+  .btn.primary, .btn.green, .btn.blue { background: var(--navy); color: #fff; border-color: var(--navy); box-shadow: 0 1px 2px rgba(16,24,40,.12); }
+  .btn.primary:hover:not(:disabled), .btn.green:hover:not(:disabled), .btn.blue:hover:not(:disabled) { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
+  .btn.primary:active:not(:disabled), .btn.green:active:not(:disabled), .btn.blue:active:not(:disabled) { background: var(--navy-3); color: #fff; box-shadow: inset 0 2px 4px rgba(0,0,0,.25); }
+  .btn.gold { background: #fff; color: var(--gold-2); border-color: #dcc9a4; }
+  .btn.gold:hover:not(:disabled) { background: var(--gold-soft); border-color: var(--gold); color: #6f5528; }
+  .btn.gold:active:not(:disabled) { background: #efe4cf; }
+  .btn.danger, .btn.red { background: #fff; color: var(--danger); border-color: #f3b8b2; }
+  .btn.danger:hover:not(:disabled), .btn.red:hover:not(:disabled) { background: var(--danger-soft); border-color: #e5786d; color: #912018; }
+  .btn.danger:active:not(:disabled), .btn.red:active:not(:disabled) { background: #fbd9d6; }
+  dialog.reject .btn.primary, .btn.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn.attach, .btn[data-src] { background: #fff; color: #344054; border-color: var(--line-2); }
+  .btn.attach:hover:not(:disabled), .btn[data-src]:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--navy-2); color: var(--navy); }
+  .pick-row .btn { min-height: 36px; font-size: 12.5px; padding: 6px 4px; }
+  .btn[data-src], .btn.attach { background: #fff !important; color: #344054 !important; border-color: var(--line-2) !important; border-bottom-color: var(--line-2) !important; text-shadow: none !important; }
+  .btn[data-src]:hover:not(:disabled), .btn.attach:hover:not(:disabled) { background: var(--brand-soft) !important; border-color: var(--navy-2) !important; color: var(--navy) !important; }
+  .drop { background: #fafbfc !important; border-color: #b9c1d0 !important; color: var(--navy) !important; }
+  .drop:hover { background: var(--brand-soft) !important; border-color: var(--navy-2) !important; }
+  #btnSave { min-height: 46px; padding: 10px 28px; font-size: 16px; }
+  /* Loading: a busy button keeps its label and shows a small spinner */
+  .btn[aria-busy="true"] { opacity: .75; }
+  .btn[aria-busy="true"]::after { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-inline-end-color: transparent; animation: ds-spin .7s linear infinite; }
+  @keyframes ds-spin { to { transform: rotate(360deg); } }
+  .back-btn { background: var(--navy) !important; color: #fff !important; border: 1px solid var(--navy-3) !important; border-radius: 99px !important; box-shadow: var(--sh-3) !important; }
+  .back-btn:hover { background: var(--navy-2) !important; }
+
+  /* ---------- Labels and records ---------- */
+  .pill, .tg-pill { border-radius: 99px; font-weight: 600; font-size: 12px; letter-spacing: 0; padding: 2px 10px; }
+  .pill { background: var(--brand-soft); color: var(--navy-2); }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.gold { background: #fdf3da; color: #93600a; } .pill.off { background: var(--danger-soft); color: var(--danger); }
+  .rec { border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-1); transform: none; }
+  .rec:hover { box-shadow: var(--sh-2); transform: none; }
+  .rec.emp { border-inline-start: 3px solid var(--ok); }
+  .rec.emp.off { border-inline-start-color: var(--danger); background: #fff; }
+  .rec.emp.pend { border-inline-start-color: var(--warn); }
+  .av { border-radius: var(--r-sm); background: var(--brand-soft); color: var(--navy); border: 1px solid #d9deea; font-family: var(--display); font-weight: 700; }
+  .rec.emp.off .av { background: var(--danger-soft); color: var(--danger); border-color: #f6cfcb; }
+  .rec.emp .meta span { border-radius: 6px; background: #f9fafb; border: 1px solid var(--line); }
+  .rec .meta .ic { width: 1em; height: 1em; margin-inline-end: .3em; color: #98a2b3; }
+  .recent th { font-weight: 700; color: #344054; background: #f9fafb; border-bottom: 1px solid var(--line); }
+  .recent td { border-bottom: 1px solid #f2f4f7; }
+  .recent tbody tr:hover { background: #f9fafb; }
+  .tg-group h5 { background: #f2f4f7; border-radius: var(--r-sm); font-weight: 700; }
+  .bar-track, .bl { background: #eaecf0; }
+  .bar-fill, .col-b { background: var(--navy-2); }
+  .bar-track.lg .bar-fill, .col.today .col-b { background: var(--gold); }
+  .tg-ringcard { background: var(--navy); border-radius: var(--r-md); border-bottom: 3px solid var(--gold); }
+
+  /* ---------- Dialogs and messages ---------- */
+  dialog { border: 0; border-radius: var(--r-lg); padding: 0; background: #fff; box-shadow: var(--sh-3), 0 0 0 1px rgba(16,24,40,.06); max-width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; }
+  dialog > form, dialog > div { padding: 22px 22px 18px; }
+  dialog::backdrop { background: rgba(16,24,40,.5); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  dialog h3 { margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 16px; font-weight: 700; }
+  dialog fieldset { border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; padding: 12px 14px; margin: 10px 0; }
+  dialog legend { padding: 0 6px; font-weight: 700; color: var(--navy-2); }
+  dialog .actions { border-top: 1px solid var(--line); padding-top: 14px; }
+  dialog.reject { border: 0; box-shadow: var(--sh-3), 0 0 0 2px #f3b8b2; }
+  #rejectList { border-radius: var(--r-sm); }
+  .toast { background: var(--navy); color: #fff; border-radius: var(--r-md); box-shadow: var(--sh-3); }
+  .toast .ic { vertical-align: -.22em; }
+  .gate-icon { border-radius: var(--r-md); background: var(--brand-soft); color: var(--navy); border: 1px solid #d9deea; box-shadow: none; }
+  .gate-icon .ic { width: 30px; height: 30px; margin: 0; }
+
+  /* ---------- Hire / reserve choice: two calm cards; the chosen one is outlined in navy ---------- */
+  .mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: transparent; padding: 0; }
+  .mode-pick .mp-title { grid-column: 1 / -1; font-weight: 700; color: var(--ink); font-size: 14px; }
+  .mode-pick #modeHint { grid-column: 1 / -1; }
+  .mp-card { position: relative; display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 4px !important; padding: 14px 16px;
+    border-radius: var(--r-md); border: 1.5px solid var(--line-2); background: #fff; color: var(--ink); cursor: pointer; box-shadow: var(--sh-1); transform: none;
+    transition: border-color .15s, background .15s, box-shadow .15s; }
+  .mp-card:hover { border-color: #98a2b3; }
+  .mp-card:active { transform: none; }
+  .mp-card input { position: absolute; opacity: 0; pointer-events: none; }
+  .mp-card b { font-size: 16px; font-family: var(--display); }
+  .mp-card small { font-weight: 500; font-size: 12px; color: var(--muted); opacity: 1; }
+  .mp-dot { width: 10px; height: 10px; border-radius: 50%; margin-bottom: 4px; }
+  .mp-hire .mp-dot { background: #22a06b; } .mp-rsv .mp-dot { background: #e0a100; }
+  .mp-card:has(input:checked) { border-color: var(--navy); background: var(--brand-soft); color: var(--ink); box-shadow: 0 0 0 1px var(--navy); transform: none; }
+  .mp-hire:has(input:checked), .mp-rsv:has(input:checked) { background: var(--brand-soft); border-color: var(--navy); color: var(--ink); box-shadow: 0 0 0 1px var(--navy); }
+  .mp-card:has(input:checked) .mp-dot { box-shadow: 0 0 0 3px #fff; }
+  .mp-card:has(input:focus-visible) { outline: none; box-shadow: 0 0 0 3px rgba(184,149,90,.55); }
+
+  /* ---------- Home page: flat navy summary (no gradient), calm rings ---------- */
+  .dash-sum { background: var(--navy); }
+  .rg-total { background: var(--navy); border-color: var(--navy); }
+  .rg-ring { border-color: var(--line); box-shadow: var(--sh-1); border-radius: var(--r-md); }
+  .city-card { background: #fff; border-color: var(--line) !important; border-radius: var(--r-md); }
+  .fu, .mv, .wave { border-color: var(--line); border-radius: var(--r-md); }
+
+  /* ---------- A reserve kept twice (owner 2026-12-25): flagged for review, never deleted ---------- */
+  .pill.dup { background: var(--over-soft); color: var(--over); }
+
+  /* ---------- Phones and tablets ---------- */
+  @media (max-width: 520px) {
+    .bar { padding: 10px 12px 6px; }
+    .logo { width: 36px; height: 36px; }
+    header .bar .btn.sm { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+    .tab { padding: 10px 11px 11px; font-size: 13.5px; }
+    .btn { min-height: 42px; }
+    .btn.sm { min-height: 36px; }
+  }
+  @media (min-width: 641px) and (max-width: 1024px) {
+    main { padding-inline: 20px; }
+    .grid { gap: 12px 16px; }
+    .rec.emp { grid-template-columns: auto minmax(0, 1fr); }
+    .rec.emp .actions { grid-column: 1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .btn[aria-busy="true"]::after { animation: none; } }
 </style>
 </head>
 <body>
 <header>
   <button type="button" class="verbar" id="verBar"></button>
-  <svg class="lantern" viewBox="0 0 26 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M13 0v18"/><path d="M10 18h6l1 3H9z"/><path d="M8 21h10l2 7-2 16H8L6 28z"/><path d="M8 21l5 23 5-23M6 28h14"/><path d="M9 44h8l-1 4h-6z"/><path d="M13 48v4"/><circle cx="13" cy="33" r="1.6" fill="currentColor" stroke="none" opacity=".7"/></svg>
   <div class="bar">
-    <div class="logo" aria-hidden="true">🌙</div>
+    <div class="logo" aria-hidden="true"></div>
     <div class="brand"><h1>بيانات تعيين الموظفين</h1><span class="season-tag">موسم رمضان 2027</span><span class="role-chip" id="roleChip" hidden></span></div>
     <button class="btn sm" id="btnInstall" type="button" hidden>📲 تثبيت</button>
     <button class="btn sm" id="btnLang" type="button" lang="en">English</button>
@@ -1823,6 +2042,11 @@ const EN = {
   "الخطة مقابل الفعلي": "Plan vs actual",
   "المطلوب كل يوم حسب الخطة، واللي على رأس العمل فعلاً": "Required each day by the plan, and those actually at work",
   "المطلوب حسب الخطة": "Required by the plan",
+  "تأكيد": "Confirm",
+  "تأكيد الإجراء": "Confirm action",
+  "رجوع": "Back",
+  "مكرر — للمراجعة": "Duplicate — review",
+  "نفس الشخص مسجّل مرتين في الاحتياطي — راجع وأبقِ الصحيح": "The same person is in the reserve twice — review and keep the right one",
 };
 const AR = Object.fromEntries(Object.entries(EN).map(([a, e]) => [e, a]));
 let lang = (() => { try { return localStorage.getItem("lang") === "en" ? "en" : "ar"; } catch { return "ar"; } })();
@@ -1880,22 +2104,75 @@ $("#btnLang").onclick = () => {
 };
 // ----- Formal look: line icons instead of emoji, and no emoji in the interface text -----
 const ICON = {
+  badge: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><circle cx="12" cy="10" r="2.8"/><path d="M7.5 17a4.5 4.5 0 0 1 9 0"/><path d="M10 6.5h4"/></svg>',
   crescent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/><path d="m17 3 .7 1.6 1.7.2-1.3 1.1.4 1.7-1.5-.9-1.5.9.4-1.7-1.3-1.1 1.7-.2Z" fill="currentColor" stroke="none"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   ban: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
 };
-$(".logo").innerHTML = ICON.crescent; $(".logo").style.color = "var(--gold)";
+$(".logo").innerHTML = ICON.badge;
 const gateSvg = (e) => /⏳|⌛/.test(e) ? ICON.clock : /⛔|🚫|❌/.test(e) ? ICON.ban : /👤|🪪|📝/.test(e) ? ICON.user : ICON.lock;
 // Emoji are dropped from every text on the page (labels, buttons, pills, titles); names and numbers are untouched.
 const EMOJI = /(?:\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}])(?:\uFE0F|\u200D(?:\p{Extended_Pictographic})\uFE0F?|[\u{1F3FB}-\u{1F3FF}])*\s?/gu;
+// Phase 2 (2026-12-25): one inline SVG icon set. Inside buttons, tabs and record chips a leading emoji becomes its icon;
+// everywhere else emoji are only removed (as before). Message kinds are read before the emoji is removed, so toasts are unchanged.
+const ICP = {
+  pin: '<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+  phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2"/><path d="M11 17.5h2"/>',
+  id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16a3 3 0 0 1 6 0M14.5 10h4M14.5 13.5h3"/>',
+  bank: '<path d="M3.5 9.5 12 4.5l8.5 5"/><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 19.5h17"/>',
+  user: '<circle cx="12" cy="8.5" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  users: '<circle cx="9" cy="9" r="3.2"/><path d="M3 19.5a6 6 0 0 1 12 0"/><path d="M15.5 6.2a3 3 0 0 1 0 5.6M17.5 14.2a6 6 0 0 1 3.5 5.3"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
+  edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.5L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.5l1.7-2"/><path d="M20 20v-4.5h-4.5"/>',
+  down: '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M4.5 19.5h15"/>',
+  up: '<path d="M12 15.5v-11M7 9l5-5 5 5"/><path d="M4.5 19.5h15"/>',
+  camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4Z"/><circle cx="12" cy="13" r="3.4"/>',
+  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 17.5 5-5 4 4 2.5-2.5 4.5 4.5"/>',
+  file: '<path d="M6 3h8l4.5 4.5V21H6Z"/><path d="M14 3v4.5h4.5M9 12.5h6M9 16h6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="1.8"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  save: '<path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  shield: '<path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6Z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  ban: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+  home: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  ticket: '<path d="M3.5 8.5V6h17v2.5a2.5 2.5 0 0 0 0 5V16h-17v-2.5a2.5 2.5 0 0 0 0-5Z"/><path d="M14 6v10"/>',
+  map: '<path d="m3.5 6.5 5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2Z"/><path d="M9 4.5v13M15 6.5v13"/>',
+  send: '<path d="M20.5 3.5 3.5 10.5l7 3 3 7Z"/><path d="m10.5 13.5 4-4"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
+  warn: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.2"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  back: '<path d="M10 6 4 12l6 6M4 12h16"/>',
+};
+const EMO_IC = { "📍": "pin", "📱": "phone", "📞": "phone", "📲": "phone", "📵": "phone", "🆔": "id", "🪪": "id", "🏦": "bank", "👤": "user", "👥": "users", "👑": "user",
+  "🗓": "cal", "📅": "cal", "✏": "edit", "✎": "edit", "📝": "edit", "🔄": "refresh", "🔁": "refresh", "⬇": "down", "📥": "down", "⬆": "up", "📤": "up",
+  "📷": "camera", "🖼": "image", "📄": "file", "📎": "file", "⚙": "gear", "➕": "plus", "🗑": "trash", "🔒": "lock", "🔓": "lock", "✅": "check", "✔": "check",
+  "💾": "save", "📊": "chart", "📈": "chart", "🔔": "bell", "🛡": "shield", "🔗": "link", "⛔": "ban", "🚫": "ban", "🏠": "home", "🎯": "target", "🎟": "ticket",
+  "🗺": "map", "🛣": "map", "🚀": "send", "✉": "send", "ℹ": "info", "⚠": "warn", "⏳": "clock", "⌛": "clock", "🕒": "clock", "↩": "back" };
+const icEl = (k) => { const x = document.createElementNS("http://www.w3.org/2000/svg", "svg"); x.setAttribute("class", "ic"); x.setAttribute("viewBox", "0 0 24 24"); x.setAttribute("aria-hidden", "true"); x.innerHTML = ICP[k]; return x; };
+function iconize(n) {
+  const p = n.parentElement; if (!p || !p.closest(".btn, .tab, .meta, .pill, .chip")) return;
+  const m = /^\s*(\p{Extended_Pictographic}|[✎])/u.exec(n.nodeValue); if (!m) return;
+  const k = EMO_IC[m[1]]; if (!k) return;
+  const prev = n.previousSibling; if (prev && prev.nodeName.toLowerCase() === "svg" && prev.classList.contains("ic")) return;
+  p.insertBefore(icEl(k), n);
+}
 const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "SVG"]);
 function stripEmoji(root) {
-  if (root.nodeType === 3) { const v = root.nodeValue; if (EMOJI.test(v)) { EMOJI.lastIndex = 0; root.nodeValue = v.replace(EMOJI, ""); } EMOJI.lastIndex = 0; return; }
+  if (root.nodeType === 3) { const v = root.nodeValue; if (EMOJI.test(v)) { EMOJI.lastIndex = 0; iconize(root); EMOJI.lastIndex = 0; root.nodeValue = v.replace(EMOJI, ""); } EMOJI.lastIndex = 0; return; }
   if (root.nodeType !== 1 || SKIP.has(root.nodeName.toUpperCase()) || root.closest?.(".gate-icon, .logo, svg")) return;
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement?.closest("script, style, textarea, .gate-icon, .logo, svg") ? 2 : 1 });
-  for (let n; (n = w.nextNode());) { const v = n.nodeValue; if (EMOJI.test(v)) n.nodeValue = v.replace(EMOJI, ""); EMOJI.lastIndex = 0; }
+  const tn = []; for (let n; (n = w.nextNode());) tn.push(n);
+  for (const n of tn) { const v = n.nodeValue; if (EMOJI.test(v)) { EMOJI.lastIndex = 0; iconize(n); n.nodeValue = v.replace(EMOJI, ""); } EMOJI.lastIndex = 0; }
 }
 function stripTitle() { return stripTitleNow(); }
 const stripTitleNow = () => document.querySelectorAll("[title], [placeholder], [data-tip]").forEach(el => {
@@ -2132,7 +2409,7 @@ const BANK_EN = { "مصرف الراجحي": "Al Rajhi Bank", "الراجحي": 
 const enKey = (v) => String(v ?? "").trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ");
 const natShow = (v) => lang === "en" ? (NAT_EN[enKey(v)] ?? v) : v;
 const bankShow = (v) => lang === "en" ? (BANK_EN[enKey(v)] ?? v) : v;
-const districtName = (code, en = lang === "en") => { const d = DISTRICTS.find(x => x[0] === code); return d ? d[en ? 3 : 2] : ""; };
+const districtName = (code, en = lang === "en") => { const d = DISTRICTS.find(x => x[0] === code) || DISTRICTS.find(x => x[2] === String(code ?? "").trim()); return d ? d[en ? 3 : 2] : ""; };
 const placeName = (region, district) => [regionName(region), districtName(district)].filter(Boolean).join(" · ");
 const regionOptions = (sel, blank) => `<option value="">${t(blank)}</option>` +
   REGIONS.map(([c]) => `<option value="${c}"${c === sel ? " selected" : ""}>${regionName(c)}</option>`).join("");
@@ -2356,7 +2633,7 @@ $("#btnRequest").onclick = async () => {
 
   if (!details.phone) why.push(t(MISSING.bad_phone));
   if (why.length) return toast(why.join(" · "));
-  if (code && !confirm(t("تأكيد: سيتم ربط الكود بهذا الجوال باسم «{name}». لا يمكن تغيير الاسم أو المنطقة أو استخدام الكود على جوال ثاني.", { name }))) return;
+  if (code && !await ask(t("تأكيد: سيتم ربط الكود بهذا الجوال باسم «{name}». لا يمكن تغيير الاسم أو المنطقة أو استخدام الكود على جوال ثاني.", { name }))) return;
   $("#btnRequest").disabled = true;
   if (code) {
     try {
@@ -2485,8 +2762,8 @@ async function loadInvites() {
         ${c.user ? `<span>👤 ${escapeHtml(c.user.name)} · 🪪 ${escapeHtml(c.user.employee_no || "")} · <span dir="ltr">${escapeHtml(c.user.phone || "")}</span></span>` : ""}</div></div>
       <div class="actions">${!c.used_at && !c.revoked_at ? `<button class="btn sm danger" type="button" data-inv-revoke="${c.id}">${t("إلغاء الكود")}</button>` : ""}</div></div>`;
   }).join("") : `<div class="empty">${t("لا توجد أكواد بعد")}</div>`;
-  $("#inviteBox").querySelectorAll("[data-inv-revoke]").forEach(b => b.onclick = () => {
-    if (!confirm(t("إلغاء هذا الكود؟ لن يعمل بعدها."))) return;
+  $("#inviteBox").querySelectorAll("[data-inv-revoke]").forEach(b => b.onclick = async () => {
+    if (!await ask(t("إلغاء هذا الكود؟ لن يعمل بعدها."))) return;
     return once("inv:" + b.dataset.invRevoke, async () => {
       try { await callFunction("device", { action: "invite_revoke", id: b.dataset.invRevoke }); toast(t("تم إلغاء الكود")); } catch (e) { toast(e.message); }
       loadInvites();
@@ -2501,7 +2778,7 @@ $("#invCreate").onclick = () => once("invCreate", invCreate);
 async function invCreate() {
   const count = +$("#invCount").value, role = $("#invRole").value;
   if (!Number.isInteger(count) || count < 1 || count > 200) return toast(t("العدد من 1 إلى 200"));
-  if (role === "manager" && !confirm(t("أكواد بمستوى الإدارة: يشوف ويعدّل وينزّل بيانات موظفي منطقته. متأكد؟"))) return;
+  if (role === "manager" && !await ask(t("أكواد بمستوى الإدارة: يشوف ويعدّل وينزّل بيانات موظفي منطقته. متأكد؟"))) return;
   $("#invCreate").disabled = true;
   try {
     const r = await callFunction("device", { action: "invite_create", count, role, region: $("#invRegion").value, months: +$("#invMonths").value, label: $("#invLabel").value.trim() });
@@ -2590,26 +2867,26 @@ function renderDevices(devs) {
   const MGR_WARN = "مستوى الإدارة: يشوف ويعدّل وينزّل بيانات موظفي منطقته فقط. متأكد؟";
   const link = async (id, region, role) => {
     if (!region) { toast(t("اختر المنطقة أولاً")); return false; }
-    if (role === "manager" && !confirm(t(MGR_WARN))) return false;
+    if (role === "manager" && !await ask(t(MGR_WARN))) return false;
     try {
       await callFunction("device", { action: "decide", id, status: "approved", role, region });
       toast(t("✓ تمت الموافقة")); dashCache.at = 0; return true;
     } catch (e) { toast(e.message); return false; }
   };
   // On an approved phone, picking another region moves it at once (keeping its level); on a pending one it waits for "Approve".
-  box.querySelectorAll("select[data-reg]").forEach(s => s.onchange = () => {
+  box.querySelectorAll("select[data-reg]").forEach(s => s.onchange = async () => {
     if (s.dataset.status !== "approved" || !s.value) return;
     const dv = devs.find(x => x.id === s.dataset.reg);
     // Phase 1 (owner 2026-12-25): moving a user to another region changes what they see and where they hire: confirm first.
-    if (!confirm(t("نقل {name} من {a} إلى {b}؟ سيرى ويعيّن في المنطقة الجديدة فقط.", { name: dv?.name || "", a: dv?.region ? regionName(dv.region) : "—", b: regionName(s.value) }))) { s.value = dv?.region || ""; return; }
+    if (!await ask(t("نقل {name} من {a} إلى {b}؟ سيرى ويعيّن في المنطقة الجديدة فقط.", { name: dv?.name || "", a: dv?.region ? regionName(dv.region) : "—", b: regionName(s.value) }))) { s.value = dv?.region || ""; return; }
     return once("dev:" + s.dataset.reg, async () => {
       try { await callFunction("device", { action: "decide", id: s.dataset.reg, status: "approved", region: s.value }); toast(t("✓ تم تغيير المنطقة")); dashCache.at = 0; }
       catch (e) { toast(e.message); }
       loadDevices();
     }, s);
   });
-  box.querySelectorAll("select[data-level]").forEach(s => s.onchange = () => {
-    if (s.value === "manager" && !confirm(t(MGR_WARN))) { s.value = "supervisor"; return; }
+  box.querySelectorAll("select[data-level]").forEach(s => s.onchange = async () => {
+    if (s.value === "manager" && !await ask(t(MGR_WARN))) { s.value = "supervisor"; return; }
     return once("dev:" + s.dataset.level, async () => {
       try { await callFunction("device", { action: "set_role", id: s.dataset.level, role: s.value }); toast(t("✓ تم تغيير المستوى")); }
       catch (e) { toast(e.message); }
@@ -2617,8 +2894,8 @@ function renderDevices(devs) {
     }, s);
   });
   box.querySelectorAll("[data-perms]").forEach(b => b.onclick = () => openPerms(devs.find(x => x.id === b.dataset.perms)));
-  box.querySelectorAll("[data-dec]").forEach(b => b.onclick = () => {
-    if (b.dataset.dec === "rejected" && !confirm(t("منع هذا الجهاز من الدخول؟"))) return;
+  box.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => {
+    if (b.dataset.dec === "rejected" && !await ask(t("منع هذا الجهاز من الدخول؟"))) return;
     return once("dev:" + b.dataset.id, async () => {
       if (b.dataset.dec === "rejected") {
         try { await callFunction("device", { action: "decide", id: b.dataset.id, status: "rejected" }); toast(t("تم منع الجهاز")); }
@@ -2708,9 +2985,9 @@ async function renderStaff(reload) {
       </div>
     </div>`).join("") : `<div class="empty">${t("لا توجد بيانات بعد")}</div>`;
   box.querySelectorAll("[data-sedit]").forEach(b => b.onclick = () => openStaff(staffList.find(s => s.id === b.dataset.sedit)));
-  box.querySelectorAll("[data-sdel]").forEach(b => b.onclick = () => {
+  box.querySelectorAll("[data-sdel]").forEach(b => b.onclick = async () => {
     const s = staffList.find(x => x.id === b.dataset.sdel); if (!s) return;
-    if (!confirm(t("حذف {name} من فريق الإدارة؟ التعيينات السابقة تبقى باسمه، وجهازه (إن وجد) يُفك ربطه.", { name: s.name }))) return;
+    if (!await ask(t("حذف {name} من فريق الإدارة؟ التعيينات السابقة تبقى باسمه، وجهازه (إن وجد) يُفك ربطه.", { name: s.name }))) return;
     return once("sdel:" + s.id, async () => {
       try { await callFunction("device", { action: "staff_delete", id: s.id }); toast(t("تم الحذف")); }
       catch (e) { toast(e.message); }
@@ -2805,6 +3082,24 @@ function showTab(name, opts = {}) {
 /* ---------------- helpers ---------------- */
 // Phase 1 (2026-12-25): the message's kind follows its first sign (✓ done, ⚠ warning, ⛔/✗ refused, ⏳ working);
 // warnings and refusals stay longer so they can be read.
+// Phase 2 (2026-12-25): one confirm window for the whole app. Resolves true only on "Confirm"; Esc or "Back" = false.
+function ask(msg) {
+  return new Promise((res) => {
+    let d = document.getElementById("dlgAsk");
+    if (!d) {
+      d = document.createElement("dialog"); d.id = "dlgAsk"; d.className = "ask";
+      d.innerHTML = '<form method="dialog"><h3 id="askTitle"></h3><p id="askMsg"></p><div class="actions"><button class="btn primary" value="ok" id="askOk"></button><button class="btn" value="no" id="askNo"></button></div></form>';
+      document.body.append(d);
+    }
+    const danger = /حذف|منع|إلغاء|مسح|نهائي/.test(msg) || /delete|block|revoke|cancel|clear|remove/i.test(msg);
+    d.querySelector("#askTitle").textContent = t(danger ? "تأكيد الإجراء" : "تأكيد");
+    d.querySelector("#askMsg").textContent = msg;
+    const ok = d.querySelector("#askOk"), no = d.querySelector("#askNo");
+    ok.className = "btn " + (danger ? "danger solid" : "primary"); ok.textContent = t("تأكيد"); no.textContent = t("رجوع");
+    d.returnValue = ""; d.onclose = () => res(d.returnValue === "ok");
+    d.showModal(); no.focus();
+  });
+}
 function toast(msg, kind) {
   const el = $("#toast"); msg = String(msg ?? "");
   kind ||= /^\s*[✓✔]/.test(msg) ? "ok" : /^\s*[⛔✗🔒]/u.test(msg) ? "err" : /^\s*⚠/.test(msg) ? "warn" : /^\s*⏳/.test(msg) ? "busy" : "";
@@ -3276,7 +3571,7 @@ function renderReserves() {
     <div class="rec emp">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
       <div>
-        <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span> ${left(r) > 0 ? `<span class="pill">${t("صالح {n} يوم", { n: left(r) })}</span>` : `<span class="pill off">${t("⛔ انتهت صلاحيته — أدخله من جديد")}</span>`}</div>
+        <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span> ${r.dup_review ? `<span class="pill dup" title="${escapeHtml(t("نفس الشخص مسجّل مرتين في الاحتياطي — راجع وأبقِ الصحيح"))}">${t("مكرر — للمراجعة")}</span>` : ""} ${left(r) > 0 ? `<span class="pill">${t("صالح {n} يوم", { n: left(r) })}</span>` : `<span class="pill off">${t("⛔ انتهت صلاحيته — أدخله من جديد")}</span>`}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
           ${r.nationality ? `<span>${escapeHtml(natShow(r.nationality))}</span>` : ""}
@@ -3316,7 +3611,7 @@ $("#hrOk").onclick = async () => {
     showReject(e.code ? rejectReasons({ ok: false, code: e.code, message: e.message, existing: e.data?.existing, data: e.data }) : [e.message]);
   } finally { $("#hrOk").disabled = false; }
 };
-$("#btnReset").onclick = () => { if (confirm(t("مسح كل البيانات في النموذج؟"))) resetForm(); };
+$("#btnReset").onclick = async () => { if (await ask(t("مسح كل البيانات في النموذج؟"))) resetForm(); };
 
 // Phase 1 (owner 2026-12-25): one save at a time; never while a photo is still being read.
 let saveBusy = false;
@@ -3395,7 +3690,7 @@ async function submitHire() {
     if (clash) why.push(duplicateMessage(clash));
     if (why.length) return showReject(why);
     if (staff) d.started_with = staff.name;
-    if (ibanCheck(d.iban) && !confirm(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
+    if (ibanCheck(d.iban) && !await ask(t("رقم الآيبان يبدو غير صحيح. حفظ على أي حال؟"))) return;
   } else if (d.stop_date && d.start_date && d.stop_date < d.start_date) return showReject(["تاريخ الإيقاف قبل تاريخ المباشرة"]);
 
   // Location (GPS): asked only when the owner turned it on for this user.
@@ -3878,7 +4173,7 @@ async function renderList(opt) {
   box.querySelectorAll("[data-lcard]").forEach(b => b.onclick = () => { const r = find(b.dataset.lcard); r.stop_date ? offerStopNotice(r) : offerCard(r, t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها في الاستديو.")); });
   box.querySelectorAll("[data-lpdf]").forEach(b => b.onclick = () => pdfEmployees([find(b.dataset.lpdf)]));
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
+    if (!await ask(t("حذف هذا الموظف نهائياً من الجهاز؟"))) return;
     await delRecord(b.dataset.del); renderList(); updateCount();
   });
 }
@@ -5440,7 +5735,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.47";
+const APP_VERSION = "2.48";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
@@ -5472,7 +5767,7 @@ $("#btnVer").onclick = async () => {
 };
 $("#verBar").onclick = async () => {
   const typing = !$("#tab-new").hidden && [...form.elements].some(e => ["text", "tel", "email"].includes(e.type) && e.value.trim());
-  if (typing && !confirm(t("فيه بيانات مكتوبة في النموذج ولم تُحفظ. تحديث الآن؟"))) return;
+  if (typing && !await ask(t("فيه بيانات مكتوبة في النموذج ولم تُحفظ. تحديث الآن؟"))) return;
   $("#verBar").textContent = t("جاري التحديث…");
   try {
     // At most 4 seconds of clean-up, then the reload happens whatever is left.
