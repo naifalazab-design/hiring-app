@@ -2223,7 +2223,8 @@ const SERVER_ERRORS = {
   refusal: "تعذّرت قراءة الصورة — جرّب صورة أوضح",
   busy: "ضغط على الخدمة، حاول بعد قليل",
   server_key: "خطأ في إعداد الخادم — أبلغ المدير",
-  bank_taken: "⛔ هذا الآيبان مستخدم لموظف آخر — لا نستطيع إضافته",
+  bank_taken: "⛔ مرفوض: حساب هذا الآيبان مضاف في النظام لدى موظف آخر (معيّن أو احتياطي) — كل حساب لشخص واحد فقط",
+  holder_taken: "⛔ مرفوض: صاحب هذا الحساب مضاف في النظام لدى موظف آخر (هو نفسه موظف أو احتياطي، أو صاحب حساب لموظف ثاني) — لا ينزل راتبان لنفس الشخص",
   no_region: "جهازك غير مربوط بمنطقة — تواصل مع المالك",
   need_staff: "اختر الشخص من القائمة أولاً",
   need_region: "اختر المنطقة أولاً",
@@ -2774,7 +2775,7 @@ function duplicateMessage(m) {
 
 /* ---------------- send to Supabase ---------------- */
 const HARD_ERRORS = ["duplicate", "under_age", "bad_dates", "unauthorized", "no_supervisor", "wrong_region", "bank_taken", "no_region", "missing",
-  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full", "budget_date", "reserve_full", "reserve_expired", "employer_blocked"];
+  "stop_locked", "backdated", "too_far", "locked", "bank_staff", "no_permission", "too_many_tries", "replace_late", "replace_invalid", "replace_same", "stopped_locked", "route_full", "bad_branch", "not_your_hire", "no_edit", "target_full", "budget_date", "reserve_full", "reserve_expired", "employer_blocked", "holder_taken"];
 // Hiring targets: after each save the owner / management sees the city's actual vs target,
 // with a warning when the target is passed (over-hiring) and how many are still missing.
 const targetName = (x) => x.district ? districtName(x.district) : regionName(x.region) + " (" + t("كل المنطقة") + ")";
@@ -4447,7 +4448,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.14";
+const APP_VERSION = "2.15";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

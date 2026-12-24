@@ -314,6 +314,31 @@ async function reserveCapHit(region: string, district: string | null, deviceId: 
   if (error) throw error;
   return (count ?? 0) >= RESERVE_MAX ? count : null;
 }
+// Owner's rule (2026-12-24): one pay per person. Hires and reserves are treated the same:
+//  - an IBAN belongs to one person: it can't be used for anyone else, hired or in the reserve (bank_taken);
+//  - the owner of the account (the person whose ID is given as account holder) can't be another hire or reserve,
+//    nor the account holder of another one: otherwise two salaries go to the same person (holder_taken).
+async function bankClash(me: { id_number: unknown; iban: unknown; holder_id_number?: unknown }, skip: { employee?: string; reserve?: string } = {}) {
+  const myId = digits(me.id_number), ib = ibanOf(me.iban), hid = digits(me.holder_id_number);
+  const [emp, res] = await Promise.all([
+    db.from("employees").select("id,id_number,iban,holder_id_number,stop_date"),
+    db.from("reserves").select("id,id_number,iban,holder_id_number,created_at").is("hired_at", null).gte("created_at", reserveCutoff()),
+  ]);
+  if (emp.error) throw emp.error;
+  if (res.error) throw res.error;
+  const today = saDay();
+  const others = [
+    ...(emp.data ?? []).filter((x) => x.id !== skip.employee).map((x) => ({ ...x, where: "employee", active: !x.stop_date || x.stop_date >= today })),
+    ...(res.data ?? []).filter((x) => x.id !== skip.reserve).map((x) => ({ ...x, where: "reserve", active: true })),
+  ].filter((x) => digits(x.id_number) && digits(x.id_number) !== myId);
+  for (const x of others) if (ib && ibanOf(x.iban) === ib) return { error: "bank_taken", where: x.where };
+  for (const x of others.filter((o) => o.active)) {
+    const xId = digits(x.id_number), xH = digits(x.holder_id_number);
+    if (hid && hid !== myId && (xId === hid || xH === hid)) return { error: "holder_taken", where: x.where };
+    if (myId && xH === myId) return { error: "holder_taken", where: x.where };
+  }
+  return null;
+}
 // Stop a hire: a date and a reason are required (owner's rule 2026-12-22). Only the user who entered it (or the owner).
 async function stopHire(who: Who, body: Record<string, any>) {
   if (!UUID.test(body.id ?? "") || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
@@ -426,9 +451,8 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   // The same person may not be at work twice; one IBAN belongs to one person.
   const dup = await findOverlap({ ...r, start_date: start, stop_date: null });
   if (dup) return dupError(dup);
-  const { data: same, error: e1 } = await db.from("employees").select("id_number").eq("iban_norm", ibanOf(r.iban));
-  if (e1) throw e1;
-  if ((same ?? []).some((x) => norm(x.id_number) !== norm(r.id_number))) return json({ ok: false, error: "bank_taken" });
+  const clashR = await bankClash(r, { reserve: r.id });
+  if (clashR) return json({ ok: false, ...clashR });
   const now = new Date().toISOString();
   const row: Record<string, unknown> = { ...r };
   for (const k of ["hired_at", "hired_employee_id", "hired_by", "route_no", "emp_code", "iban_norm", "account_norm"]) delete row[k];
@@ -726,6 +750,11 @@ Deno.serve(async (req) => {
       if (eO) throw eO;
       if ((open ?? []).some((x) => norm(x.id_number) === norm(row.id_number) && x.created_at >= reserveCutoff())) return json({ ok: false, error: "reserve_dup" });
       if ((open ?? []).some((x) => ibanOf(x.iban) === ibanN && norm(x.id_number) !== norm(row.id_number) && x.created_at >= reserveCutoff())) return json({ ok: false, error: "bank_taken" });
+    }
+    // One pay per person, hires and reserves alike (owner 2026-12-24).
+    if (!cur) {
+      const clash = await bankClash(row, { employee: row.id as string });
+      if (clash) return json({ ok: false, ...clash });
     }
     // A phone can't put a hire's pay into the account of someone on the roster or a user of the app (holder name).
     if (who.device) {
