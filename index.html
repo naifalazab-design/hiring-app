@@ -382,6 +382,10 @@
   .fu-h { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); color: var(--lux-ink); font-weight: 700; }
   .fu-h b { font-size: 24px; } .fu ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 13px; } .fu li { margin: 3px 0; } .fu li small { color: #6b7388; }
   .fu-hint { margin-top: 6px; font-size: 11.5px; color: #8a90a0; }
+  /* Owner 2026-12-24: language button green, settings red, version yellow — always. */
+  #btnLang.btn { background: linear-gradient(180deg, #3f9a6b, #2f7a55) !important; color: #fff !important; border-color: #24603f !important; border-bottom-color: #18452c !important; }
+  #btnSettings.btn { background: linear-gradient(180deg, #e25b55, #c0392b) !important; color: #fff !important; border-color: #9e2b20 !important; border-bottom-color: #7a1f17 !important; }
+  #btnVer.btn { background: linear-gradient(180deg, #f8d55a, #eab308) !important; color: #3b2a00 !important; border-color: #c99a06 !important; border-bottom-color: #9a7604 !important; }
   .pa { display: inline-block; margin: 4px auto 0; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 2px 9px; }
   .pa-red { background: #fde8e8; color: #b42318; border: 1px solid #f5b5b0; }
   .pa-warn { background: #fff4e0; color: #9a5b00; border: 1px solid #f3cf8e; }
@@ -1732,6 +1736,12 @@ $("#btnLang").onclick = () => {
   try { localStorage.setItem("lang", lang); } catch {}
   applyLang(); refreshHijri(); renderList(); renderGate(); loadDevices();
   if (!$("#tab-home").hidden) renderDash();
+  // Owner 2026-12-24: every page turns at once, without a refresh: the open page is drawn again in the new language.
+  if (!$("#tab-reserve").hidden) renderReserves();
+  if (!$("#tab-staff").hidden) renderStaff(false);
+  try { paintVersion(); } catch {}
+  try { navPaint(); } catch {}
+  setTimeout(applyLang, 50);   // text that a page drew a moment later
 };
 // ----- Formal look: line icons instead of emoji, and no emoji in the interface text -----
 const ICON = {
@@ -5067,7 +5077,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.36";
+const APP_VERSION = "2.37";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
