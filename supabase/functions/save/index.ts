@@ -216,6 +216,20 @@ async function findOverlap(row: Record<string, string | null>) {
 }
 const dupError = (dup: Record<string, string | null>) => json({ ok: false, error: "duplicate", existing: {
   name: dup.name_ar || dup.name_en, id_number: dup.id_number, region: dup.region, start_date: dup.start_date, stop_date: dup.stop_date, supervisor: dup.supervisor } });
+// Database-level refusals (owner 2026-12-25, migration 0031): the database itself refuses a second hire of the same ID over
+// overlapping days, an IBAN used by another person, and a second open reserve of the same person, even when two phones send at
+// the same moment. Here they become the same answers the checks above give, never "server error".
+async function dbRefusal(error: { code?: string; message?: string } | null, row: Record<string, unknown>) {
+  if (!error) return null;
+  const msg = String(error.message ?? "");
+  if (error.code === "23P01" && msg.includes("employees_no_overlap_person")) {
+    const dup = await findOverlap(row as Record<string, string | null>).catch(() => null);
+    return dup ? dupError(dup) : json({ ok: false, error: "duplicate" });
+  }
+  if ((error.code === "23P01" && msg.includes("employees_iban_one_person")) || msg.startsWith("bank_taken")) return json({ ok: false, error: "bank_taken" });
+  if (msg.startsWith("reserve_dup")) return json({ ok: false, error: "reserve_dup" });
+  return null;
+}
 
 // Hiring target: the city's own, else the whole region's. Actual = hires at work today (not stopped).
 async function targetFor(region: string, district: string | null) {
@@ -371,11 +385,12 @@ function reserveScope(q: any, who: Who) {
 }
 async function listReserves(who: Who) {
   // Expired reserves (older than 30 days) are shown for 7 more days, marked, so the user knows to enter them again.
-  const q = db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,bank_name,region,district,started_with,supervisor,created_at,job_title")
+  const q = db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,bank_name,region,district,started_with,supervisor,created_at,job_title,flags")
     .is("hired_at", null).gte("created_at", new Date(Date.now() - (RESERVE_DAYS + 7) * 864e5).toISOString()).order("created_at", { ascending: false });
   const { data, error } = await reserveScope(q, who);
   if (error) throw error;
-  return json({ ok: true, reserves: data ?? [], valid_days: RESERVE_DAYS, max: RESERVE_MAX });
+  const list = (data ?? []).map(({ flags, ...r }: Record<string, any>) => ({ ...r, dup_review: !!flags?.dup_review }));   // owner 2026-12-25: both copies kept, flagged
+  return json({ ok: true, reserves: list, valid_days: RESERVE_DAYS, max: RESERVE_MAX });
 }
 // Owner's rule (2026-12-24): the RRs Database download has a second sheet with the open reserves. Management with "export" only.
 async function exportReserves(who: Who) {
@@ -468,6 +483,8 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     flags: { ...(r.flags ?? {}), from_reserve: true, reserve_entered_at: r.created_at, entered_late_days: 0 } });
   const { data: saved, error } = await db.from("employees").insert(row).select("id,route_no,emp_code,region,district").single();
   if (error?.code === "23505") return json({ ok: false, error: "reserve_hired" });   // a same-moment second request (the hire id is the reserve id)
+  const refusedR = await dbRefusal(error, row);
+  if (refusedR) return refusedR;
   if (error?.code === "2200H") return json({ ok: false, error: "route_full" });
   if (String(error?.message ?? "").startsWith("budget_full")) return json({ ok: false, error: "target_full" });   // the database lock caught a same-moment hire
   if (error) throw error;
@@ -865,6 +882,8 @@ Deno.serve(async (req) => {
     if (reserve) {
       const { error: eI } = await db.from("reserves").insert(row);
       if (eI?.code === "23505") return json({ ok: true, reserve: true, repeat: true });   // the same reserve sent twice at the same moment
+      const refusedRes = await dbRefusal(eI, row);
+      if (refusedRes) return refusedRes;
       if (eI) throw eI;
       return json({ ok: true, reserve: true });
     }
@@ -885,6 +904,8 @@ Deno.serve(async (req) => {
       const { data: first } = await db.from("employees").select("route_no,emp_code,device_id").eq("id", record.id).maybeSingle();
       if (first && (!who.device || first.device_id === who.device.id)) return json({ ok: true, repeat: true, route_no: first.route_no ?? null, emp_code: first.emp_code ?? null });
     }
+    const refused = await dbRefusal(error, row);
+    if (refused) return refused;
     if (error?.code === "2200H") return json({ ok: false, error: "route_full" });   // all 5000 route numbers are used
     if (String(error?.message ?? "").startsWith("budget_full")) return json({ ok: false, error: "target_full" });   // the database lock caught a same-moment hire
     if (error) throw error;
