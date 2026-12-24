@@ -331,6 +331,11 @@
   html[dir=rtl] body, html[dir=rtl] h1, html[dir=rtl] h2, html[dir=rtl] h3, html[dir=rtl] .btn, html[dir=rtl] .tab, input, select, textarea { letter-spacing: 0 !important; }
   input[type=date] { direction: ltr; text-align: start; unicode-bidi: plaintext; }
   html[dir=rtl] input[type=date] { text-align: right; }
+  .back-btn { position: fixed; z-index: 30; bottom: calc(18px + env(safe-area-inset-bottom)); inset-inline-start: 18px; border-radius: 99px !important; padding: 11px 20px;
+    font-weight: 700; background: linear-gradient(180deg, #2a3b66, #16223f) !important; color: #f6e7c6 !important; border-color: #0f1830 !important; border-bottom-color: #070d1c !important;
+    box-shadow: 0 10px 24px -8px rgba(10,18,40,.7), 0 1px 0 rgba(255,255,255,.14) inset !important; }
+  .back-btn[hidden] { display: none !important; }
+  body:has(#tab-new:not([hidden])) .back-btn { bottom: calc(92px + env(safe-area-inset-bottom)); }
   .kpi.rsv { border-top-color: #eab308; } .kpi.rsv .kpi-v { color: #a16207; }
   .rg-rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
   .rg-ring { background: var(--card); border: 1px solid #dde2eb; border-radius: 18px; padding: 14px 10px 12px; text-align: center;
@@ -708,6 +713,7 @@
 </header>
 
 <main>
+  <button type="button" class="btn back-btn" id="navBack" hidden aria-label="رجوع">رجوع</button>
   <!-- Shown until the manager approves this phone -->
   <section id="gate" class="card gate" hidden>
     <div class="gate-icon" id="gateIcon">🔒</div>
@@ -1596,7 +1602,7 @@ const EN = {
   "الصفحة الأولى: رقم خط السير والاسم ووين تعيّن أو انفصل (المدينة والفروع). الصفحة الثانية: باقي التفاصيل (الجنسية، البنك، الجوال…).": "Sheet one: route number, name and where they were hired or terminated (city and branches). Sheet two: the other details (nationality, bank, mobile…).",
   "احتياطي جاهز": "Ready reserve",
   "→ كل المناطق": "← All regions", "← كل المناطق": "← All regions",
-  "المملكة": "KSA (Kingdom)",
+  "المملكة": "KSA",
   "الدفعات": "Hiring waves",
   "{n} دفعة · {m} موظف": "{n} waves · {m} people",
   "الدفعة {n}": "Wave {n}",
@@ -1647,6 +1653,7 @@ function applyLang() {
   document.title = lang === "en" ? "Ramadan Season" : "بيانات التعيين";
   $("#btnLang").textContent = lang === "en" ? "عربي" : "English";
   $("#btnLang").lang = lang === "en" ? "ar" : "en";
+  try { navPaint(); } catch {}
 }
 $("#btnLang").onclick = () => {
   lang = lang === "en" ? "ar" : "en";
@@ -2399,7 +2406,30 @@ $("#btnDaily").onclick = () => exportXlsx($("#reportDay").value || riyadhDay(Dat
 
 /* ---------------- tabs ---------------- */
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => showTab(t.dataset.tab));
-function showTab(name) {
+// Owner 2026-12-24: a back button wherever you are. Every page change (and opening a region) is remembered;
+// "Back" (or the phone's own back gesture) returns step by step.
+let curTab = null; const navStack = [];
+function navPush() { navStack.push({ tab: curTab, reg: dashRegion }); try { history.pushState({ nav: navStack.length }, ""); } catch {} navPaint(); }
+function navPaint() {
+  const b = $("#navBack"); if (!b) return;
+  b.hidden = !navStack.length || document.body.classList.contains("locked");
+  b.textContent = lang === "en" ? "← Back" : "→ رجوع";
+}
+function goBack(fromPop = false) {
+  const st = navStack.pop(); navPaint();
+  if (!st) return;
+  if (!fromPop) { try { history.back(); } catch {} navSkipPop++; }
+  dashRegion = st.reg || "";
+  showTab(st.tab || "home", { back: true });
+  if (st.tab === "home") renderDash();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+let navSkipPop = 0;
+$("#navBack").onclick = () => goBack();
+addEventListener("popstate", () => { if (navSkipPop) { navSkipPop--; return; } if (navStack.length) goBack(true); });
+function showTab(name, opts = {}) {
+  if (!opts.back && curTab && curTab !== name) navPush();
+  curTab = name;
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name));
   $("#tab-home").hidden = name !== "home";
   $("#tab-new").hidden = name !== "new";
@@ -4356,14 +4386,14 @@ async function renderDash() {
     f.click();
   };
   const sel = box.querySelector("#dashRegion");
-  if (sel) sel.onchange = () => { dashRegion = sel.value; renderDash(); };
+  if (sel) sel.onchange = () => { navPush(); dashRegion = sel.value; renderDash(); };
   const back = box.querySelector("#dashBack");
-  if (back) back.onclick = () => { dashRegion = ""; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  if (back) back.onclick = () => { if (navStack.length && navStack[navStack.length - 1].tab === "home") return goBack(); dashRegion = ""; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   box.querySelector("#dashFrom").onchange = (e) => { dashFrom = e.target.value; renderDash(); };
   box.querySelector("#dashTo").onchange = (e) => { dashTo = e.target.value; renderDash(); };
   box.querySelectorAll("tr[data-reg], .rg-ring[data-reg]").forEach(el => el.onclick = el.onkeydown = (ev) => {
     if (ev.type === "keydown" && ev.key !== "Enter") return;
-    dashRegion = el.dataset.reg; renderDash();
+    navPush(); dashRegion = el.dataset.reg; renderDash(); window.scrollTo({ top: 0, behavior: "smooth" });
   });
   const busy = (p) => { toast(t("جاري تجهيز الملف…")); Promise.resolve(p).catch(e => toast(e.message)); };
   box.querySelectorAll("[data-dl]").forEach(b => b.onclick = () => {
@@ -4886,7 +4916,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.29";
+const APP_VERSION = "2.30";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
