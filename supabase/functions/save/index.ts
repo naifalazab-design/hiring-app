@@ -251,6 +251,23 @@ function namesDiffer(nameEn: unknown, nameAr: unknown, holder: unknown): boolean
   const rest = h.slice(1).filter((w) => w.length > 1);
   return rest.length > 0 && !rest.some((w) => all.slice(1).some((n) => eq(w, n)) || all.some((n) => n.length > 4 && n.includes(w) && w.length > 3) || all.slice(1).some((n) => n.length >= 3 && w.length > n.length && w.includes(n)));   // glued names ("دينمحمد")
 }
+// Owner's rule (2026-12-24): a name read from a photo may be corrected by hand (a misread letter, a missing name),
+// but never replaced: the typed FIRST name must be the photo's first name (one misread letter allowed).
+// "Abdullah ..." on the photo can't be saved as "Naif ...". true = OK (or nothing to compare).
+function firstNameKept(photoEn: unknown, photoAr: unknown, typed: unknown): boolean {
+  const nk = (s: unknown) => String(s ?? "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\b(abd|abdu|abdel|abdul) (al |el )?/g, "abdul").replace(/(^| )عبد ال/g, "$1عبدال").trim();
+  const first = (s: unknown) => nk(s).split(" ").filter((w) => w && w !== "-");
+  const t = first(typed), cands = [first(photoEn), first(photoAr)].filter((x) => x.length);
+  if (!t.length || !cands.length) return true;
+  const lev = (a: string, b: string) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const tmp = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = tmp; } } return d[b.length]; };
+  const skel = (w: string) => /^[a-z]+$/.test(w) ? w.replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1") : w;
+  const close = (a: string, b: string) => a === b || skel(a) === skel(b) || (Math.min(a.length, b.length) >= 5 && lev(a, b) <= 1);
+  const sameScript = (a: string, b: string) => /[a-z]/.test(a) === /[a-z]/.test(b);
+  const usable = cands.filter((c) => sameScript(c[0], t[0]));
+  if (!usable.length) return true;   // typed in the other script: the one-shared-word check still applies
+  return usable.some((c) => close(t[0], c[0]) || (!!c[1] && close(t[0], c[0] + c[1])) || (!!t[1] && close(t[0] + t[1], c[0])));
+}
 function holderDiffers(row: Record<string, unknown>) {
   return namesDiffer(row.name_en, row.name_ar, row.bank_holder) === true;
 }
@@ -596,6 +613,7 @@ Deno.serve(async (req) => {
           if (sN.length === 10 && diffs(sN, idN) > 1) missing.push("id_mismatch");
           const nameOk = (sId.name_ar && shareWord(sId.name_ar, row.name_ar)) || (sId.name_en && shareWord(sId.name_en, row.name_en)) || (!sId.name_ar && !sId.name_en);
           if (!nameOk) missing.push("name_mismatch");
+          else if (!firstNameKept(sId.name_en, sId.name_ar, row.name_en) || !firstNameKept(sId.name_en, sId.name_ar, row.name_ar)) missing.push("name_mismatch");   // first name replaced (strict, 2026-12-24)
         }
       }
       if (bank_image) {
@@ -606,7 +624,7 @@ Deno.serve(async (req) => {
           // by up to 2 misread characters; the account holder needs one shared word with the photo.
           const sI = ibanOf(sBank.iban);
           if (sI.length === 24 && diffs(sI, ibanN0) > 2) missing.push("iban_mismatch");
-          if (norm(sBank.bank_holder) && !shareWord(sBank.bank_holder, row.bank_holder)) missing.push("bank_holder_mismatch");
+          if (norm(sBank.bank_holder) && (!shareWord(sBank.bank_holder, row.bank_holder) || !firstNameKept(sBank.bank_holder, null, row.bank_holder))) missing.push("bank_holder_mismatch");   // first name kept (strict, 2026-12-24)
         }
       }
       if (otherHolder) {
