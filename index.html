@@ -1309,7 +1309,7 @@
     <button class="btn gold" type="button" id="btnSystem" hidden style="width:100%;margin-top:6px">⚙ إعدادات النظام والصلاحيات</button>
     <div class="actions" style="margin-top:14px">
       <button class="btn primary" value="save" id="btnKeySave">حفظ</button>
-      <button class="btn" value="cancel">إغلاق</button>
+      <button class="btn" value="cancel" formnovalidate>إغلاق</button>
     </div>
   </form>
 </dialog>
@@ -1321,7 +1321,7 @@
     <div id="sysBody"></div>
     <div class="actions" style="margin-top:14px">
       <button class="btn primary" type="button" id="sysSave">✔ حفظ الإعدادات</button>
-      <button class="btn" value="cancel">إغلاق</button>
+      <button class="btn" value="cancel" formnovalidate>إغلاق</button>
     </div>
   </form>
 </dialog>
@@ -1332,7 +1332,7 @@
     <p id="hrWho" style="margin:0 0 8px;font-weight:700" dir="auto"></p>
     <label>تاريخ المباشرة *<input type="date" id="hrDate" required></label>
     <p class="small" style="margin:8px 0 0">ينتقل الموظف من الاحتياطي إلى السجلات ويأخذ رقم خط سير جديد.</p>
-    <div class="actions" style="margin-top:14px"><button class="btn primary" type="button" id="hrOk">✅ تعيين</button><button class="btn" value="cancel">إلغاء</button></div>
+    <div class="actions" style="margin-top:14px"><button class="btn primary" type="button" id="hrOk">✅ تعيين</button><button class="btn" value="cancel" formnovalidate>إلغاء</button></div>
   </form>
 </dialog>
 
@@ -1356,7 +1356,7 @@
     <p class="small" style="margin:6px 0 0">بعد الإنشاء ينزل ملف Excel فيه الأكواد ورسالة جاهزة ترسلها لكل مستخدم.</p>
     <div class="actions" style="margin-top:14px">
       <button class="btn primary" type="button" id="invCreate">✔ إنشاء وتنزيل Excel</button>
-      <button class="btn" value="cancel">إلغاء</button>
+      <button class="btn" value="cancel" formnovalidate>إلغاء</button>
     </div>
   </form>
 </dialog>
@@ -1369,7 +1369,7 @@
     <p class="small" id="permsNote" style="margin:10px 0 0;color:var(--warn)"></p>
     <div class="actions" style="margin-top:14px">
       <button class="btn primary" type="button" id="permsSave">✔ حفظ الصلاحيات</button>
-      <button class="btn" value="cancel">إلغاء</button>
+      <button class="btn" value="cancel" formnovalidate>إلغاء</button>
     </div>
   </form>
 </dialog>
@@ -1380,7 +1380,7 @@
     <p class="small" id="tgUpSum" style="margin:0 0 8px"></p>
     <div id="tgUpList" class="table-wrap" style="max-height:52vh"></div>
     <div class="row" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
-      <button value="cancel" class="btn">إلغاء</button>
+      <button value="cancel" class="btn" formnovalidate>إلغاء</button>
       <button type="button" class="btn gold" id="tgUpSave">✓ حفظ الأهداف</button>
     </div>
   </form>
@@ -1393,7 +1393,7 @@
     <ol id="geoSteps" style="margin:0 0 14px;padding-inline-start:20px;line-height:1.9"></ol>
     <div class="actions">
       <button class="btn primary" type="button" id="geoTry">📍 فعّل الموقع وحاول مرة ثانية</button>
-      <button class="btn" value="cancel">إلغاء</button>
+      <button class="btn" value="cancel" formnovalidate>إلغاء</button>
     </div>
   </form>
 </dialog>
@@ -5735,7 +5735,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.48";
+const APP_VERSION = "2.49";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
