@@ -1946,6 +1946,7 @@ const EN = {
   "⛔ مرفوض: صاحب هذا الحساب مضاف في النظام لدى موظف آخر (هو نفسه موظف أو احتياطي، أو صاحب حساب لموظف ثاني) — لا ينزل راتبان لنفس الشخص": "⛔ Refused: this account's owner is already in the system for another employee (an employee or reserve, or account owner for another employee) — no two salaries to one person",
   "⛔ هذا الموظف عيّنه مستخدم آخر — الإيقاف للمستخدم اللي عيّنه فقط": "⛔ Another user hired this employee — only the user who hired them can stop them",
   "⛔ ممنوع التعيين: الكفيل في الإقامة من الجهات الممنوعة (شركة النمو والتفوق لحلول التسويق / إسماعيل علي أبو داود)": "⛔ Hiring not allowed: the sponsor on the Iqama is a blocked employer (Al-Numuw wal-Tafawuq Marketing Solutions / Ismail Ali Abu Dawood)",
+  "الكفيل في الإقامة:": "Sponsor on the Iqama:", "⛔ ممنوع التعيين: الكفيل من الجهات الممنوعة": "⛔ Hiring not allowed: blocked sponsor",
   "🔒 بعد الحفظ ممنوع التعديل — المسموح فقط إيقاف الموظف وتحديد تاريخ الإيقاف": "🔒 No edits after saving — you may only stop the employee and set the stop date",
   "🛡 سجل التدقيق (المستخدم والموقع والوقت)": "🛡 Audit log (user, location and time)",
   "⬆ رفع ملف الأهداف": "⬆ Upload targets file",
@@ -3377,6 +3378,20 @@ async function pdfToImage(file) {
   await page.render({ canvasContext: ctx, viewport: vp }).promise;
   return await new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
 }
+// Same list and matching as the server's blockedEmployer() (save/index.ts); the server stays the final check.
+const BLOCKED_SPONSORS = ["شركة النمو والتفوق لحلول التسويق المحدودة", "النمو والتفوق", "اسماعيل علي ابو داود"];
+function blockedSponsor(employer) {
+  const norm = (s) => String(s ?? "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const tight = (s) => norm(s).replace(/^(شركه|مؤسسه)\s+/, "").replace(/\s+/g, "");
+  const e = tight(employer); if (!e) return false;
+  const have = new Set(norm(employer).split(" "));
+  return BLOCKED_SPONSORS.some((b) => {
+    const k = tight(b);
+    if (k && (e.includes(k) || (k.includes(e) && e.length >= 8))) return true;
+    const want = norm(b).split(" ").filter((w) => w.length > 1 && !["شركه", "مؤسسه", "المحدوده", "لحلول"].includes(w));
+    return want.length >= 2 && want.every((w) => have.has(w));
+  });
+}
 const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
 // The three buttons under each photo box: camera (opens the camera at once), gallery, or a PDF file.
 const PICK = { camera: ["image/*", true], gallery: ["image/*", false], pdf: ["application/pdf,.pdf", false] };
@@ -3431,6 +3446,15 @@ async function handlePhoto(kind, file, inp) {
         const what = lost.length ? t("ما قدرنا نقرأ: {x}.", { x: lost.map(f => t(LBL[f])).join("، ") }) : t("الصورة مو واضحة.");
         setStatus(kind, "err", `<b style="color:#b91c1c">⛔ ${what}</b><br><span style="color:#b91c1c">${t("صوّر الوثيقة من جديد بصورة أوضح (إضاءة جيدة، بدون انعكاس، كل الوثيقة داخل الصورة). البيانات تُقرأ من الصورة فقط ولا تُكتب يدوياً.")}</span>`);
         toast(t("⛔ الصورة مو واضحة — ارفع صورة أوضح"));
+        return;
+      }
+      // Owner's rule (2026-12-27): a blocked sponsor on the Iqama is refused at the scan, not only at save (the server still checks at save).
+      if (kind === "id" && blockedSponsor(data.employer)) {
+        delete images[kind]; img.removeAttribute("src"); img.hidden = true;
+        for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
+        showReview(kind, false);
+        setStatus(kind, "err", `<b style="color:#b91c1c">${t("⛔ ممنوع التعيين: الكفيل في الإقامة من الجهات الممنوعة (شركة النمو والتفوق لحلول التسويق / إسماعيل علي أبو داود)")}</b><br><span style="color:#b91c1c">${t("الكفيل في الإقامة:")} ${escapeHtml(data.employer)}</span>`);
+        toast(t("⛔ ممنوع التعيين: الكفيل من الجهات الممنوعة"));
         return;
       }
       // Relaxed (owner 2026-12-23): an unclear photo is kept; what was read is filled in and the rest is typed by hand.
@@ -5735,7 +5759,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.49";
+const APP_VERSION = "2.50";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
