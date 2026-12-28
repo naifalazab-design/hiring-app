@@ -1283,6 +1283,14 @@
       <p class="small" style="margin:0">كل كود يفتح التطبيق على جوال واحد فقط بدون موافقة: المستخدم يكتب اسمه ومنطقته وبياناته، والكود ينربط بجواله ولا يشتغل على جوال ثاني. الدخول ينتهي مع انتهاء الكود.</p>
       <details style="margin-top:8px"><summary class="small">عرض الأكواد</summary><div class="records" id="inviteBox" style="margin-top:8px"></div></details>
     </div>
+    <!-- Owner 2026-12-28: how many linked phones per region (circles; click to filter) and filters -->
+    <div class="rsv-dash" id="devDash"></div>
+    <div class="toolbar rsv-filters">
+      <select id="devFRegion" aria-label="المنطقة"></select>
+      <select id="devFStatus" aria-label="الحالة"></select>
+      <select id="devFRole" aria-label="المستوى"></select>
+      <button class="btn sm" type="button" id="devFClear">✕ مسح الفلاتر</button>
+    </div>
     <div class="records" id="devices"></div>
   </section>
 
@@ -1948,6 +1956,9 @@ const EN = {
   "منتهي {n}": "{n} expired",
   "بدون مدينة": "No city",
   "عليه ملاحظة": "Has a note",
+  "كل المستويات": "All levels",
+  "بانتظار {n}": "{n} waiting",
+  "لا توجد أجهزة بهذه الفلاتر": "No phones match these filters",
   "بدون ملاحظة": "No note",
   "لم يُرسل": "Not sent",
   "ملاحظات {n}": "{n} notes",
@@ -2876,9 +2887,41 @@ function guessStaff(name) {
 const staffOptions = (sel) => `<option value="">${t("👤 اختر الشخص من القائمة")}</option>` + REGIONS.map(([rc]) =>
   `<optgroup label="${regionName(rc)}">${(staffList || []).filter(s => s.region === rc).map(s =>
     `<option value="${s.id}"${s.id === sel ? " selected" : ""}>${escapeHtml(s.name)} — ${escapeHtml(s.job_title)} · ${districtName(s.district)}</option>`).join("")}</optgroup>`).join("");
-function renderDevices(devs) {
+// Owner 2026-12-28: a circle per region with the number of linked (approved) phones, the Kingdom first, and the number
+// waiting under it; a circle click filters by region. Filters: region, status, level. The circles follow status/level
+// filters (approved only when no status is picked) but not the region, so every region stays visible.
+let devCache = [];
+function devDash(devs) {
+  const fR = $("#devFRegion"), fS = $("#devFStatus"), fL = $("#devFRole");
+  const opt = (v, label, sel) => `<option value="${escapeHtml(v)}"${v === sel ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  const reg = fR.value, st = fS.value, lv = fL.value;
+  const roleOf = (d) => d.role === "manager" ? "manager" : "supervisor";
+  fR.innerHTML = opt("", t("كل المناطق"), reg) + REGIONS.map(([rc]) => opt(rc, regionName(rc), reg)).join("") + opt("none", t("بدون منطقة"), reg);
+  fS.innerHTML = opt("", t("كل الحالات"), st) + opt("approved", t("✓ موافق عليه"), st) + opt("pending", t("⏳ بانتظار الموافقة"), st) + opt("rejected", t("⛔ مرفوض"), st);
+  fL.innerHTML = opt("", t("كل المستويات"), lv) + opt("manager", t("★ إدارة"), lv) + opt("supervisor", t("👤 مستخدم عادي"), lv);
+  const regOk = (d) => !fR.value || (fR.value === "none" ? !d.region : d.region === fR.value);
+  const pass = (d, skipReg) => (skipReg || regOk(d)) && (!fS.value || d.status === fS.value) && (!fL.value || roleOf(d) === fL.value);
+  const base = devs.filter(d => pass(d, true) && (fS.value || d.status === "approved"));
+  const waiting = (xs) => devs.filter(d => d.status === "pending" && xs(d)).length;
+  const circle = (rc, label, inR) => { const xs = base.filter(inR), w = fS.value ? 0 : waiting(inR);
+    return `<button type="button" class="rsv-c${rc ? "" : " all"}${(fR.value || "") === rc ? " on" : ""}" data-rc="${rc}" title="${escapeHtml(label)}: ${xs.length}">
+      <b>${xs.length}</b><span>${escapeHtml(label)}</span>${w ? `<small>${t("بانتظار {n}", { n: w })}</small>` : ""}</button>`; };
+  const noReg = base.some(d => !d.region);
+  $("#devDash").innerHTML = `<div class="rsv-row">${circle("", t("المملكة"), () => true)
+    + REGIONS.map(([rc]) => circle(rc, regionName(rc), (d) => d.region === rc)).join("")
+    + (noReg ? circle("none", t("بدون منطقة"), (d) => !d.region) : "")}</div>`;
+  $("#devDash").querySelectorAll("[data-rc]").forEach(b => b.onclick = () => {
+    fR.value = b.dataset.rc && fR.value !== b.dataset.rc ? b.dataset.rc : ""; renderDevices(devCache); });
+  return pass;
+}
+["#devFRegion", "#devFStatus", "#devFRole"].forEach(s => $(s).addEventListener("change", () => renderDevices(devCache)));
+$("#devFClear").onclick = () => { ["#devFRegion", "#devFStatus", "#devFRole"].forEach(s => $(s).value = ""); renderDevices(devCache); };
+function renderDevices(all) {
   const box = $("#devices");
-  if (!devs.length) { box.innerHTML = `<div class="empty">${t("لا توجد طلبات بعد")}</div>`; return; }
+  devCache = all;
+  if (!all.length) { $("#devDash").innerHTML = ""; box.innerHTML = `<div class="empty">${t("لا توجد طلبات بعد")}</div>`; return; }
+  const pass = devDash(all), devs = all.filter(d => pass(d));
+  if (!devs.length) { box.innerHTML = `<div class="empty">${t("لا توجد أجهزة بهذه الفلاتر")}</div>`; return; }
   const order = { pending: 0, approved: 1, rejected: 2 };
   const label = { pending: ["⏳ بانتظار الموافقة", "warn"], approved: ["✓ موافق عليه", "ok"], rejected: ["⛔ مرفوض", "off"] };
   const roleOf = (d) => d.role === "manager" ? "manager" : "supervisor";
@@ -5904,7 +5947,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.54";
+const APP_VERSION = "2.55";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
