@@ -234,6 +234,17 @@
   .tgt .bar-track { display: inline-block; width: 90px; vertical-align: middle; }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .toolbar input { flex: 1; min-width: 180px; margin: 0; background: #fff; }
+  .rsv-dash { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 4px 0 12px; }
+  .rsv-c { width: 104px; height: 104px; border-radius: 50%; border: 3px solid #e6c619; background: var(--card); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer; font: inherit; color: inherit; box-shadow: 0 10px 20px -14px rgba(20,32,58,.45); padding: 0; }
+  .rsv-c b { font-size: 28px; line-height: 1.1; }
+  .rsv-c span { font-size: 13px; color: var(--muted); }
+  .rsv-c.all { background: #18213b; border-color: #18213b; color: #f0d9a6; }
+  .rsv-c.all span { color: #f0d9a6; }
+  .rsv-c.on { outline: 3px solid #2b3d6b; outline-offset: 3px; }
+  .rsv-c small { font-size: 11px; color: #b4232a; }
+  .rsv-c.all small { color: #ffb3b3; }
+  .rsv-filters select { margin: 0; min-width: 130px; flex: 1; }
   .empty { text-align: center; color: var(--muted); padding: 40px 0; background: var(--card); border: 1px dashed var(--line); border-radius: 16px; }
   body[data-role="supervisor"] .mgr-only { display: none !important; }
   .install-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
@@ -1232,6 +1243,15 @@
   <section id="tab-reserve" hidden>
     <h3 class="section-title">الاحتياطي (<span id="reserveCount2">0</span>)</h3>
     <p class="small" style="margin:0 0 10px">أشخاص جاهزون بكل بياناتهم ومستنداتهم. عند الحاجة اضغط «✅ تعيين» واختر تاريخ المباشرة، فينتقل للسجلات ويأخذ رقم خط سير.</p>
+    <!-- Owner 2026-12-28: a count by region at the top (click a circle to filter) and optional filters -->
+    <div class="rsv-dash" id="reserveDash"></div>
+    <div class="toolbar rsv-filters">
+      <select id="rsvFRegion" aria-label="المنطقة"></select>
+      <select id="rsvFCity" aria-label="المدينة"></select>
+      <select id="rsvFSup" aria-label="المشرف"></select>
+      <select id="rsvFValid" aria-label="الصلاحية"></select>
+      <button class="btn sm" type="button" id="rsvFClear">✕ مسح الفلاتر</button>
+    </div>
     <div class="toolbar">
       <input type="text" id="reserveSearch" placeholder="بحث بالاسم أو رقم الهوية…">
       <button class="btn sm" type="button" id="btnReserveReload">↻ تحديث</button>
@@ -1549,6 +1569,7 @@ const EN = {
   "معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها في الاستديو.": "The seasonal employee info (image) with the Iqama no., mobile and start date — save it to your photos.",
   "معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها مدة العمل وعدد الأيام — احفظها في الاستديو.": "The seasonal employee info after the stop (image) with the service period and days — save it to your photos.",
   "صورة المعلومات — احفظها في الاستديو.": "The info image — save it to your photos.",
+  "كل المناطق": "All regions",
   "كل المدن": "All cities",
   "👤 تغيير المشرف": "👤 Change supervisor", "المشرف:": "Supervisor:", "المشرف الحالي:": "Current supervisor:", "لا يوجد مشرفين في هذه المنطقة": "No supervisors in this region", "✓ تم تغيير المشرف إلى {name}": "✓ Supervisor changed to {name}",
   "👤 تغيير المشرف (باشر مع)": "👤 Change supervisor (started with)", "✏️ تصحيح": "✏️ Correct", "✏️ تعديل": "✏️ Edit", "⛔ الحساب البنكي باسم {h} وليس باسم الموظف — لا يمكن الحفظ. ارفع حساباً بنكياً باسم الموظف نفسه": "⛔ The bank account is in the name of {h}, not the employee — it cannot be saved. Upload a bank account in the employee's own name", "⛔ الحساب البنكي ليس باسم الموظف — لا يُقبل حساب باسم شخص آخر. ارفع حساباً بنكياً باسم الموظف نفسه": "⛔ The bank account is not in the employee's name — another person's account is not accepted. Upload an account in the employee's own name", "البطاقة البنكية / الآيبان": "bank card / IBAN", "إقامة / هوية صاحب الحساب": "the account owner's Iqama / ID", "الهوية / الإقامة": "ID / Iqama", "بطاقة / حساب بنكي": "a bank card / account", "هوية / إقامة": "an ID / Iqama", "ليست هوية ولا حساب بنكي": "neither an ID nor a bank document", "ارفعها في خانة «البطاقة البنكية / الآيبان».": "Upload it in the bank card / IBAN box.", "ارفعها في خانة «الهوية / الإقامة».": "Upload it in the ID / Iqama box.", "صورة خاطئة: هذه {seen} وليست {box}.": "Wrong photo: this is {seen}, not {box}.", "ارفع هنا الوثيقة الصحيحة.": "Upload the right document here.", "⛔ صورة خاطئة — ارفعها في خانتها الصحيحة": "⛔ Wrong photo — upload it in its own box", "الموظف موقوف — لا يمكن التعديل عليه. لإعادته عيّنه من جديد بنفس رقم الهوية (من اليوم التالي لتاريخ الإيقاف)": "This employee is stopped and can no longer be changed. To bring them back, enter a new hire with the same ID (from the day after the stop date)", "✏️ تعديل بيانات الموظف": "✏️ Edit employee details", "حفظ التعديل": "Save changes", "✓ تم حفظ التعديل": "✓ Changes saved", "المشرف (باشر مع)": "Supervisor (started with)", "يأخذ البديل نفس رقم خط السير {r}. أدخل كل بيانات البديل ومستنداته (الهوية، البنك، الصور) — لا تُنقل أي بيانات من الموظف المستبدَل.": "The replacement keeps route no. {r}. Enter all of the replacement's own details and documents (ID, bank, photos) — nothing is copied from the replaced employee.", "بيانات البديل (الهوية / الآيبان / الجوال) نفس بيانات الموظف المستبدَل — أدخل بيانات البديل نفسه": "The replacement's ID / IBAN / mobile match the replaced employee — enter the replacement's own details", "انتهت مهلة الاستبدال (5 أيام من تاريخ المباشرة) — استخدم «إيقاف الموظف»": "The replacement period (5 days from the start date) has ended — use Stop employee", "✏️ تصحيح بيانات الموظف": "✏️ Correct employee details", "لتصحيح إدخال خاطئ: يظهر التعديل باللون الأصفر في ملف RRs والإيميل اليومي مع اسم حسابك.": "To correct a wrong entry: the change shows in yellow in the RRs file and the daily e-mail, with your account name.", "رقم جوال الموظف": "Employee mobile", "تاريخ الإيقاف (الفصل)": "Stop date (termination)", "حفظ التصحيح": "Save correction", "إلغاء الإيقاف للمالك فقط.": "Only the owner can undo a stop.", "إضافة تاريخ إيقاف هنا تُسجّل فصلاً للموظف (باللون الأحمر في الملف).": "Adding a stop date here records a termination (red in the file).", "لا يوجد تغيير": "No change", "سيتم تسجيل فصل الموظف بتاريخ {d}. متأكد؟": "This records the employee as terminated on {d}. Are you sure?", "✓ تم حفظ التصحيح": "✓ Correction saved", "المشرف الجديد": "New supervisor", "حفظ التغيير": "Save change",
@@ -1904,6 +1925,15 @@ const EN = {
   "يُحفظ في الاحتياطي بدون تاريخ مباشرة ولا رقم خط سير": "Saved in the reserve with no start date and no route number",
   "💾 حفظ في الاحتياطي": "💾 Save to reserve",
   "لا يوجد احتياطي بعد": "No reserves yet",
+  "لا يوجد احتياطي بهذه الفلاتر": "No reserves match these filters",
+  "✕ مسح الفلاتر": "✕ Clear filters",
+  "كل المدن": "All cities",
+  "كل المشرفين": "All supervisors",
+  "كل الحالات": "All statuses",
+  "صالح": "Valid",
+  "منتهي الصلاحية": "Expired",
+  "منتهي {n}": "{n} expired",
+  "الكل": "All",
   "صالح {n} يوم": "Valid {n} days",
   "⛔ انتهت صلاحيته — أدخله من جديد": "⛔ Expired — enter again",
   "أُضيف:": "Added:",
@@ -3595,12 +3625,44 @@ async function loadReserves() {
 }
 // The last known count shows at once when the app opens (not 0), then the server's count replaces it.
 { const n = localStorage.getItem("reserveCountLast"); if (/^\d+$/.test(n || "")) $("#reserveCount").textContent = $("#reserveCount2").textContent = n; }
+// Owner 2026-12-28: circles with the reserve count by region at the top of the page, and optional filters.
+// The selects keep their value across reloads; a circle click sets the region filter (click again to clear).
+function renderReserveFilters() {
+  const left = (r) => 30 - Math.floor((Date.now() - Date.parse(r.created_at)) / 864e5);
+  const fR = $("#rsvFRegion"), fC = $("#rsvFCity"), fS = $("#rsvFSup"), fV = $("#rsvFValid");
+  const opt = (v, label, sel) => `<option value="${escapeHtml(v)}"${v === sel ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  const reg = fR.value, city = fC.value, sup = fS.value, val = fV.value;
+  const regs = REGIONS.filter(([rc]) => reserves.some(r => r.region === rc));
+  fR.innerHTML = opt("", t("كل المناطق"), reg) + regs.map(([rc]) => opt(rc, regionName(rc), reg)).join("");
+  const inReg = reserves.filter(r => !fR.value || r.region === fR.value);
+  const cities = [...new Set(inReg.map(r => r.district).filter(Boolean))].sort((a, b) => (districtName(a) || a).localeCompare(districtName(b) || b, "ar"));
+  fC.innerHTML = opt("", t("كل المدن"), city) + cities.map(c => opt(c, districtName(c) || c, city)).join("");
+  const sups = [...new Set(inReg.map(r => (r.started_with || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  fS.innerHTML = opt("", t("كل المشرفين"), sup) + sups.map(s => opt(s, s, sup)).join("");
+  fV.innerHTML = opt("", t("كل الحالات"), val) + opt("valid", t("صالح"), val) + opt("expired", t("منتهي الصلاحية"), val) + opt("dup", t("مكرر — للمراجعة"), val);
+  const pass = (r, skipReg) => (skipReg || !fR.value || r.region === fR.value) && (!fC.value || r.district === fC.value)
+    && (!fS.value || (r.started_with || "").trim() === fS.value)
+    && (!fV.value || (fV.value === "valid" ? left(r) > 0 : fV.value === "expired" ? left(r) <= 0 : !!r.dup_review));
+  // The circles count the other filters (city, supervisor, status) but not the region, so every region stays visible.
+  const base = reserves.filter(r => pass(r, true));
+  const exp = (xs) => xs.filter(r => left(r) <= 0).length;
+  const circle = (rc, label, xs) => `<button type="button" class="rsv-c${rc ? "" : " all"}${(fR.value || "") === rc ? " on" : ""}" data-rc="${rc}" title="${escapeHtml(label)}: ${xs.length}">
+      <b>${xs.length}</b><span>${escapeHtml(label)}</span>${exp(xs) ? `<small>${t("منتهي {n}", { n: exp(xs) })}</small>` : ""}</button>`;
+  $("#reserveDash").innerHTML = circle("", regs.length > 1 ? t("المملكة") : t("الكل"), base)
+    + (regs.length > 1 ? regs.map(([rc]) => circle(rc, regionName(rc), base.filter(r => r.region === rc))).join("") : "");
+  $("#reserveDash").querySelectorAll("[data-rc]").forEach(b => b.onclick = () => {
+    fR.value = b.dataset.rc && fR.value !== b.dataset.rc ? b.dataset.rc : ""; fC.value = ""; renderReserves(); });
+  return pass;
+}
+["#rsvFRegion", "#rsvFCity", "#rsvFSup", "#rsvFValid"].forEach(s => $(s).onchange = () => { if (s === "#rsvFRegion") $("#rsvFCity").value = ""; renderReserves(); });
+$("#rsvFClear").onclick = () => { ["#rsvFRegion", "#rsvFCity", "#rsvFSup", "#rsvFValid"].forEach(s => $(s).value = ""); $("#reserveSearch").value = ""; renderReserves(); };
 function renderReserves() {
   const q = $("#reserveSearch").value.trim().toLowerCase();
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
-  const list = reserves.filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.phone].join(" ").toLowerCase().includes(q));
+  const pass = renderReserveFilters();
+  const list = reserves.filter(r => pass(r) && (!q || [r.name_ar, r.name_en, r.id_number, r.phone].join(" ").toLowerCase().includes(q)));
   const box = $("#reserveList");
-  if (!list.length) { box.innerHTML = `<div class="empty">${t("لا يوجد احتياطي بعد")}</div>`; return; }
+  if (!list.length) { box.innerHTML = `<div class="empty">${t(reserves.length ? "لا يوجد احتياطي بهذه الفلاتر" : "لا يوجد احتياطي بعد")}</div>`; return; }
   // Owner's rule (2026-12-22): a reserve is valid for 30 days, then it must be entered again with fresh photos.
   const left = (r) => 30 - Math.floor((Date.now() - Date.parse(r.created_at)) / 864e5);
   box.innerHTML = list.map(r => `
@@ -5771,7 +5833,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.51";
+const APP_VERSION = "2.52";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
