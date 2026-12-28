@@ -1377,6 +1377,26 @@
   </form>
 </dialog>
 
+<!-- Owner 2026-12-28: cancel a reserve, with a reason; the person's data is withdrawn -->
+<dialog id="dlgCancelReserve">
+  <form method="dialog">
+    <h3>✕ إلغاء من الاحتياطي</h3>
+    <p id="crWho" style="margin:0 0 8px;font-weight:700" dir="auto"></p>
+    <label>سبب الإلغاء *<select id="crReason">
+      <option value="">اختر السبب</option>
+      <option>اعتذر عن العمل</option>
+      <option>لم يرد / لا يمكن التواصل معه</option>
+      <option>وجد عملاً آخر</option>
+      <option>بيانات غير صحيحة</option>
+      <option>مكرر</option>
+      <option value="other">سبب آخر</option>
+    </select></label>
+    <label id="crOtherBox" hidden>اكتب السبب *<input type="text" id="crOther" maxlength="150"></label>
+    <p class="small" style="margin:8px 0 0">يختفي من قائمة الاحتياطي، وتُحذف صوره وبياناته الشخصية (الهوية، الآيبان، الجوال). يبقى اسمه وسبب الإلغاء فقط.</p>
+    <div class="actions" style="margin-top:14px"><button class="btn danger" type="button" id="crOk">✕ تأكيد الإلغاء</button><button class="btn" value="cancel" formnovalidate>رجوع</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlgReject" class="reject">
   <form method="dialog">
     <h3>⛔ مرفوض — لا يمكن الحفظ</h3>
@@ -1956,6 +1976,22 @@ const EN = {
   "منتهي {n}": "{n} expired",
   "بدون مدينة": "No city",
   "عليه ملاحظة": "Has a note",
+  "إلغاء": "Cancel",
+  "اختر سبب الإلغاء": "Choose a reason for cancelling",
+  "✓ تم إلغاء {name} من الاحتياطي": "✓ {name} removed from the reserve",
+  "✕ إلغاء من الاحتياطي": "✕ Cancel from the reserve",
+  "سبب الإلغاء *": "Reason *",
+  "اختر السبب": "Choose a reason",
+  "اعتذر عن العمل": "Declined the job",
+  "لم يرد / لا يمكن التواصل معه": "No answer / can't be reached",
+  "وجد عملاً آخر": "Found another job",
+  "بيانات غير صحيحة": "Wrong details",
+  "مكرر": "Duplicate",
+  "سبب آخر": "Other reason",
+  "اكتب السبب *": "Write the reason *",
+  "يختفي من قائمة الاحتياطي، وتُحذف صوره وبياناته الشخصية (الهوية، الآيبان، الجوال). يبقى اسمه وسبب الإلغاء فقط.": "Leaves the reserve list; the photos and personal details (ID, IBAN, mobile) are deleted. Only the name and the reason stay.",
+  "✕ تأكيد الإلغاء": "✕ Confirm cancel",
+  "رجوع": "Back",
   "كل المستويات": "All levels",
   "بانتظار {n}": "{n} waiting",
   "لا توجد أجهزة بهذه الفلاتر": "No phones match these filters",
@@ -2104,7 +2140,6 @@ const EN = {
   "المطلوب حسب الخطة": "Required by the plan",
   "تأكيد": "Confirm",
   "تأكيد الإجراء": "Confirm action",
-  "رجوع": "Back",
   "مكرر — للمراجعة": "Duplicate — review",
   "نفس الشخص مسجّل مرتين في الاحتياطي — راجع وأبقِ الصحيح": "The same person is in the reserve twice — review and keep the right one",
 };
@@ -2901,7 +2936,9 @@ function devDash(devs) {
   fL.innerHTML = opt("", t("كل المستويات"), lv) + opt("manager", t("★ إدارة"), lv) + opt("supervisor", t("👤 مستخدم عادي"), lv);
   const regOk = (d) => !fR.value || (fR.value === "none" ? !d.region : d.region === fR.value);
   const pass = (d, skipReg) => (skipReg || regOk(d)) && (!fS.value || d.status === fS.value) && (!fL.value || roleOf(d) === fL.value);
-  const base = devs.filter(d => pass(d, true) && (fS.value || d.status === "approved"));
+  // Owner 2026-12-28: the circles count the linked phones that work now: approved, and not on an expired activation code.
+  const live = (d) => d.status === "approved" && !(d.expires_at && Date.parse(d.expires_at) < Date.now());
+  const base = devs.filter(d => pass(d, true) && (fS.value ? true : live(d)));
   const waiting = (xs) => devs.filter(d => d.status === "pending" && xs(d)).length;
   const circle = (rc, label, inR) => { const xs = base.filter(inR), w = fS.value ? 0 : waiting(inR);
     return `<button type="button" class="rsv-c${rc ? "" : " all"}${(fR.value || "") === rc ? " on" : ""}" data-rc="${rc}" title="${escapeHtml(label)}: ${xs.length}">
@@ -3752,10 +3789,37 @@ function renderReserves() {
           <span>🗓 ${t("أُضيف:")} ${escapeHtml((r.created_at || "").slice(0, 10))}</span>
         </div>
       </div>
-      <div class="actions">${left(r) > 0 ? `<button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button>` : ""}</div>
+      <div class="actions">${left(r) > 0 ? `<button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button>` : ""}<button class="btn sm danger" type="button" data-rcancel="${escapeHtml(r.id)}">✕ ${t("إلغاء")}</button></div>
     </div>`).join("");
   box.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => hireReserveUI(b.dataset.hire));
+  box.querySelectorAll("[data-rcancel]").forEach(b => b.onclick = () => cancelReserveUI(b.dataset.rcancel));
 }
+// Owner 2026-12-28: every user can cancel a reserve they see, with a reason. It leaves the list at once.
+let crId = null;
+function cancelReserveUI(id) {
+  const r = reserves.find(x => x.id === id); if (!r) return;
+  crId = id;
+  $("#crWho").textContent = r.name_ar || r.name_en || "";
+  $("#crReason").value = r.dup_review ? "مكرر" : ""; $("#crOther").value = ""; $("#crOtherBox").hidden = true;
+  $("#dlgCancelReserve").showModal();
+}
+$("#crReason").onchange = () => { $("#crOtherBox").hidden = $("#crReason").value !== "other"; };
+$("#crOk").onclick = async () => {
+  const sel = $("#crReason").value, reason = sel === "other" ? $("#crOther").value.trim() : sel;
+  if (!reason || reason.length < 2) return toast(t("اختر سبب الإلغاء"));
+  $("#crOk").disabled = true;
+  try {
+    await callFunction("save", { action: "cancel_reserve", id: crId, reason });
+    $("#dlgCancelReserve").close();
+    const r = reserves.find(x => x.id === crId);
+    reserves = reserves.filter(x => x.id !== crId); renderReserves();
+    toast(t("✓ تم إلغاء {name} من الاحتياطي", { name: r ? r.name_ar || r.name_en || "" : "" }));
+    loadReserves();
+  } catch (e) {
+    $("#dlgCancelReserve").close();
+    showReject(e.code ? rejectReasons({ ok: false, code: e.code, message: e.message, data: e.data }) : [e.message]);
+  } finally { $("#crOk").disabled = false; }
+};
 $("#reserveSearch").oninput = renderReserves;
 $("#btnReserveReload").onclick = loadReserves;
 let hrId = null;
@@ -5947,7 +6011,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.55";
+const APP_VERSION = "2.56";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

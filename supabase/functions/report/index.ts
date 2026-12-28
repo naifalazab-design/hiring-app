@@ -127,8 +127,8 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
   // the ID Number green for a reserve entered in the last 24 hours.
   if (rsv.length) {
     const wr = wb.addWorksheet("Reserves", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }], properties: { tabColor: { argb: "FFE6C619" } } });
-    const HR = H.slice(0, 23).concat(["Entered On"]);
-    wr.columns = ws.columns.map((c: any) => ({ width: c.width }));
+    const HR = H.slice(0, 23).concat(["Entered On", "Cancelled On", "Cancel Reason"]);
+    wr.columns = [...ws.columns.slice(0, 24).map((c: any) => ({ width: c.width })), { width: 14 }, { width: 30 }];
     const hr = wr.getRow(1); hr.values = HR; hr.height = 32;
     hr.eachCell((c: any, col: number) => {
       const bank = col >= 18 && col <= 23;
@@ -139,11 +139,11 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
     });
     for (const r of [...rsv].sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))) {
       const s = spv[r.staff_id] ?? { name: r.started_with || r.supervisor || "", phone: "" };
-      const row = wr.addRow([String(r.id_number || ""), "", "", r.name_en || "", r.name_ar || "", "Reserve", null, null, toEn(r.nationality, NATION), String(r.phone || ""),
+      const row = wr.addRow([String(r.id_number || ""), "", "", r.name_en || "", r.name_ar || "", r.cancelled_at ? "Cancelled" : "Reserve", null, null, toEn(r.nationality, NATION), String(r.phone || ""),
         REGIONS.find((x) => x[0] === r.region)?.[2] ?? "", CITY[r.district] ?? "", r.started_with || s.name, String(s.phone || ""), r.baladiya_card || "", r.baladiya_status || "",
         r.job_title || "", r.bank_holder || "", r.iban || "", toEn(r.bank_name, BANKS),
         String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
-        r.bank_holder ? (other(r) ? "No" : "Yes") : "", D0(saDate(r.created_at))]);
+        r.bank_holder ? (other(r) ? "No" : "Yes") : "", D0(saDate(r.created_at)), r.cancelled_at ? D0(saDate(r.cancelled_at)) : null, r.cancel_reason || ""]);
       row.height = 20;
       for (let c = 1; c <= HR.length; c++) {
         const cell = row.getCell(c);
@@ -151,7 +151,9 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
         cell.alignment = { vertical: "middle", horizontal: c === 23 || c === 6 ? "center" : undefined };
         cell.font = { name: "Calibri", size: 11, bold: false, italic: false, strike: false, color: { argb: "FF000000" } };
         if (c === 1 && isNew(r)) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREEN } };
-        if (c === 24) cell.numFmt = "dd/mm/yyyy";
+        if (c === 24 || c === 25) cell.numFmt = "dd/mm/yyyy";
+        if (c === 6 && r.cancelled_at) cell.font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
+        if (c === 1 && r.cancelled_at && Date.parse(r.cancelled_at) >= Date.now() - 24 * 3600e3) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: RED } };
         if ([1, 10, 14, 19, 21].includes(c)) cell.numFmt = "@";
       }
       if (row.getCell(23).value === "No") row.getCell(23).font = { name: "Calibri", size: 11, bold: true, strike: false, color: { argb: "FFB91C1C" } };
@@ -233,10 +235,11 @@ Deno.serve(async (req) => {
     // region has hires OR reserves, and the file gets a Reserves sheet. Nothing at all = no e-mail.
     let rsvAll: Emp[] = [];
     if (!demo) {
-      const { data: rv, error: eR } = await db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,region,district,started_with,supervisor,staff_id,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,holder_id_number,holder_name,bank_holder_differs,created_at")
+      const { data: rv, error: eR } = await db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,region,district,started_with,supervisor,staff_id,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,holder_id_number,holder_name,bank_holder_differs,created_at,cancelled_at,cancel_reason")
         .is("hired_at", null).gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString());
       if (eR) throw eR;
-      rsvAll = rv ?? [];
+      // Owner 2026-12-28: cancelled reserves stay in the file (status Cancelled, with the reason), with no personal data.
+      rsvAll = (rv ?? []).filter((r) => !r.cancelled_at || Date.parse(r.cancelled_at) >= Date.now() - 30 * 864e5);
     }
     const ids = [...new Set([...(all ?? []), ...rsvAll].map((e) => e.staff_id).filter(Boolean))] as string[];
     const spv: Record<string, { name: string; phone: string | null }> = {};

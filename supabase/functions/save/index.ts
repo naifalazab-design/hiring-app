@@ -332,7 +332,7 @@ async function projectStart(region: string, district: string | null) {
 // Owner's rule (2026-12-22): the limit is per user (phone), not per city.
 async function reserveCapHit(region: string, district: string | null, deviceId: string) {
   if (saDay() < (await projectStart(region, district))) return null;
-  const { count, error } = await db.from("reserves").select("id", { count: "exact", head: true }).is("hired_at", null).gte("created_at", reserveCutoff()).eq("device_id", deviceId);
+  const { count, error } = await db.from("reserves").select("id", { count: "exact", head: true }).is("hired_at", null).is("cancelled_at", null).gte("created_at", reserveCutoff()).eq("device_id", deviceId);
   if (error) throw error;
   return (count ?? 0) >= RESERVE_MAX ? count : null;
 }
@@ -394,7 +394,7 @@ function reserveScope(q: any, who: Who) {
 async function listReserves(who: Who) {
   // Expired reserves (older than 30 days) are shown for 7 more days, marked, so the user knows to enter them again.
   const q = db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,bank_name,region,district,started_with,supervisor,created_at,job_title,flags")
-    .is("hired_at", null).gte("created_at", new Date(Date.now() - (RESERVE_DAYS + 7) * 864e5).toISOString()).order("created_at", { ascending: false });
+    .is("hired_at", null).is("cancelled_at", null).gte("created_at", new Date(Date.now() - (RESERVE_DAYS + 7) * 864e5).toISOString()).order("created_at", { ascending: false });
   const { data, error } = await reserveScope(q, who);
   if (error) throw error;
   const list = (data ?? []).map(({ flags, ...r }: Record<string, any>) => ({ ...r, dup_review: !!flags?.dup_review }));   // owner 2026-12-25: both copies kept, flagged
@@ -404,7 +404,7 @@ async function listReserves(who: Who) {
 async function exportReserves(who: Who) {
   if (who.device && !(who.device.role === "manager" && permsOf(who.device, await loadCfg()).export)) return json({ ok: false, error: "no_permission" });
   const q = db.from("reserves").select("id,name_ar,name_en,id_number,nationality,phone,region,district,started_with,supervisor,staff_id,device_id,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,holder_id_number,holder_name,bank_holder_differs,created_at")
-    .is("hired_at", null).gte("created_at", reserveCutoff()).order("created_at", { ascending: false });
+    .is("hired_at", null).is("cancelled_at", null).gte("created_at", reserveCutoff()).order("created_at", { ascending: false });
   const { data, error } = await reserveScope(q, who);
   if (error) throw error;
   const ids = [...new Set((data ?? []).map((r) => r.device_id).filter(Boolean))] as string[];
@@ -421,7 +421,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   const start = body.start_date as string;
   const { data: r, error: e0 } = await reserveScope(db.from("reserves").select("*").eq("id", body.id), who).maybeSingle();
   if (e0) throw e0;
-  if (!r) return json({ ok: false, error: "not_found" });
+  if (!r || r.cancelled_at) return json({ ok: false, error: "not_found" });
   if (r.hired_at) {
     // The same person sending the same hire twice (double tap, lost reply) gets the first result (2026-12-25).
     if (r.hired_by === who.actor && r.hired_employee_id) {
@@ -501,6 +501,51 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   return json({ ok: true, route_no: saved.route_no, emp_code: saved.emp_code, name: r.name_ar || r.name_en });
 }
 
+// Owner 2026-12-28: any user may cancel a reserve they can see (their own; management their region), with a reason.
+// The person's data is withdrawn: the photos are deleted and every personal field is emptied. Only the name, the place,
+// who entered it and when, and the reason stay, so the cancellation can still be seen. Rows are never deleted.
+const RESERVE_WIPE = ["id_number", "doc_type", "nationality", "occupation", "birth_date", "id_expiry", "employer", "religion", "issue_place", "issue_date",
+  "bank_holder", "bank_name", "account_number", "iban", "phone", "location", "notes", "id_image_path", "bank_image_path", "holder_id_image_path",
+  "holder_name", "holder_id_number", "geo_lat", "geo_lng", "geo_accuracy", "geo_at", "baladiya_card", "baladiya_status"];
+async function cancelReserve(who: Who, body: Record<string, any>) {
+  const reason = String(body.reason ?? "").trim().slice(0, 200);
+  if (!UUID.test(body.id ?? "") || reason.length < 2) return json({ ok: false, error: "bad_request" });
+  const { data: r, error: e0 } = await reserveScope(db.from("reserves").select("id,id_number,hired_at,cancelled_at,id_image_path,bank_image_path,holder_id_image_path").eq("id", body.id), who).maybeSingle();
+  if (e0) throw e0;
+  if (!r) return json({ ok: false, error: "not_found" });
+  if (r.cancelled_at) return json({ ok: true, repeat: true });
+  if (r.hired_at) return json({ ok: false, error: "reserve_hired" });
+  let files = [r.id_image_path, r.bank_image_path, r.holder_id_image_path].filter(Boolean) as string[];
+  // A photo still used by another row (a hire or another reserve) is kept; only this person's own files go.
+  for (const col of ["id_image_path", "bank_image_path", "holder_id_image_path"]) {
+    if (!files.length) break;
+    const [e1, r1] = await Promise.all([
+      db.from("employees").select(col).in(col, files),
+      db.from("reserves").select(col).in(col, files).neq("id", r.id),
+    ]);
+    const used = new Set([...(e1.data ?? []), ...(r1.data ?? [])].map((x: Record<string, any>) => x[col]));
+    if (e1.error || r1.error) files = []; else files = files.filter((p) => !used.has(p));
+  }
+  if (files.length) {
+    const { error: eS } = await db.storage.from("onboarding").remove(files);
+    if (eS) console.warn("reserve photos not removed", eS.message);
+  }
+  const now = new Date().toISOString();
+  const wipe: Record<string, unknown> = Object.fromEntries(RESERVE_WIPE.map((k) => [k, null]));
+  const { error } = await db.from("reserves").update({ ...wipe, bank_holder_differs: false, flags: {}, cancelled_at: now, cancel_reason: reason, cancelled_by: who.actor, updated_at: now, updated_by: who.actor })
+    .eq("id", r.id).is("hired_at", null).is("cancelled_at", null);
+  if (error) throw error;
+  // A copy of the same person flagged "duplicate - review" is no longer a duplicate once the other one is cancelled.
+  if (r.id_number) {
+    const { data: twins } = await db.from("reserves").select("id,flags").eq("id_number", r.id_number).is("cancelled_at", null).neq("id", r.id);
+    for (const tw of twins ?? []) if (tw.flags?.dup_review) {
+      const { dup_review: _d, ...rest } = tw.flags;
+      await db.from("reserves").update({ flags: rest }).eq("id", tw.id);
+    }
+  }
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -512,6 +557,7 @@ Deno.serve(async (req) => {
     if (!who) return json({ ok: false, error: "unauthorized" });
     if (body.action === "reserves") return await listReserves(who);
     if (body.action === "hire_reserve") return await hireReserve(who, body);
+    if (body.action === "cancel_reserve") return await cancelReserve(who, body);
     if (body.action === "reserves_export") return await exportReserves(who);
     if (body.action === "stop") return await stopHire(who, body);
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
