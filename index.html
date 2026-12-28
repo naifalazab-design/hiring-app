@@ -1603,7 +1603,7 @@ const EN = {
   "صورة الإقامة / الهوية": "Iqama / ID photo", "صورة الحساب البنكي (الآيبان)": "Bank account (IBAN) photo",
   "الروابط صالحة لمدة 10 دقائق. لا تُرسل للموظف.": "Links are valid for 10 minutes. Never sent to the employee.",
   "لم يُعثر على هذا الموظف في النظام": "This employee wasn't found in the system",
-  "المعلومات": "Info", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
+  "المعلومات": "Info", "معاينة": "Preview", "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2.": "⛔ The ID number does not fit the nationality: numbers starting with 1 are for Saudis only; an Iqama starts with 2.", "غالباً الرقم انقرأ غلط — صوّر الهوية / الإقامة من جديد بصورة أوضح.": "The number was probably misread — take a clearer photo of the ID / Iqama.", "⛔ رقم الهوية لا يطابق الجنسية — صوّر من جديد": "⛔ ID number does not fit the nationality — take the photo again", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
   "تعذر تجهيز معلومات الموظف الموسمي": "Couldn't prepare the seasonal employee info",
   "✓ تم الحفظ — معلومات الموظف الموسمي": "✓ Saved — seasonal employee info",
   "⛔ تم الإيقاف — احفظ معلومات الموظف": "⛔ Stopped — save the employee info",
@@ -3508,6 +3508,14 @@ async function pdfToImage(file) {
 }
 // Same list and matching as the server's blockedEmployer() (save/index.ts); the server stays the final check.
 const BLOCKED_SPONSORS = ["شركة النمو والتفوق لحلول التسويق المحدودة", "النمو والتفوق", "اسماعيل علي ابو داود"];
+// Owner 2026-12-28: 1… = Saudi ID (Saudis only), 2… = Iqama (non-Saudis). Same rule in the server (save).
+function idNatClash(id, nat) {
+  const n = String(id ?? "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
+  const s = String(nat ?? "").trim();
+  if (n.length !== 10 || !s) return false;
+  const saudi = /سعود|saudi/i.test(s);
+  return (n[0] === "1" && !saudi) || (n[0] === "2" && saudi);
+}
 function blockedSponsor(employer) {
   const norm = (s) => String(s ?? "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const tight = (s) => norm(s).replace(/^(شركه|مؤسسه)\s+/, "").replace(/\s+/g, "");
@@ -3583,6 +3591,16 @@ async function handlePhoto(kind, file, inp) {
         showReview(kind, false);
         setStatus(kind, "err", `<b style="color:#b91c1c">${t("⛔ ممنوع التعيين: الكفيل في الإقامة من الجهات الممنوعة (شركة النمو والتفوق لحلول التسويق / إسماعيل علي أبو داود)")}</b><br><span style="color:#b91c1c">${t("الكفيل في الإقامة:")} ${escapeHtml(data.employer)}</span>`);
         toast(t("⛔ ممنوع التعيين: الكفيل من الجهات الممنوعة"));
+        return;
+      }
+      // Owner's rule (2026-12-28): an ID number starting with 1 is a Saudi ID, 2 is an Iqama. A number that doesn't fit the
+      // nationality is a misread: the photo is refused at once (the server checks again at save and at hire).
+      if (kind === "id" && idNatClash(data.id_number, data.nationality)) {
+        delete images[kind]; img.removeAttribute("src"); img.hidden = true;
+        for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
+        showReview(kind, false);
+        setStatus(kind, "err", `<b style="color:#b91c1c">${t("⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2.")}</b><br><span style="color:#b91c1c">${t("غالباً الرقم انقرأ غلط — صوّر الهوية / الإقامة من جديد بصورة أوضح.")}</span>`);
+        toast(t("⛔ رقم الهوية لا يطابق الجنسية — صوّر من جديد"));
         return;
       }
       // Relaxed (owner 2026-12-23): an unclear photo is kept; what was read is filled in and the rest is typed by hand.
@@ -3789,7 +3807,7 @@ function renderReserves() {
           <span>🗓 ${t("أُضيف:")} ${escapeHtml((r.created_at || "").slice(0, 10))}</span>
         </div>
       </div>
-      <div class="actions">${left(r) > 0 ? `<button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button>` : ""}<button class="btn sm danger" type="button" data-rcancel="${escapeHtml(r.id)}">✕ ${t("إلغاء")}</button></div>
+      <div class="actions">${isAdmin() ? `<button class="btn sm" type="button" data-view="${escapeHtml(r.id)}">👁 ${t("معاينة")}</button>` : ""}${left(r) > 0 ? `<button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button>` : ""}<button class="btn sm danger" type="button" data-rcancel="${escapeHtml(r.id)}">✕ ${t("إلغاء")}</button></div>
     </div>`).join("");
   box.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => hireReserveUI(b.dataset.hire));
   box.querySelectorAll("[data-rcancel]").forEach(b => b.onclick = () => cancelReserveUI(b.dataset.rcancel));
@@ -4004,6 +4022,7 @@ const MISSING = {
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
   bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (لازم 10 أرقام تبدأ بـ 1 أو 2) — راجع الرقم من الهوية",
+  id_nationality: "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2 — صوّر الهوية من جديد",
   bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة وأرقام التحقق صحيحة) — راجع كل خانة، ولا تكتب رقم الهوية أو أي رقم آخر مكانه",
   birth_date: "تاريخ الميلاد غير موجود — يُقرأ من صورة الهوية",
   stop_reason: "سبب الإيقاف مطلوب",
@@ -4349,7 +4368,7 @@ async function renderMine(opt) {
         <div class="meta">${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span> ` : ""}${r.emp_code != null ? `<span>🆔 ${t("الرقم الوظيفي:")} <b dir="ltr">${empNo(r.emp_code)}</b></span> ` : ""}<span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t(r.stop_type === "replaced" ? "، وتم استبداله بتاريخ {d}." : "، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions">${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("المعلومات")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
+      <div class="actions">${isAdmin() && !r._local ? `<button class="btn sm" type="button" data-view="${r.id}">👁 ${t("معاينة")}</button>` : ""}${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("المعلومات")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
     </div>`).join("");
   box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
@@ -4408,6 +4427,7 @@ async function renderList(opt) {
         </div>
       </div>
       <div class="actions">
+        ${!r._local && isAdmin() ? `<button class="btn sm" type="button" data-view="${r.id}">👁 ${t("معاينة")}</button>` : ""}
         ${can("pdf") ? `<button class="btn sm" data-lcard="${r.id}">${t("المعلومات")}</button>` : ""}
         ${mayFix(r) ? `<button class="btn sm" data-fix="${r.id}">${t("✏️ تعديل")}</button>` : ""}
         ${!r._local && isAdmin() ? `<button class="btn sm" data-lpdf="${r.id}">PDF</button>` : ""}
@@ -4654,6 +4674,8 @@ async function cardImage(r) {
   } finally { card.remove(); }
 }
 // Opened from the card's QR code (?doc=<hire id>): shows the uploaded Iqama and bank photos, if this phone may see them.
+// Owner 2026-12-28: "معاينة" on every card (on duty, terminated, reserve) opens the uploaded photos. Owner only.
+document.addEventListener("click", (ev) => { const b = ev.target.closest?.("[data-view]"); if (b && isAdmin()) { ev.preventDefault(); openDocs(b.dataset.view); } });
 async function openDocs(id) {
   history.replaceState(null, "", location.pathname);
   let dlg = $("#dlgDocs");
@@ -5835,6 +5857,8 @@ const RRS_NATION = [
   [/جزر القمر/, "Comoros"], [/باكستان/, "Pakistan"], [/هند/, "India"], [/بنغلاد|بنجلاد/, "Bangladesh"], [/فلبين/, "Philippines"], [/إندونيسي|اندونيسي/, "Indonesia"],
   [/نيبال/, "Nepal"], [/سريلانك/, "Sri Lanka"], [/أفغان|افغان/, "Afghanistan"], [/إثيوبي|اثيوبي/, "Ethiopia"], [/إريتري|اريتري/, "Eritrea"], [/نيجيري/, "Nigeria"],
   [/تشاد/, "Chad"], [/ترك/, "Turkey"], [/ميانمار|بورم/, "Myanmar"], [/كيني/, "Kenya"], [/أوغند|اوغند/, "Uganda"],
+  // Owner 2026-12-28: every nationality in English in the files (these were left in Arabic).
+  [/^(ال)?نيجر$/, "Niger"], [/ارتيري|إرتيري/, "Eritrea"], [/^مالي$/, "Mali"], [/غان[اي]/, "Ghana"], [/كاميرون/, "Cameroon"], [/سنغال/, "Senegal"], [/غيني/, "Guinea"], [/ايران|إيران/, "Iran"], [/صين/, "China"],
 ];
 const RRS_BANKS = [
   [/راجحي|rajhi/i, "Al Rajhi Bank"], [/أهلي|اهلي|الوطني السعودي|snb|ncb/i, "Saudi National Bank (SNB)"], [/رياض|riyad/i, "Riyad Bank"],
@@ -6011,7 +6035,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.56";
+const APP_VERSION = "2.57";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

@@ -68,6 +68,8 @@ const NATION: [RegExp, string][] = [
   [/جزر القمر/, "Comoros"], [/باكستان/, "Pakistan"], [/هند/, "India"], [/بنغلاد|بنجلاد/, "Bangladesh"], [/فلبين/, "Philippines"], [/إندونيسي|اندونيسي/, "Indonesia"],
   [/نيبال/, "Nepal"], [/سريلانك/, "Sri Lanka"], [/أفغان|افغان/, "Afghanistan"], [/إثيوبي|اثيوبي/, "Ethiopia"], [/إريتري|اريتري/, "Eritrea"], [/نيجيري/, "Nigeria"],
   [/تشاد/, "Chad"], [/ترك/, "Turkey"], [/ميانمار|بورم/, "Myanmar"], [/كيني/, "Kenya"], [/أوغند|اوغند/, "Uganda"],
+  // Owner 2026-12-28: every nationality in English in the files (these were left in Arabic).
+  [/^(ال)?نيجر$/, "Niger"], [/ارتيري|إرتيري/, "Eritrea"], [/^مالي$/, "Mali"], [/غان[اي]/, "Ghana"], [/كاميرون/, "Cameroon"], [/سنغال/, "Senegal"], [/غيني/, "Guinea"], [/ايران|إيران/, "Iran"], [/صين/, "China"],
 ];
 const BANKS: [RegExp, string][] = [
   [/راجحي|rajhi/i, "Al Rajhi Bank"], [/أهلي|اهلي|الوطني السعودي|snb|ncb/i, "Saudi National Bank (SNB)"], [/رياض|riyad/i, "Riyad Bank"],

@@ -297,8 +297,15 @@ Deno.serve(async (req) => {
     // Only for the owner, the phone that entered the hire, or management of the hire's region. Never for the employee.
     if (action === "docs") {
       if (!UUID.test(body.id ?? "")) return json({ ok: false, error: "bad_request" });
-      const { data: e, error } = await db.from("employees").select("id,name_ar,name_en,id_number,region,device_id,id_image_path,bank_image_path,holder_id_image_path,holder_name,holder_id_number").eq("id", body.id).maybeSingle();
+      const cols = "id,name_ar,name_en,id_number,region,device_id,id_image_path,bank_image_path,holder_id_image_path,holder_name,holder_id_number";
+      let { data: e, error } = await db.from("employees").select(cols).eq("id", body.id).maybeSingle();
       if (error) throw error;
+      // Owner 2026-12-28 ("معاينة"): a reserve's photos can be previewed the same way (cancelled reserves have none).
+      if (!e) {
+        const r = await db.from("reserves").select(cols).eq("id", body.id).is("cancelled_at", null).maybeSingle();
+        if (r.error) throw r.error;
+        e = r.data;
+      }
       if (!e) return json({ ok: false, error: "not_found" });
       let viewer = "owner";
       if (!owner) {

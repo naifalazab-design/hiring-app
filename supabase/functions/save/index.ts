@@ -163,6 +163,13 @@ function ibanValid(s: unknown) {
 function idValid(s: unknown) {
   return /^[12]\d{9}$/.test(digits(s));
 }
+// Owner 2026-12-28: 1... = Saudi ID (Saudis only), 2... = Iqama (non-Saudis). A number that does not fit the nationality is a misread.
+function idNatClash(id: unknown, nat: unknown) {
+  const n = digits(id), s = String(nat ?? "").trim();
+  if (n.length !== 10 || !s) return false;
+  const saudi = /سعود|saudi/i.test(s);
+  return (n[0] === "1" && !saudi) || (n[0] === "2" && saudi);
+}
 // Relaxed matching with the photo (owner 2026-12-23): the photo reader may misread a character or a name spelling.
 const diffs = (a: string, b: string) => a.length !== b.length ? 99 : [...a].filter((c, i) => c !== b[i]).length;
 const shareWord = (a: unknown, b: unknown) => {
@@ -446,6 +453,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     if (!r.name_ar) miss.push("name_ar");
     if (!r.name_en) miss.push("name_en");
     if (!idValid(r.id_number)) miss.push("bad_id_number");
+    else if (idNatClash(r.id_number, r.nationality)) miss.push("id_nationality");   // owner 2026-12-28
     if (!r.nationality) miss.push("nationality");
     if (!/^05\d{8}$/.test(String(r.phone ?? ""))) miss.push("bad_phone");
     if (!r.district) miss.push("district");
@@ -745,6 +753,7 @@ Deno.serve(async (req) => {
     if (!cur) {
       const idN = digits(row.id_number), ibanN0 = ibanOf(row.iban);
       if (row.id_number && !idValid(idN)) missing.push("bad_id_number");
+      else if (idNatClash(idN, row.nationality)) missing.push("id_nationality");   // owner 2026-12-28: 1 = Saudi only, 2 = Iqama
       if (row.iban && !ibanValid(ibanN0)) missing.push("bad_iban");
       const scanOf = async (img: string | null, kind: string) => {
         if (!img) return null;
