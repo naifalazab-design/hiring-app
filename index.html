@@ -3506,11 +3506,23 @@ function holderDiffers(nameEn, nameAr, holder) {
   const rest = h.slice(1).filter(w => w.length > 1);
   return rest.length > 0 && !rest.some(w => all.slice(1).some(n => eq(w, n)) || all.some(n => n.length > 4 && n.includes(w) && w.length > 3) || all.slice(1).some(n => n.length >= 3 && w.length > n.length && w.includes(n)));   // glued names ("دينمحمد")
 }
+// Owner's exceptions (Naif, 2026-12-28): an employee whose account counts as his own, only with that exact IBAN.
+// Stored as SHA-256 of "<ID number>|<IBAN>" so no ID or IBAN is written in the code (same list in save/index.ts).
+const OWN_ACCOUNT_EXCEPTIONS_SHA = ["9074d165265dcf25b5025087d98809580b5068dfd8a0a1a90ea50d3d08f36888"];
+const excKey = (id, iban) => String(id || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "") + "|" + String(iban || "").replace(/\s/g, "").toUpperCase();
+const excCache = new Map();
+async function ownAccountException(id, iban) {
+  const k = excKey(id, iban); if (k.startsWith("|") || k.endsWith("|")) return false;
+  if (!excCache.has(k)) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(k)); excCache.set(k, OWN_ACCOUNT_EXCEPTIONS_SHA.includes([...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join(""))); }
+  return excCache.get(k);
+}
 function checkNameMatch() {
   const holder = form.elements.bank_holder.value.trim();
   const flag = form.elements.bank_holder_differs, box = $("#holderResult");
   $("#statusBank").querySelector(".holder-note")?.remove();
-  const res = holderDiffers(form.elements.name_en.value, form.elements.name_ar.value, holder);
+  const k = excKey(form.elements.id_number.value, form.elements.iban.value);
+  if (holder && !excCache.has(k)) { ownAccountException(form.elements.id_number.value, form.elements.iban.value).then(checkNameMatch); }   // decided once, then shown
+  const res = holder && excCache.get(k) ? false : holderDiffers(form.elements.name_en.value, form.elements.name_ar.value, holder);
   if (res === null) { flag.value = ""; box.textContent = ""; $("#holderBox").hidden = true; return; }
   const differs = res;
   flag.value = differs ? "yes" : "";
@@ -3676,7 +3688,7 @@ async function submitHire() {
     if (!d.id_number) why.push(MISSING.id_number);
     if (!(images.id || prev?.id_image || prev?.id_uploaded)) why.push(MISSING.id_image);
     if (!(images.bank || prev?.bank_image || prev?.bank_uploaded)) why.push(MISSING.bank_image);
-    { const hd = holderDiffers(d.name_en, d.name_ar, d.bank_holder); if (hd !== null) d.bank_holder_differs = hd ? "yes" : ""; }   // decided again at save, never trusted from the form
+    { const hd = d.bank_holder && await ownAccountException(d.id_number, d.iban) ? false : holderDiffers(d.name_en, d.name_ar, d.bank_holder); if (hd !== null) d.bank_holder_differs = hd ? "yes" : ""; }   // decided again at save, never trusted from the form
     if (d.bank_holder_differs === "yes") {   // the account is in another person's name: their ID is required and must match
       d.holder_id_number = String(d.holder_id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
       if (!d.holder_id_number) why.push(MISSING.holder_id_number);
@@ -5759,7 +5771,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.50";
+const APP_VERSION = "2.51";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

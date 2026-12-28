@@ -300,7 +300,15 @@ function firstNameKept(photoEn: unknown, photoAr: unknown, typed: unknown): bool
   if (!usable.length) return true;   // typed in the other script: the one-shared-word check still applies
   return usable.some((c) => close(t[0], c[0]) || (!!c[1] && close(t[0], c[0] + c[1])) || (!!t[1] && close(t[0] + t[1], c[0])));
 }
-function holderDiffers(row: Record<string, unknown>) {
+// Owner's exceptions (Naif, 2026-12-28): an employee whose account counts as his own, but only with that exact IBAN.
+// Stored as SHA-256 of "<ID number>|<IBAN>" so no ID or IBAN is written in the code. Same list in index.html.
+const OWN_ACCOUNT_EXCEPTIONS_SHA = ["9074d165265dcf25b5025087d98809580b5068dfd8a0a1a90ea50d3d08f36888"];
+async function ownAccountException(row: Record<string, unknown>) {
+  const i = digits(row.id_number), b = ibanOf(row.iban);
+  return !!i && !!b && OWN_ACCOUNT_EXCEPTIONS_SHA.includes(await sha256(`${i}|${b}`));
+}
+function holderDiffers(row: Record<string, unknown>, ownException = false) {
+  if (ownException) return false;
   return namesDiffer(row.name_en, row.name_ar, row.bank_holder) === true;
 }
 
@@ -449,7 +457,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     if (!ibanValid(r.iban)) miss.push("bad_iban");
     if (!r.id_image_path) miss.push("id_image");
     if (!r.bank_image_path) miss.push("bank_image");
-    if ((r.bank_holder_differs || holderDiffers(r)) && (!r.holder_id_number || !r.holder_id_image_path)) miss.push("holder_id_image");   // decided again (strict rule 2026-12-24)
+    if ((r.bank_holder_differs || holderDiffers(r, await ownAccountException(r))) && (!r.holder_id_number || !r.holder_id_image_path)) miss.push("holder_id_image");   // decided again (strict rule 2026-12-24)
     if (!r.staff_id) miss.push("started_with");
     if (miss.length) return json({ ok: false, error: "missing", missing: miss });
     if (r.staff_id) {
@@ -668,7 +676,8 @@ Deno.serve(async (req) => {
     const geoOk = [g.lat, g.lng].every((v) => typeof v === "number" && Number.isFinite(v)) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180;
     if (!cur && can?.gps && !geoOk) missing.push("location_gps");
     // Owner's rule (2026-12-21): an account in another person's name needs that person's ID number and a photo of their Iqama / ID.
-    const otherHolder = !!row.bank_holder && holderDiffers(row);
+    const ownException = await ownAccountException(row);   // owner 2026-12-28
+    const otherHolder = !!row.bank_holder && holderDiffers(row, ownException);
     if (otherHolder) {
       // (a hire saved before this rule keeps what it has; the owner may fill it in later)
       row.holder_id_number = digits(row.holder_id_number) || (cur?.holder_id_number ?? null);
@@ -867,8 +876,9 @@ Deno.serve(async (req) => {
     }
     flags.bank_shared = sharedWith.length ? sharedWith : false;
     // Decided here from the names, not by the user: another person's account is accepted and flagged.
-    flags.holder_differs = row.bank_holder || !cur ? holderDiffers(row) : !!cur.bank_holder_differs;
+    flags.holder_differs = row.bank_holder || !cur ? holderDiffers(row, ownException) : !!cur.bank_holder_differs;
     row.bank_holder_differs = flags.holder_differs;
+    if (ownException) flags.own_account_exception = "owner 2026-12-28";   // kept on the record so the owner sees why
     const entered = (cur?.created_at ?? now).slice(0, 10);
     const late = reserve ? 0 : Math.round((Date.parse(entered) - Date.parse(row.start_date as string)) / 864e5);
     flags.entered_late_days = late > 0 ? late : 0;
