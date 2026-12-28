@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
     if (action === "mine") {
       const dev = await deviceByToken(body.device_token);
       if (dev?.status !== "approved") return json({ ok: false, error: "unauthorized" });
-      const { data, error } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,supervisor,district,region,channel,created_at,staff_id,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,bank_name,bank_holder,iban")
+      const { data, error } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,phone,nationality,start_date,stop_date,started_with,supervisor,district,region,channel,created_at,staff_id,stop_type,stop_reason,uniform_received,uniform_returned,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,bank_name,bank_holder,iban")
         .eq("device_id", dev.id).order("created_at", { ascending: false });
       if (error) throw error;
       return json({ ok: true, employees: data });
@@ -356,7 +356,7 @@ Deno.serve(async (req) => {
     if (action === "employees") {
       if (!can.dash && !can.export && !can.edit && !can.stop) return json({ ok: false, error: "no_permission" });
       let q = db.from("employees")
-        .select("id,emp_code,route_no,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,device_id,holder_name,holder_id_number")
+        .select("id,emp_code,route_no,name_ar,name_en,id_number,doc_type,nationality,occupation,birth_date,phone,employer,religion,issue_place,bank_holder,bank_name,account_number,iban,start_date,started_with,stop_date,location,notes,supervisor,staff_id,region,district,channel,bank_holder_differs,geo_lat,geo_lng,geo_accuracy,created_at,updated_at,stopped_at,updated_by,flags,stop_type,stop_reason,uniform_received,uniform_returned,replaces_id,replaced_by,branch_codes,job_title,baladiya_card,baladiya_status,device_id,holder_name,holder_id_number")
         .order("created_at", { ascending: false });
       if (region) q = q.eq("region", region);
       if (ownDevice) q = q.eq("device_id", ownDevice);
@@ -472,8 +472,11 @@ Deno.serve(async (req) => {
         if (body.stop_date < saDay(-cfg.back_days)) return json({ ok: false, error: "backdated", days: cfg.back_days });
         if (body.stop_date > saDay(cfg.ahead_stop)) return json({ ok: false, error: "too_far", days: cfg.ahead_stop });
       }
+      // Owner 2026-12-28: a stop answers "did the employee hand the uniform back" (yes / no, required).
+      const u = body.uniform_returned, returned = u === true || u === "yes" ? true : u === false || u === "no" ? false : null;
+      if (returned === null) return json({ ok: false, error: "missing", missing: ["uniform_returned"] });
       const now = new Date().toISOString();
-      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, stop_type: "stop", updated_at: now, updated_by: actor }).eq("id", body.id);
+      const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, stop_type: "stop", uniform_returned: returned, updated_at: now, updated_by: actor }).eq("id", body.id);
       if (e2) throw e2;
       return json({ ok: true });
     }

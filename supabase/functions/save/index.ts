@@ -42,6 +42,9 @@ const DISTRICT_REGION: Record<string, string> = {
 const JOBS = ["Retail Rep", "Team Leader"];
 // A region's main city (a new roster entry for a user starts there).
 const REGION_MAIN: Record<string, string> = { central: "riyadh", west: "jeddah", east: "dammam", south: "asir" };
+// Owner 2026-12-28: the uniform, asked yes / no (required) when someone goes on duty and when a hire is stopped.
+// true / false; anything else (not answered) is null and refused where the answer is required.
+const yn = (v: unknown): boolean | null => v === true || v === "yes" || v === "true" ? true : v === false || v === "no" || v === "false" ? false : null;
 function extraFields(r: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
   if ("job_title" in r) out.job_title = JOBS.includes(String(r.job_title)) ? r.job_title : null;
@@ -379,12 +382,14 @@ async function stopHire(who: Who, body: Record<string, any>) {
   if (!UUID.test(body.id ?? "") || !DATE.test(body.stop_date ?? "")) return json({ ok: false, error: "bad_request" });
   const reason = String(body.reason ?? "").trim().slice(0, 160);
   if (reason.length < 3) return json({ ok: false, error: "missing", missing: ["stop_reason"] });
+  const returned = yn(body.uniform_returned);
   const { data: cur, error } = await db.from("employees").select("start_date,stop_date,device_id").eq("id", body.id).maybeSingle();
   if (error) throw error;
   if (!cur) return json({ ok: false, error: "not_found" });
   if (who.device && cur.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
   if (cur.start_date && body.stop_date < cur.start_date) return json({ ok: false, error: "bad_dates" });
   if (cur.stop_date && cur.stop_date === body.stop_date) return json({ ok: true, repeat: true });   // the same stop sent twice (2026-12-25)
+  if (returned === null) return json({ ok: false, error: "missing", missing: ["uniform_returned"] });   // owner 2026-12-28
   if (who.device) {
     const cfg = await loadCfg();
     if (cur.stop_date && cfg.stop_once) return json({ ok: false, error: "stop_locked" });
@@ -393,7 +398,7 @@ async function stopHire(who: Who, body: Record<string, any>) {
   }
   const now = new Date().toISOString();
   const { error: e2 } = await db.from("employees").update({ stop_date: body.stop_date, stopped_at: now, stop_type: "stop", stop_reason: reason,
-    updated_at: now, updated_by: who.actor }).eq("id", body.id);
+    uniform_returned: returned, updated_at: now, updated_by: who.actor }).eq("id", body.id);
   if (e2) throw e2;
   return json({ ok: true });
 }
@@ -474,6 +479,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
     if (!r.bank_image_path) miss.push("bank_image");
     if ((r.bank_holder_differs || holderDiffers(r, await ownAccountException(r))) && (!r.holder_id_number || !r.holder_id_image_path)) miss.push("holder_id_image");   // decided again (strict rule 2026-12-24)
     if (!r.staff_id) miss.push("started_with");
+    if (yn(body.uniform_received) === null) miss.push("uniform_received");   // owner 2026-12-28
     if (miss.length) return json({ ok: false, error: "missing", missing: miss });
     if (r.staff_id) {
       const { data: st } = await db.from("staff").select("removed_at,region").eq("id", r.staff_id).maybeSingle();
@@ -502,7 +508,7 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   const now = new Date().toISOString();
   const row: Record<string, unknown> = { ...r };
   for (const k of ["hired_at", "hired_employee_id", "hired_by", "route_no", "emp_code", "iban_norm", "account_norm"]) delete row[k];
-  Object.assign(row, { start_date: start, stop_date: null, stopped_at: null, stop_type: null, created_at: now, updated_at: now, updated_by: who.actor,
+  Object.assign(row, { start_date: start, stop_date: null, stopped_at: null, stop_type: null, uniform_received: yn(body.uniform_received), created_at: now, updated_at: now, updated_by: who.actor,
     flags: { ...(r.flags ?? {}), from_reserve: true, reserve_entered_at: r.created_at, entered_late_days: 0 } });
   const { data: saved, error } = await db.from("employees").insert(row).select("id,route_no,emp_code,region,district").single();
   if (error?.code === "23505") return json({ ok: false, error: "reserve_hired" });   // a same-moment second request (the hire id is the reserve id)
@@ -664,6 +670,9 @@ Deno.serve(async (req) => {
           const reason = String(record.stop_reason ?? "").trim().slice(0, 160);
           if (reason.length < 3) return json({ ok: false, error: "missing", missing: ["stop_reason"] });
           patch.stop_reason = reason;
+          const returned = yn(record.uniform_returned);   // owner 2026-12-28
+          if (returned === null) return json({ ok: false, error: "missing", missing: ["uniform_returned"] });
+          patch.uniform_returned = returned;
         }
       }
       if (!("stop_date" in patch)) {
@@ -751,6 +760,18 @@ Deno.serve(async (req) => {
     if (!ph) missing.push("phone"); else if (!m) missing.push("bad_phone");
     if (!staff) missing.push("started_with");
     if (!row.start_date && !reserve) missing.push("start_date");
+    // The uniform (owner 2026-12-28): a new hire (or a replacement) answers "received?"; a new stop answers "returned?";
+    // a replacement also answers "returned?" for the hire it replaces. A reserve is asked when it is hired.
+    if (!cur && !reserve) {
+      row.uniform_received = yn(record.uniform_received);
+      if (row.uniform_received === null) missing.push("uniform_received");
+    }
+    if (row.stop_date && !cur?.stop_date) {
+      row.uniform_returned = yn(record.uniform_returned);
+      if (row.uniform_returned === null) missing.push("uniform_returned");
+    }
+    const oldReturned = yn(record.replace_uniform_returned);
+    if (!cur && UUID.test(record.replaces_id ?? "") && oldReturned === null) missing.push("replace_uniform_returned");
     // A new hire: every field of the RRs Database sheet must be answered (the channel is no longer asked).
     if (!cur) {
       if (row.name_ar && !row.name_en) missing.push("name_en");
@@ -1021,6 +1042,10 @@ Deno.serve(async (req) => {
     if (error?.code === "2200H") return json({ ok: false, error: "route_full" });   // all 5000 route numbers are used
     if (String(error?.message ?? "").startsWith("budget_full")) return json({ ok: false, error: "target_full" });   // the database lock caught a same-moment hire
     if (error) throw error;
+    if (replaces && oldReturned !== null) {   // owner 2026-12-28: did the replaced hire hand the uniform back
+      const { error: eU } = await db.from("employees").update({ uniform_returned: oldReturned }).eq("id", replaces.id);
+      if (eU) throw eU;
+    }
     if (replaces && !replaceStop) {   // the older way: the old hire was already ended as "replaced"
       const { error: e5 } = await db.from("employees").update({ replaced_by: record.id, updated_at: now, updated_by: who.actor }).eq("id", replaces.id).is("replaced_by", null);
       if (e5) throw e5;

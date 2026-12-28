@@ -84,7 +84,10 @@ Deno.serve(async (req) => {
       if (!cur.stop_date) {   // a new termination: a reason is required (owner's rule 2026-12-22)
         const reason = String(body.stop_reason ?? "").trim().slice(0, 160);
         if (reason.length < 3) return json({ ok: false, error: "missing", missing: ["stop_reason"] });
-        Object.assign(patch, { stopped_at: now, stop_type: "stop", stop_reason: reason });
+        // Owner 2026-12-28: did the employee hand the uniform back (yes / no, required)
+        const u = body.uniform_returned, returned = u === true || u === "yes" ? true : u === false || u === "no" ? false : null;
+        if (returned === null) return json({ ok: false, error: "missing", missing: ["uniform_returned"] });
+        Object.assign(patch, { stopped_at: now, stop_type: "stop", stop_reason: reason, uniform_returned: returned });
       }
     }
     if (!Object.keys(patch).length) return json({ ok: true, unchanged: true });
@@ -105,7 +108,7 @@ Deno.serve(async (req) => {
 
     const { error } = await db.from("employees").update({ ...patch, updated_at: now, updated_by: actor }).eq("id", cur.id);
     if (error) throw error;
-    return json({ ok: true, changed: Object.keys(patch).filter((k) => !["stopped_at", "stop_type", "stop_reason"].includes(k)) });
+    return json({ ok: true, changed: Object.keys(patch).filter((k) => !["stopped_at", "stop_type", "stop_reason", "uniform_returned"].includes(k)) });
   } catch (e) {
     console.error(e);
     return json({ ok: false, error: "server_error" });

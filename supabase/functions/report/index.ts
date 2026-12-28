@@ -57,9 +57,11 @@ const niceAr = (d: string) => `${Number(d.slice(8, 10))} ${MON_AR[Number(d.slice
 // Owner's rule (2026-12-21): the attachment is the RRs Database exactly as in the app's download (same columns, same
 // order, the company's terms: Status OnDuty / Terminate, DOJ, DOT), in English, with the day's movements coloured
 // inside the sheet: green = Hired in the last 24 hours, red = Terminated in the last 24 hours.
+// The uniform answers (owner 2026-12-28): blank = not asked (hires saved before the question).
+const uniYN = (v: unknown) => v === true ? "Yes" : v === false ? "No" : "";
 const RRS_HEAD = ["ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
   "SPV Name", "SPV Mobile", "Hi Has Baladyah cards", "Baladyah Card Status", "JobTitle", "Iban Name", "Iban Number", "Bank Name", "Account holder ID number",
-  "Iban Owner Name", "Account in Employee's Name", "Edited By"];
+  "Iban Owner Name", "Account in Employee's Name", "Edited By", "Uniform Received", "Uniform Returned"];   // uniform: owner 2026-12-28
 // Owner's notes on the file (2026-12-21): nationality and bank name in English.
 const NATION: [RegExp, string][] = [
   [/سعود/, "Saudi Arabia"], [/مصر/, "Egypt"], [/سوري/, "Syria"], [/لبنان/, "Lebanon"], [/فلسطين/, "Palestine"], [/أردن|اردن/, "Jordan"], [/يمن/, "Yemen"],
@@ -83,7 +85,7 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
   // Owner's notes: no title line and no empty first column; the sheet starts at A1 with the column headers.
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
   const H = RRS_HEAD;
-  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18, 26].map((w) => ({ width: w }));
+  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18, 26, 16, 16].map((w) => ({ width: w }));
   const nNew = recs.filter(isNew).length, nStop = recs.filter(isStop).length, onDuty = recs.filter((r) => !r.stop_date).length;
   const head = ws.getRow(1); head.values = H; head.height = 32;
   head.eachCell((c: any, col: number) => {
@@ -104,7 +106,7 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
       D0(r.start_date), D0(r.stop_date), toEn(r.nationality, NATION), String(r.phone || ""), REGIONS.find((x) => x[0] === r.region)?.[2] ?? "", CITY[r.district] ?? "",
       r.started_with || s.name, String(s.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "", r.bank_holder || "", r.iban || "", toEn(r.bank_name, BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
-      r.bank_holder ? (other(r) ? "No" : "Yes") : "", ""]);
+      r.bank_holder ? (other(r) ? "No" : "Yes") : "", "", uniYN(r.uniform_received), uniYN(r.uniform_returned)]);
     const ed = edits[r.id] ?? [], term = ed.includes("stopped_at");   // a termination also changes stop_date: that is the red, not an edit
     const yellow = isNew(r) ? new Set<number>() : new Set(ed.filter((f) => !(term && f === "stop_date")).flatMap((f) => FIELD_COLS[f] ?? []));
     const idFill = isStop(r) ? RED : isNew(r) ? GREEN : yellow.size ? YELLOW : null;   // hired and terminated the same day: red
@@ -228,7 +230,7 @@ Deno.serve(async (req) => {
     if (e1) throw e1;
     const cc = (people ?? []).filter((p) => p.kind === "cc").map((p) => p.email);
     const bcc = (people ?? []).filter((p) => p.kind === "bcc").map((p) => p.email);
-    const { data: all, error: e2 } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,nationality,phone,start_date,stop_date,stopped_at,created_at,region,district,supervisor,device_id,staff_id,started_with,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,bank_holder_differs,holder_name,holder_id_number");
+    const { data: all, error: e2 } = await db.from("employees").select("id,emp_code,route_no,name_ar,name_en,id_number,nationality,phone,start_date,stop_date,stopped_at,created_at,region,district,supervisor,device_id,staff_id,started_with,job_title,baladiya_card,baladiya_status,bank_holder,bank_name,iban,bank_holder_differs,holder_name,holder_id_number,uniform_received,uniform_returned");
     if (e2) throw e2;
     // SPV Name / Mobile: the person each hire started with, from the staff list (owner's note, 2026-12-21).
     // Owner 2026-12-28: open reserves (not hired, entered in the last 30 days) count like hires: an e-mail goes out when a

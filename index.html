@@ -1112,7 +1112,7 @@
     <div id="replaceBanner" class="target-banner" hidden></div>
     <form id="form" autocomplete="off">
       <input type="hidden" name="id">
-      <input type="hidden" name="replaces_id"><input type="hidden" name="replace_date"><input type="hidden" name="replace_reason">
+      <input type="hidden" name="replaces_id"><input type="hidden" name="replace_date"><input type="hidden" name="replace_reason"><input type="hidden" name="replace_uniform_returned">
       <input type="hidden" name="bank_holder_differs">
 
       <div class="card">
@@ -1157,6 +1157,8 @@
           </div>
           <label class="full">رقم جوال الموظف *<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
           <label id="startRow">تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
+          <!-- Owner 2026-12-28: asked (required) whenever someone goes on duty -->
+          <label id="uniformRow">هل استلم الموظف الزي الرسمي؟ *<select name="uniform_received"><option value="">— اختر —</option><option value="yes">نعم</option><option value="no">لا</option></select></label>
           <label>المنطقة *<select id="regionSel"></select></label>
           <label>المدينة *<select name="district" id="district"></select><div class="hint" id="districtHint"></div></label>
           <label>باشر مع (اسم الشخص) *<select name="staff_id" id="staffSel"></select></label>
@@ -1372,6 +1374,7 @@
     <h3>✅ تعيين من الاحتياطي</h3>
     <p id="hrWho" style="margin:0 0 8px;font-weight:700" dir="auto"></p>
     <label>تاريخ المباشرة *<input type="date" id="hrDate" required></label>
+    <label style="margin-top:10px">هل استلم الموظف الزي الرسمي؟ *<select id="hrUniform" required><option value="">— اختر —</option><option value="yes">نعم</option><option value="no">لا</option></select></label>
     <p class="small" style="margin:8px 0 0">ينتقل الموظف من الاحتياطي إلى السجلات ويأخذ رقم خط سير جديد.</p>
     <div class="actions" style="margin-top:14px"><button class="btn primary" type="button" id="hrOk">✅ تعيين</button><button class="btn" value="cancel" formnovalidate>إلغاء</button></div>
   </form>
@@ -1534,6 +1537,7 @@
       <option value="other">سبب آخر (اكتبه)</option>
     </select></label>
     <label id="stopNoteRow" hidden>اكتب السبب *<input type="text" id="stopNote" minlength="3" maxlength="140"></label>
+    <label style="margin-top:10px">هل سلّم الموظف الزي الرسمي؟ *<select id="stopUniform" required><option value="">— اختر —</option><option value="yes">نعم</option><option value="no">لا</option></select></label>
     <div class="actions" style="margin-top:16px">
       <button class="btn primary" value="stop" id="btnStopConfirm" style="background:var(--danger);border-color:var(--danger)">⛔ تأكيد الإيقاف</button>
       <button class="btn" value="cancel" formnovalidate>إغلاق</button>
@@ -1549,6 +1553,8 @@
     <label>سبب الاستبدال<select id="repReason" class="region-sel" required>
       <option value="">— اختر —</option><option>لم يباشر العمل</option><option>انسحب خلال الأيام الأولى</option><option>غير مناسب للعمل</option><option>خطأ في التعيين</option><option>أخرى</option></select></label>
     <label>آخر يوم له<input type="date" id="repDate" required></label>
+    <label style="margin-top:10px">هل سلّم الموظف الزي الرسمي؟ *<select id="repUniform" class="region-sel" required><option value="">— اختر —</option><option value="yes">نعم</option><option value="no">لا</option></select></label>
+    <p class="small" style="margin:6px 0 0">ويُسأل بعدها عن استلام البديل للزي في نموذج التعيين.</p>
     <div class="actions" style="margin-top:16px">
       <button class="btn primary" value="replace">🔄 تأكيد الاستبدال وإدخال البديل</button>
       <button class="btn" value="cancel" formnovalidate>إغلاق</button>
@@ -3394,7 +3400,12 @@ Object.assign(EN, {
   "⚠ أُرسل {ok} من {n}": "⚠ Sent {ok} of {n}",
   "الباقي بدون اتصال، أعد المحاولة لاحقاً": "the rest had no connection, try again later",
   "أدخل بيانات الموظف البديل — {name} يبقى على رأس العمل حتى يُحفظ البديل": "Enter the replacement's details — {name} stays at work until the replacement is saved",
-  "⚠ لم يتم الإيقاف — اختر التاريخ واكتب السبب (3 أحرف على الأقل)": "⚠ Not stopped — pick the date and write the reason (at least 3 letters)",
+  "هل استلم الموظف الزي الرسمي؟": "Did the employee receive the uniform?", "هل سلّم الموظف الزي الرسمي؟": "Did the employee hand back the uniform?",
+  "اختر: هل استلم الموظف الزي الرسمي؟": "Choose: did the employee receive the uniform?", "ويُسأل بعدها عن استلام البديل للزي في نموذج التعيين.": "The hire form then asks whether the replacement received the uniform.",
+  "⚠ لم يتم الاستبدال — اختر السبب وآخر يوم وأجب عن الزي الرسمي": "⚠ Not replaced — pick the reason and the last day, and answer the uniform question",
+  "⛔ أجب: هل استلم الموظف الزي الرسمي؟ (نعم / لا)": "⛔ Answer: did the employee receive the uniform? (yes / no)", "⛔ أجب: هل سلّم الموظف الزي الرسمي؟ (نعم / لا)": "⛔ Answer: did the employee hand back the uniform? (yes / no)",
+  "⛔ أجب: هل سلّم الموظف المستبدَل الزي الرسمي؟ — ابدأ الاستبدال من جديد": "⛔ Answer: did the replaced employee hand back the uniform? — start the replacement again",
+  "⚠ لم يتم الإيقاف — اختر التاريخ والسبب وأجب عن الزي الرسمي": "⚠ Not stopped — pick the date and the reason, and answer the uniform question",
   "نقل {name} من {a} إلى {b}؟ سيرى ويعيّن في المنطقة الجديدة فقط.": "Move {name} from {a} to {b}? They will see and hire in the new region only.",
   "قائمة الأجهزة لم تُحدَّث": "the device list was not refreshed",
   "الأكواد لم تُحدَّث": "the codes were not refreshed",
@@ -3738,7 +3749,7 @@ function resetForm() {
   holderNames = { ar: "", en: "" };
   lockForStopOnly(false);
   form.reset(); form.elements.id.value = ""; form.elements.bank_holder_differs.value = ""; $("#holderResult").textContent = "";
-  form.elements.replaces_id.value = ""; form.elements.replace_date.value = ""; form.elements.replace_reason.value = ""; $("#replaceBanner").hidden = true;
+  form.elements.replaces_id.value = ""; form.elements.replace_date.value = ""; form.elements.replace_reason.value = ""; form.elements.replace_uniform_returned.value = ""; $("#replaceBanner").hidden = true;
   formReqId = crypto.randomUUID();   // one id per form: a double tap or a retry sends the same hire, never a second one
   for (const k of Object.keys(scanning)) delete scanning[k];   // a reading still running for the old form is ignored
   form.elements.branch_codes.value = ""; $("#branchSearch").value = ""; $("#baladiyaStatusRow").hidden = true;
@@ -3764,6 +3775,7 @@ function isReserveMode() { return form.elements.save_mode.value === "reserve" &&
 function applyMode() {
   const r = isReserveMode();
   $("#startRow").hidden = r; form.elements.start_date.required = !r;
+  $("#uniformRow").hidden = r || !!form.elements.id.value;   // asked for a new hire only (a reserve is asked when it is hired)
   $("#modeHint").textContent = r ? t("يُحفظ في الاحتياطي بدون تاريخ مباشرة ولا رقم خط سير") : "";
   if (!form.elements.id.value) $("#btnSave").textContent = r ? t("💾 حفظ في الاحتياطي") : t("✔ تأكيد وحفظ");
 }
@@ -3920,14 +3932,16 @@ function hireReserveUI(id) {
   $("#hrWho").textContent = r.name_ar || r.name_en || "";
   const [a, b] = dateRange("start"), d = $("#hrDate");
   d.min = a; d.max = b; d.value = "";   // owner 2026-12-23: never a default date, the user picks it
+  $("#hrUniform").value = "";   // owner 2026-12-28: always answered, never a default
   $("#dlgHireReserve").showModal();
 }
 $("#hrOk").onclick = async () => {
-  const start = $("#hrDate").value;
+  const start = $("#hrDate").value, uniform = $("#hrUniform").value;
   if (!start) return toast(t("اختر تاريخ المباشرة"));
+  if (!uniform) return toast(t("اختر: هل استلم الموظف الزي الرسمي؟"));
   $("#hrOk").disabled = true;
   try {
-    const out = await callFunction("save", { action: "hire_reserve", id: hrId, start_date: start });
+    const out = await callFunction("save", { action: "hire_reserve", id: hrId, start_date: start, uniform_received: uniform });
     $("#dlgHireReserve").close();
     toast(t("✓ تم تعيين {name} — رقم خط السير {r}", { name: out.name || "", r: out.route_no || "" }));
     dashCache.at = 0; await loadReserves(); showTab("list");
@@ -3957,6 +3971,8 @@ form.addEventListener("submit", async (ev) => {
 async function submitHire() {
   const d = Object.fromEntries(new FormData(form).entries());
   const prev = d.id ? (await allRecords()).find(r => r.id === d.id) : null;
+  if (prev) { delete d.uniform_received; delete d.replace_uniform_returned; }   // answered when it was first saved: kept as it is
+  if (!d.replaces_id) delete d.replace_uniform_returned;
   d.iban = (d.iban || "").replace(/\s+/g, "").toUpperCase();
   // Hiring rules: refuse (in red, with every reason) unless the hire is complete. The server checks the same.
   if (!$("#staffSel").disabled) {   // (a supervisor changing only the stop date skips this)
@@ -4006,6 +4022,8 @@ async function submitHire() {
     if (!staff) why.push(MISSING.started_with);
     const reserve = !prev && isReserveMode();
     if (!d.start_date && !reserve) why.push(MISSING.start_date);
+    if (!prev && !reserve && !d.uniform_received) why.push(MISSING.uniform_received);   // owner 2026-12-28
+    if (!prev && d.replaces_id && !d.replace_uniform_returned) why.push(MISSING.replace_uniform_returned);
     const age = ageOn(d.birth_date, d.start_date);
     if (age != null && age < MIN_AGE) why.push(t("⛔ لا يمكن التعيين: العمر {a} سنة (أقل من 18)", { a: age }));
     if (d.stop_date && d.start_date && d.stop_date < d.start_date) why.push("تاريخ الإيقاف قبل تاريخ المباشرة");
@@ -4102,6 +4120,9 @@ const MISSING = {
   bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة وأرقام التحقق صحيحة) — راجع كل خانة، ولا تكتب رقم الهوية أو أي رقم آخر مكانه",
   birth_date: "تاريخ الميلاد غير موجود — يُقرأ من صورة الهوية",
   stop_reason: "سبب الإيقاف مطلوب",
+  uniform_received: "⛔ أجب: هل استلم الموظف الزي الرسمي؟ (نعم / لا)",
+  uniform_returned: "⛔ أجب: هل سلّم الموظف الزي الرسمي؟ (نعم / لا)",
+  replace_uniform_returned: "⛔ أجب: هل سلّم الموظف المستبدَل الزي الرسمي؟ — ابدأ الاستبدال من جديد",
   id_expiry: "تاريخ انتهاء الهوية / الإقامة غير موجود — يُقرأ من صورة الهوية",
   id_expired: "⛔ الهوية / الإقامة منتهية قبل تاريخ المباشرة — لا يمكن التعيين حتى تُجدَّد",
   id_dates_mismatch: "⛔ تاريخ الميلاد أو تاريخ الانتهاء المكتوب لا يطابق صورة الهوية",
@@ -4455,9 +4476,9 @@ async function renderMine(opt) {
     const r = recs.find(x => x.id === b.dataset.mstop); if (!r) return;
     const date = await askStopDate(r); if (!date) return;
     const reason = askStopDate.reason;
-    const res = await sendRecord({ ...slim(r), stop_date: date, stop_reason: reason });
+    const res = await sendRecord({ ...slim(r), stop_date: date, stop_reason: reason, uniform_returned: askStopDate.uniform });
     if (!res.ok && res.code && res.code !== "server_error") return showReject(rejectReasons(res));   // refused: nothing kept
-    if (!res.ok) await putRecord({ ...slim(r), stop_date: date, stop_reason: reason, sent: false });   // offline: send later
+    if (!res.ok) await putRecord({ ...slim(r), stop_date: date, stop_reason: reason, uniform_returned: askStopDate.uniform, sent: false });   // offline: send later
     toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
     renderList();
     if (res.ok) offerStopNotice({ ...r, stop_date: date });
@@ -4521,13 +4542,13 @@ async function renderList(opt) {
     const date = await askStopDate(r); if (!date) return;
     const reason = askStopDate.reason;
     if (r._local) {   // not on the server yet: send it with the stop date
-      const res = await sendRecord({ ...r, stop_date: date, stop_reason: reason });
+      const res = await sendRecord({ ...r, stop_date: date, stop_reason: reason, uniform_returned: askStopDate.uniform });
       if (!res.ok && res.code && res.code !== "server_error") return showReject(rejectReasons(res));
-      if (!res.ok) await putRecord({ ...r, _local: undefined, stop_date: date, stop_reason: reason, sent: false });
+      if (!res.ok) await putRecord({ ...r, _local: undefined, stop_date: date, stop_reason: reason, uniform_returned: askStopDate.uniform, sent: false });
       toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
       if (res.ok) offerStopNotice({ ...r, stop_date: date });
     } else {
-      try { await callFunction("save", { action: "stop", id: r.id, stop_date: date, reason }); }
+      try { await callFunction("save", { action: "stop", id: r.id, stop_date: date, reason, uniform_returned: askStopDate.uniform }); }
       catch (e) { return toast(e.message); }
       const loc = (await allRecords()).find(x => x.id === r.id);
       if (loc) await putRecord({ ...loc, stop_date: date });
@@ -4799,8 +4820,12 @@ function askReplace(r) {
     $("#repWho").textContent = nmOf(r) + (r.id_number ? " — " + r.id_number : "") + " · " + t("مباشرة:") + " " + r.start_date;
     inp.min = r.start_date; inp.max = today > r.start_date ? today : r.start_date;
     inp.value = "";   // owner 2026-12-23: never a default date
-    $("#repReason").value = "";
-    dlg.onclose = () => res(dlg.returnValue === "replace" && inp.value && $("#repReason").value ? { date: inp.value, reason: $("#repReason").value } : null);
+    $("#repReason").value = ""; $("#repUniform").value = "";   // owner 2026-12-28: the uniform, always answered
+    dlg.onclose = () => {
+      const ok = dlg.returnValue === "replace" && inp.value && $("#repReason").value && $("#repUniform").value;
+      if (dlg.returnValue === "replace" && !ok) toast(t("⚠ لم يتم الاستبدال — اختر السبب وآخر يوم وأجب عن الزي الرسمي"));
+      res(ok ? { date: inp.value, reason: $("#repReason").value, uniform: $("#repUniform").value } : null);
+    };
     dlg.returnValue = ""; dlg.showModal();
   });
 }
@@ -4811,7 +4836,7 @@ async function replaceHire(r) {
   // replacement's save, and the server ends the old hire only when the replacement is saved, in one step.
   showTab("new"); resetForm();
   form.elements.replaces_id.value = r.id;
-  form.elements.replace_date.value = ans.date; form.elements.replace_reason.value = ans.reason;
+  form.elements.replace_date.value = ans.date; form.elements.replace_reason.value = ans.reason; form.elements.replace_uniform_returned.value = ans.uniform;
   $("#replaceBanner").innerHTML = `🔄 ${t("تعيين بديل عن")} <b>${escapeHtml(nmOf(r))}</b> — ${escapeHtml(ans.reason)}<br><span class="small">${t("يأخذ البديل نفس رقم خط السير {r}. أدخل كل بيانات البديل ومستنداته (الهوية، البنك، الصور) — لا تُنقل أي بيانات من الموظف المستبدَل.", { r: r.route_no || "" })}</span>`;
   $("#replaceBanner").hidden = false;
   $("#modePick").hidden = true; applyMode();   // a replacement is always a hire
@@ -4875,7 +4900,7 @@ async function fixHire(r) {
   if (body.stop_date === "" ) return toast(t("🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط"));
   if (body.stop_date && !r.stop_date) {   // a termination: the reason is required (owner's rule 2026-12-22)
     const d = await askStopDate(r, body.stop_date); if (!d) return;
-    body.stop_reason = askStopDate.reason;
+    body.stop_reason = askStopDate.reason; body.uniform_returned = askStopDate.uniform;
   }
   try {
     // The supervisor first (it needs the hire at work), then the corrections.
@@ -4899,13 +4924,15 @@ function askStopDate(r, preset) {
     // Owner's rule (2026-12-22): a stop always has a reason.
     const rs = $("#stopReason"), note = $("#stopNote");
     rs.value = ""; note.value = ""; $("#stopNoteRow").hidden = true; note.required = false;
+    $("#stopUniform").value = "";   // owner 2026-12-28: did the employee hand the uniform back (always answered)
     rs.onchange = () => { const o = rs.value === "other"; $("#stopNoteRow").hidden = !o; note.required = o; };
     if (preset) { inp.value = preset; inp.readOnly = true; } else inp.readOnly = false;
     hij();
     dlg.onclose = () => {
       askStopDate.reason = rs.value === "other" ? note.value.trim() : rs.value;
-      const ok = dlg.returnValue === "stop" && inp.value && askStopDate.reason.length >= 3;
-      if (dlg.returnValue === "stop" && !ok) toast(t("⚠ لم يتم الإيقاف — اختر التاريخ واكتب السبب (3 أحرف على الأقل)"));
+      askStopDate.uniform = $("#stopUniform").value;
+      const ok = dlg.returnValue === "stop" && inp.value && askStopDate.reason.length >= 3 && !!askStopDate.uniform;
+      if (dlg.returnValue === "stop" && !ok) toast(t("⚠ لم يتم الإيقاف — اختر التاريخ والسبب وأجب عن الزي الرسمي"));
       res(ok ? inp.value : null);
     };
     dlg.returnValue = ""; dlg.showModal();
@@ -5747,7 +5774,10 @@ const XL = [
   ["nationality", "Nationality", 14], ["start_date", "DateofJoin", 13, "date"],
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
   ["stop_date", "DateofResi", 13, "date"], ["region", "Region", 12, "region"], ["district", "City", 14, "district"],
+  ["uniform_received", "Uniform Received", 16, "uni"], ["uniform_returned", "Uniform Returned", 16, "uni"],   // owner 2026-12-28
 ];
+// Owner 2026-12-28: the uniform answers in the files (blank = not asked, e.g. hires saved before the question).
+const uniYN = (v) => v === true || v === "yes" ? "Yes" : v === false || v === "no" ? "No" : "";
 const duty = (r) => r.stop_date ? "Terminate" : "OnDuty";   // any hire with a stop date counts as Terminate
 const todayISO = () => new Date().toLocaleDateString("en-CA");
 const isActive = (r) => !r.stop_date || r.stop_date > todayISO();
@@ -5763,6 +5793,7 @@ function xlValue(r, [k, , , type]) {
   if (type === "empno") return empNo(v);
   if (type === "code") return v != null && v !== "" ? Number(v) : "";
   if (type === "yesno") return v === true || v === "yes" ? "Yes" : "No";
+  if (type === "uni") return uniYN(v);
   if (type === "region") return regionName(v, true);
   if (type === "district") return districtName(v, true);
   if (type === "geo") return r.geo_lat != null ? `${(+r.geo_lat).toFixed(6)},${(+r.geo_lng).toFixed(6)}` : "";
@@ -5909,7 +5940,7 @@ async function exportMovements(from, to) {
   const ws2 = wb.addWorksheet("التفاصيل Details", { views: [{ state: "frozen", ySplit: 1, xSplit: 2, showGridLines: false }] });
   const dc = [["Route No.", 13, r => r.route_no], ["Name (Arabic)", 28, r => r.name_ar], ["Name (English)", 28, r => r.name_en], ["Code", 12, r => empNo(r.emp_code)],
     ["ID / Iqama No.", 14, r => r.id_number], ["Nationality", 14, r => r.nationality], ["Mobile", 13, r => r.phone], ["Birth Date", 12, r => D0(r.birth_date)],
-    ["DOJ", 12, r => D0(r.start_date)], ["DOT", 12, r => D0(r.stop_date)], ["Status", 11, r => duty(r)], ["Job Title", 13, r => r.job_title],
+    ["DOJ", 12, r => D0(r.start_date)], ["DOT", 12, r => D0(r.stop_date)], ["Status", 11, r => duty(r)], ["Uniform Received", 15, r => uniYN(r.uniform_received)], ["Uniform Returned", 15, r => uniYN(r.uniform_returned)], ["Job Title", 13, r => r.job_title],
     ["Baladiya Card", 12, r => r.baladiya_card], ["Baladiya Status", 13, r => r.baladiya_status], ["Account Holder", 26, r => r.bank_holder], ["Bank", 20, r => r.bank_name],
     ["Account No.", 18, r => r.account_number], ["IBAN", 28, r => r.iban], ["Region", 10, r => regionName(r.region, true)], ["City", 14, r => districtName(r.district, true)],
     ["Channel", 9, r => r.channel], ["Branches", 44, r => brText(d, r)], ["Supervisor", 22, r => spvOf(d, r).name], ["SPV Mobile", 13, r => spvOf(d, r).phone],
@@ -5958,8 +5989,8 @@ async function exportRRs() {
   const ws = wb.addWorksheet("RRs Databse", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
   const H = ["ID Number", "Code", "JR Name", "Name (English)", "Name (Arabic)", "Status", "DOJ", "DOT", "Nationality", "Mobile", "Region", "City",
     "SPV Name", "SPV Mobile", "Hi Has Baladyah cards", "Baladyah Card Status", "JobTitle", "Iban Name", "Iban Number", "Bank Name", "Account holder ID number",
-    "Iban Owner Name", "Account in Employee's Name", "Edited By"];
-  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18, 26].map(w => ({ width: w }));
+    "Iban Owner Name", "Account in Employee's Name", "Edited By", "Uniform Received", "Uniform Returned"];
+  ws.columns = [14, 10, 13, 28, 28, 11, 13, 13, 16, 13, 10, 13, 26, 13, 14, 14, 14, 30, 28, 24, 18, 30, 18, 26, 16, 16].map(w => ({ width: w }));
   const head = ws.getRow(1); head.values = H; head.height = 32;
   head.eachCell((c, col) => {
     const bank = col >= 18 && col <= 23, edBy = col === 24;
@@ -5985,7 +6016,7 @@ async function exportRRs() {
       r.started_with || s?.name || r.supervisor || "", String(s?.phone || ""), r.baladiya_card || "", r.baladiya_status || "", r.job_title || "",
       r.bank_holder || "", r.iban || "", rrsEn(r.bank_name, RRS_BANKS),
       String(other(r) ? r.holder_id_number || "" : r.id_number || ""), other(r) ? r.holder_name || r.bank_holder || "" : r.name_en || r.name_ar || "",
-      r.bank_holder ? (other(r) ? "No" : "Yes") : "", ""]);
+      r.bank_holder ? (other(r) ? "No" : "Yes") : "", "", uniYN(r.uniform_received), uniYN(r.uniform_returned)]);
     const ed = edits[r.id] || [], term = ed.includes("stopped_at");   // a termination also changes stop_date: that is the red, not an edit
     const yellow = isNew(r) ? new Set() : new Set(ed.filter(f => !(term && f === "stop_date")).flatMap(f => RRS_FIELD_COLS[f] || []));
     const idFill = isStop(r) ? "FFFF0000" : isNew(r) ? "FF92D050" : yellow.size ? "FFFFFF00" : null;   // hired and terminated the same day: red
@@ -6111,7 +6142,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.59";
+const APP_VERSION = "2.60";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
