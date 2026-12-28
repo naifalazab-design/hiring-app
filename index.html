@@ -1619,7 +1619,7 @@ const EN = {
   "الروابط صالحة لمدة 10 دقائق. لا تُرسل للموظف.": "Links are valid for 10 minutes. Never sent to the employee.",
   "لم يُعثر على هذا الموظف في النظام": "This employee wasn't found in the system",
   "المعلومات": "Info", "معاينة": "Preview", "الجنسية غير صحيحة": "Nationality is not valid", "الاسم الإنجليزي ناقص": "English name missing", "الاسم العربي ناقص": "Arabic name missing",
-  "رقم الهوية لا يطابق الجنسية": "ID number does not fit the nationality", "رقم الهوية 10 أرقام ويبدأ بـ 1 أو 2": "The ID number is 10 digits starting with 1 or 2", "✓ تم تعديل بيانات {name}": "✓ {name} updated", "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2.": "⛔ The ID number does not fit the nationality: numbers starting with 1 are for Saudis only; an Iqama starts with 2.", "غالباً الرقم انقرأ غلط — صوّر الهوية / الإقامة من جديد بصورة أوضح.": "The number was probably misread — take a clearer photo of the ID / Iqama.", "⛔ رقم الهوية لا يطابق الجنسية — صوّر من جديد": "⛔ ID number does not fit the nationality — take the photo again", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
+  "رقم الهوية لا يطابق الجنسية": "ID number does not fit the nationality", "رقم الإقامة 10 أرقام ويبدأ بـ 2": "The Iqama number is 10 digits starting with 2", "⛔ رقم الإقامة لازم يبدأ بـ 2 — المشروع للمقيمين فقط.": "⛔ The Iqama number must start with 2 — residents only.", "إذا هي إقامة فالرقم انقرأ غلط: صوّر الإقامة من جديد بصورة أوضح.": "If it is an Iqama the number was misread: take a clearer photo.", "⛔ رقم الإقامة لازم يبدأ بـ 2": "⛔ The Iqama number must start with 2", "✓ تم تعديل بيانات {name}": "✓ {name} updated", "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2.": "⛔ The ID number does not fit the nationality: numbers starting with 1 are for Saudis only; an Iqama starts with 2.", "غالباً الرقم انقرأ غلط — صوّر الهوية / الإقامة من جديد بصورة أوضح.": "The number was probably misread — take a clearer photo of the ID / Iqama.", "⛔ رقم الهوية لا يطابق الجنسية — صوّر من جديد": "⛔ ID number does not fit the nationality — take the photo again", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
   "تعذر تجهيز معلومات الموظف الموسمي": "Couldn't prepare the seasonal employee info",
   "✓ تم الحفظ — معلومات الموظف الموسمي": "✓ Saved — seasonal employee info",
   "⛔ تم الإيقاف — احفظ معلومات الموظف": "⛔ Stopped — save the employee info",
@@ -3308,10 +3308,10 @@ function ibanValid(s) {
   for (const ch of (v.slice(4) + v.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55))) r = (r * 10 + Number(ch)) % 97;
   return r === 1;
 }
-// A Saudi ID / Iqama number: 10 digits starting 1 or 2 (owner 2026-12-23: the check-digit test was dropped, too strict).
+// Owner 2026-12-28: the project hires residents only: the employee's number is an Iqama, 10 digits starting with 2.
 function idValid(s) {
   const v = String(s || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
-  return /^[12]\d{9}$/.test(v);
+  return /^2\d{9}$/.test(v);
 }
 const todaySA = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 // Employee no. (owner 2026-12-23): MASR + 4 digits (MASR0001), its own for every hire; not the route no.
@@ -3535,7 +3535,8 @@ function idNatClash(id, nat) {
 // Owner 2026-12-28: a reserve with something to check carries a note ("عليه ملاحظة"); the owner previews and corrects it.
 // Same checks in the server (save): such a reserve can't be hired until it is corrected.
 const badName = (s) => { const v = String(s ?? "").trim(); return !v || /^(n\/?a|none|null|unknown|-+|\.+)$/i.test(v) || v.replace(/[^\p{L}]/gu, "").length < 4 || v.split(/\s+/).length < 2; };
-const fakeNat = (s) => !String(s ?? "").trim() || /معالج/.test(String(s));
+// Owner 2026-12-28 (later): «معالجة» is a real status (Iqama being processed): accepted and hireable. Only a blank nationality is wrong.
+const fakeNat = (s) => !String(s ?? "").trim();
 function rsvIssues(r) {
   const out = [];
   if (fakeNat(r.nationality)) out.push(t("الجنسية غير صحيحة"));
@@ -3619,6 +3620,16 @@ async function handlePhoto(kind, file, inp) {
         showReview(kind, false);
         setStatus(kind, "err", `<b style="color:#b91c1c">${t("⛔ ممنوع التعيين: الكفيل في الإقامة من الجهات الممنوعة (شركة النمو والتفوق لحلول التسويق / إسماعيل علي أبو داود)")}</b><br><span style="color:#b91c1c">${t("الكفيل في الإقامة:")} ${escapeHtml(data.employer)}</span>`);
         toast(t("⛔ ممنوع التعيين: الكفيل من الجهات الممنوعة"));
+        return;
+      }
+      // Owner 2026-12-28: the project hires residents only. An employee's number that is read but does not start with 2 is refused at once.
+      const idRead = String(data.id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, "");
+      if (kind === "id" && idRead && !/^2/.test(idRead)) {
+        delete images[kind]; img.removeAttribute("src"); img.hidden = true;
+        for (const f of FIELDS[kind]) { const el = form.elements[f]; if (el) el.value = ""; }
+        showReview(kind, false);
+        setStatus(kind, "err", `<b style="color:#b91c1c">${t("⛔ رقم الإقامة لازم يبدأ بـ 2 — المشروع للمقيمين فقط.")}</b><br><span style="color:#b91c1c">${t("إذا هي إقامة فالرقم انقرأ غلط: صوّر الإقامة من جديد بصورة أوضح.")}</span>`);
+        toast(t("⛔ رقم الإقامة لازم يبدأ بـ 2"));
         return;
       }
       // Owner's rule (2026-12-28): an ID number starting with 1 is a Saudi ID, 2 is an Iqama. A number that doesn't fit the
@@ -3850,7 +3861,7 @@ function editReserveUI(id) {
   $("#erNote").textContent = rsvIssues(r).length ? "⚠️ " + rsvIssues(r).join(" · ") : "";
   $("#erNameAr").value = r.name_ar || ""; $("#erNameEn").value = badName(r.name_en) ? "" : r.name_en || "";
   $("#erNat").value = fakeNat(r.nationality) ? "" : r.nationality || ""; $("#erId").value = r.id_number || "";
-  $("#erNatList").innerHTML = Object.keys(NAT_EN).filter(k => !/معالج/.test(k)).map(k => `<option value="${escapeHtml(k)}">`).join("");
+  $("#erNatList").innerHTML = Object.keys(NAT_EN).map(k => `<option value="${escapeHtml(k)}">`).join("");
   $("#dlgEditReserve").showModal();
 }
 $("#erView").onclick = () => { if (erId) openDocs(erId); };
@@ -3861,7 +3872,7 @@ $("#erOk").onclick = async () => {
   if (badName(f.name_ar)) bad.push(t("الاسم العربي ناقص"));
   if (badName(f.name_en)) bad.push(t("الاسم الإنجليزي ناقص"));
   if (fakeNat(f.nationality)) bad.push(t("الجنسية غير صحيحة"));
-  if (!/^[12]\d{9}$/.test(f.id_number)) bad.push(t("رقم الهوية 10 أرقام ويبدأ بـ 1 أو 2"));
+  if (!idValid(f.id_number)) bad.push(t("رقم الإقامة 10 أرقام ويبدأ بـ 2"));
   else if (idNatClash(f.id_number, f.nationality)) bad.push(t("رقم الهوية لا يطابق الجنسية"));
   if (bad.length) return toast(bad.join(" · "));
   $("#erOk").disabled = true;
@@ -4083,7 +4094,7 @@ const MISSING = {
   baladiya_status: "لم يتم اختيار حالة بطاقة البلدية (سارية / منتهية)",
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
-  bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (لازم 10 أرقام تبدأ بـ 1 أو 2) — راجع الرقم من الهوية",
+  bad_id_number: "⛔ رقم الإقامة غير صحيح (لازم 10 أرقام تبدأ بـ 2 — المشروع للمقيمين فقط) — راجع الرقم من الإقامة",
   bad_nationality: "⛔ الجنسية غير صحيحة — اكتب جنسية الشخص الصحيحة كما في الإقامة",
   bad_name_en: "⛔ الاسم الإنجليزي ناقص أو غير صحيح — صوّر الهوية من جديد",
   bad_name_ar: "⛔ الاسم العربي ناقص أو غير صحيح — صوّر الهوية من جديد",
@@ -6100,7 +6111,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.58";
+const APP_VERSION = "2.59";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

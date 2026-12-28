@@ -159,10 +159,12 @@ function ibanValid(s: unknown) {
   for (const ch of n) r = (r * 10 + Number(ch)) % 97;
   return r === 1;
 }
-// A Saudi ID / Iqama number: 10 digits starting 1 or 2 (owner 2026-12-23: the check-digit test was dropped, too strict).
+// Owner 2026-12-28: the project hires residents only, so the employee's number is an Iqama: 10 digits starting with 2. Anything else is refused.
 function idValid(s: unknown) {
-  return /^[12]\d{9}$/.test(digits(s));
+  return /^2\d{9}$/.test(digits(s));
 }
+// The account holder (an account in another person's name) may be a Saudi: 1 or 2.
+const holderIdValid = (s: unknown) => /^[12]\d{9}$/.test(digits(s));
 // Owner 2026-12-28: 1... = Saudi ID (Saudis only), 2... = Iqama (non-Saudis). A number that does not fit the nationality is a misread.
 function idNatClash(id: unknown, nat: unknown) {
   const n = digits(id), s = String(nat ?? "").trim();
@@ -170,9 +172,10 @@ function idNatClash(id: unknown, nat: unknown) {
   const saudi = /سعود|saudi/i.test(s);
   return (n[0] === "1" && !saudi) || (n[0] === "2" && saudi);
 }
-// Owner 2026-12-28: "NA", one word or a blank is not a name; "معالجة" is not a nationality. Same checks in index.html.
+// Owner 2026-12-28: "NA", one word or a blank is not a name (strict). The ID number must be read clearly (strict).
 const badName = (s: unknown) => { const v = String(s ?? "").trim(); return !v || /^(n\/?a|none|null|unknown|-+|\.+)$/i.test(v) || v.replace(/[^\p{L}]/gu, "").length < 4 || v.split(/\s+/).length < 2; };
-const fakeNat = (s: unknown) => !String(s ?? "").trim() || /معالج/.test(String(s));
+// Owner 2026-12-28 (later): «معالجة» is a real status (Iqama being processed): accepted and hireable. Only a blank nationality is wrong.
+const fakeNat = (s: unknown) => !String(s ?? "").trim();
 // Relaxed matching with the photo (owner 2026-12-23): the photo reader may misread a character or a name spelling.
 const diffs = (a: string, b: string) => a.length !== b.length ? 99 : [...a].filter((c, i) => c !== b[i]).length;
 const shareWord = (a: unknown, b: unknown) => {
@@ -781,7 +784,7 @@ Deno.serve(async (req) => {
       row.holder_id_number = digits(row.holder_id_number) || (cur?.holder_id_number ?? null);
       if (!row.holder_name) row.holder_name = cur?.holder_name || row.bank_holder;
       if (!row.holder_id_number) { if (!cur) missing.push("holder_id_number"); }
-      else if (!idValid(row.holder_id_number)) missing.push("bad_holder_id");
+      else if (!holderIdValid(row.holder_id_number)) missing.push("bad_holder_id");
       else if (row.holder_id_number === digits(row.id_number)) missing.push("holder_same_id");
       if (!holder_image && !cur) missing.push("holder_id_image");
     } else if (row.bank_holder) { row.holder_name = null; row.holder_id_number = null; }
