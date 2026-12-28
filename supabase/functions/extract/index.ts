@@ -40,6 +40,7 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
     prompt: `يُفترض أن تكون هذه صورة هوية وطنية سعودية أو إقامة (هوية مقيم) أو وثيقة هوية مشابهة.
 استخرج هذه الحقول فقط كما هي مكتوبة في الوثيقة بدقة:
 - name_ar: الاسم بالعربي كاملاً. name_en: الاسم بالإنجليزي كاملاً كما هو مطبوع.
+- إذا لم يكن الاسم الإنجليزي مطبوعاً في الوثيقة، أو مكتوباً NA أو N/A أو غير ذلك مما ليس اسماً: اكتب في name_en الاسم العربي نفسه بحروف إنجليزية كبيرة بالتهجئة الشائعة في السعودية والخليج، اسماً اسماً وبنفس الترتيب ودون حذف أو إضافة (مثال: نواف محمد يحيى ← NAWAF MOHAMMED YAHYA، عبدالله ← ABDULLAH)، واجعل name_en_source = "translated". إذا كان الاسم الإنجليزي مطبوعاً فانقله كما هو واجعل name_en_source = "printed".
 - id_number: رقم الهوية/الإقامة (10 أرقام عادةً) بالأرقام الإنجليزية فقط.
 - nationality: الجنسية بالعربي كما في الوثيقة (للهوية الوطنية: سعودي).
 - birth_date: تاريخ الميلاد بالميلادي بصيغة YYYY-MM-DD. إذا كان مكتوباً بالهجري فقط فحوّله إلى الميلادي بدقة.
@@ -127,6 +128,8 @@ Deno.serve(async (req) => {
 
     // doc_seen: what the photo really is, so a bank card put in the ID box (or the reverse) is refused (owner's rule 2026-12-22).
     const props: Record<string, unknown> = { ...Object.fromEntries([...spec.fields, "notes"].map((f) => [f, { type: "string" }])), doc_seen: { type: "string", enum: ["id", "bank", "other"] }, clear: { type: "boolean" } };
+    // Owner 2026-12-28: an ID with no English name (or "NA") gets the Arabic name written in English letters, marked "translated".
+    if (kind === "id") props.name_en_source = { type: "string", enum: ["printed", "translated"] };
     const read = async (model: string) => {
       const params = {
         model,
