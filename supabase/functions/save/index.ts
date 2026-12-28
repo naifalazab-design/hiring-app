@@ -170,6 +170,9 @@ function idNatClash(id: unknown, nat: unknown) {
   const saudi = /سعود|saudi/i.test(s);
   return (n[0] === "1" && !saudi) || (n[0] === "2" && saudi);
 }
+// Owner 2026-12-28: "NA", one word or a blank is not a name; "معالجة" is not a nationality. Same checks in index.html.
+const badName = (s: unknown) => { const v = String(s ?? "").trim(); return !v || /^(n\/?a|none|null|unknown|-+|\.+)$/i.test(v) || v.replace(/[^\p{L}]/gu, "").length < 4 || v.split(/\s+/).length < 2; };
+const fakeNat = (s: unknown) => !String(s ?? "").trim() || /معالج/.test(String(s));
 // Relaxed matching with the photo (owner 2026-12-23): the photo reader may misread a character or a name spelling.
 const diffs = (a: string, b: string) => a.length !== b.length ? 99 : [...a].filter((c, i) => c !== b[i]).length;
 const shareWord = (a: unknown, b: unknown) => {
@@ -450,8 +453,9 @@ async function hireReserve(who: Who, body: Record<string, any>) {
   // Everything is checked again before the hire (owner's rule 2026-12-22): nothing incomplete or wrong reaches the records.
   {
     const miss: string[] = [];
-    if (!r.name_ar) miss.push("name_ar");
-    if (!r.name_en) miss.push("name_en");
+    if (!r.name_ar) miss.push("name_ar"); else if (badName(r.name_ar)) miss.push("bad_name_ar");
+    if (!r.name_en) miss.push("name_en"); else if (badName(r.name_en)) miss.push("bad_name_en");
+    if (r.nationality && fakeNat(r.nationality)) miss.push("bad_nationality");   // owner 2026-12-28
     if (!idValid(r.id_number)) miss.push("bad_id_number");
     else if (idNatClash(r.id_number, r.nationality)) miss.push("id_nationality");   // owner 2026-12-28
     if (!r.nationality) miss.push("nationality");
@@ -554,6 +558,42 @@ async function cancelReserve(who: Who, body: Record<string, any>) {
   return json({ ok: true });
 }
 
+// Owner 2026-12-28: only the owner may correct a reserve's names, nationality and ID number, after checking its photos.
+// No other user (management included). The change is kept in the change log with the old and new values.
+async function editReserve(who: Who, body: Record<string, any>) {
+  if (!who.admin) return json({ ok: false, error: "no_permission" });
+  if (!UUID.test(body.id ?? "")) return json({ ok: false, error: "bad_request" });
+  const f = body.fields ?? {};
+  const next = { name_ar: String(f.name_ar ?? "").trim().replace(/\s+/g, " ").slice(0, 120), name_en: String(f.name_en ?? "").trim().replace(/\s+/g, " ").toUpperCase().slice(0, 120),
+    nationality: String(f.nationality ?? "").trim().slice(0, 60), id_number: digits(f.id_number) };
+  const miss: string[] = [];
+  if (badName(next.name_ar)) miss.push("bad_name_ar");
+  if (badName(next.name_en)) miss.push("bad_name_en");
+  if (fakeNat(next.nationality)) miss.push("bad_nationality");
+  if (!idValid(next.id_number)) miss.push("bad_id_number");
+  else if (idNatClash(next.id_number, next.nationality)) miss.push("id_nationality");
+  if (miss.length) return json({ ok: false, error: "missing", missing: miss });
+  const { data: r, error: e0 } = await db.from("reserves").select("id,name_ar,name_en,nationality,id_number,hired_at,cancelled_at").eq("id", body.id).maybeSingle();
+  if (e0) throw e0;
+  if (!r || r.cancelled_at) return json({ ok: false, error: "not_found" });
+  if (r.hired_at) return json({ ok: false, error: "reserve_hired" });
+  const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => String(r[k] ?? "") !== next[k]);
+  if (!changed.length) return json({ ok: true, repeat: true });
+  if (changed.includes("id_number")) {
+    const { data: twin } = await db.from("reserves").select("id").eq("id_number", next.id_number).is("hired_at", null).is("cancelled_at", null).neq("id", r.id).gte("created_at", reserveCutoff()).limit(1);
+    if (twin?.length) return json({ ok: false, error: "reserve_dup" });
+  }
+  const patch: Record<string, unknown> = Object.fromEntries(changed.map((k) => [k, next[k]]));
+  const now = new Date().toISOString();
+  const { error } = await db.from("reserves").update({ ...patch, updated_at: now, updated_by: who.actor }).eq("id", r.id).is("hired_at", null).is("cancelled_at", null);
+  const refused = await dbRefusal(error, { ...r, ...patch });
+  if (refused) return refused;
+  if (error) throw error;
+  await db.from("audit_log").insert({ tbl: "reserves", row_id: r.id, op: "UPDATE", actor: who.actor, changed,
+    old: Object.fromEntries(changed.map((k) => [k, r[k]])), new: patch });
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -566,6 +606,7 @@ Deno.serve(async (req) => {
     if (body.action === "reserves") return await listReserves(who);
     if (body.action === "hire_reserve") return await hireReserve(who, body);
     if (body.action === "cancel_reserve") return await cancelReserve(who, body);
+    if (body.action === "edit_reserve") return await editReserve(who, body);
     if (body.action === "reserves_export") return await exportReserves(who);
     if (body.action === "stop") return await stopHire(who, body);
     if (!record || !UUID.test(record.id)) return json({ ok: false, error: "bad_request" });
@@ -712,6 +753,9 @@ Deno.serve(async (req) => {
       if (row.name_ar && !row.name_en) missing.push("name_en");
       if (row.name_en && !row.name_ar) missing.push("name_ar");
       if (!row.nationality) missing.push("nationality");
+      else if (fakeNat(row.nationality)) missing.push("bad_nationality");   // owner 2026-12-28
+      if (row.name_en && badName(row.name_en)) missing.push("bad_name_en");
+      if (row.name_ar && badName(row.name_ar)) missing.push("bad_name_ar");
       if (!record.district) missing.push("district");
       const x = extraFields(record);
       if (!x.job_title) missing.push("job_title");

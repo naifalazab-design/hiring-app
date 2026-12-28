@@ -1377,6 +1377,21 @@
   </form>
 </dialog>
 
+<!-- Owner 2026-12-28: the owner (only) corrects a reserve's data after checking its photos (معاينة) -->
+<dialog id="dlgEditReserve">
+  <form method="dialog">
+    <h3>✏️ تعديل بيانات الاحتياطي</h3>
+    <p id="erNote" class="small" style="margin:0 0 8px;color:var(--danger)" dir="auto"></p>
+    <label>الاسم بالعربي *<input type="text" id="erNameAr" maxlength="120" dir="rtl"></label>
+    <label>الاسم بالإنجليزي *<input type="text" id="erNameEn" maxlength="120" dir="ltr"></label>
+    <label>الجنسية *<input type="text" id="erNat" maxlength="60" list="erNatList" dir="rtl"></label>
+    <datalist id="erNatList"></datalist>
+    <label>رقم الهوية / الإقامة *<input type="text" id="erId" maxlength="10" inputmode="numeric" dir="ltr"></label>
+    <p class="small" style="margin:8px 0 0">افتح «معاينة» أولاً واكتب البيانات كما هي في الهوية. كل تعديل يُحفظ في سجل التغييرات.</p>
+    <div class="actions" style="margin-top:14px"><button class="btn primary" type="button" id="erOk">💾 حفظ</button><button class="btn" type="button" id="erView">👁 معاينة</button><button class="btn" value="cancel" formnovalidate>رجوع</button></div>
+  </form>
+</dialog>
+
 <!-- Owner 2026-12-28: cancel a reserve, with a reason; the person's data is withdrawn -->
 <dialog id="dlgCancelReserve">
   <form method="dialog">
@@ -1603,7 +1618,8 @@ const EN = {
   "صورة الإقامة / الهوية": "Iqama / ID photo", "صورة الحساب البنكي (الآيبان)": "Bank account (IBAN) photo",
   "الروابط صالحة لمدة 10 دقائق. لا تُرسل للموظف.": "Links are valid for 10 minutes. Never sent to the employee.",
   "لم يُعثر على هذا الموظف في النظام": "This employee wasn't found in the system",
-  "المعلومات": "Info", "معاينة": "Preview", "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2.": "⛔ The ID number does not fit the nationality: numbers starting with 1 are for Saudis only; an Iqama starts with 2.", "غالباً الرقم انقرأ غلط — صوّر الهوية / الإقامة من جديد بصورة أوضح.": "The number was probably misread — take a clearer photo of the ID / Iqama.", "⛔ رقم الهوية لا يطابق الجنسية — صوّر من جديد": "⛔ ID number does not fit the nationality — take the photo again", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
+  "المعلومات": "Info", "معاينة": "Preview", "الجنسية غير صحيحة": "Nationality is not valid", "الاسم الإنجليزي ناقص": "English name missing", "الاسم العربي ناقص": "Arabic name missing",
+  "رقم الهوية لا يطابق الجنسية": "ID number does not fit the nationality", "رقم الهوية 10 أرقام ويبدأ بـ 1 أو 2": "The ID number is 10 digits starting with 1 or 2", "✓ تم تعديل بيانات {name}": "✓ {name} updated", "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2.": "⛔ The ID number does not fit the nationality: numbers starting with 1 are for Saudis only; an Iqama starts with 2.", "غالباً الرقم انقرأ غلط — صوّر الهوية / الإقامة من جديد بصورة أوضح.": "The number was probably misread — take a clearer photo of the ID / Iqama.", "⛔ رقم الهوية لا يطابق الجنسية — صوّر من جديد": "⛔ ID number does not fit the nationality — take the photo again", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
   "تعذر تجهيز معلومات الموظف الموسمي": "Couldn't prepare the seasonal employee info",
   "✓ تم الحفظ — معلومات الموظف الموسمي": "✓ Saved — seasonal employee info",
   "⛔ تم الإيقاف — احفظ معلومات الموظف": "⛔ Stopped — save the employee info",
@@ -3516,6 +3532,18 @@ function idNatClash(id, nat) {
   const saudi = /سعود|saudi/i.test(s);
   return (n[0] === "1" && !saudi) || (n[0] === "2" && saudi);
 }
+// Owner 2026-12-28: a reserve with something to check carries a note ("عليه ملاحظة"); the owner previews and corrects it.
+// Same checks in the server (save): such a reserve can't be hired until it is corrected.
+const badName = (s) => { const v = String(s ?? "").trim(); return !v || /^(n\/?a|none|null|unknown|-+|\.+)$/i.test(v) || v.replace(/[^\p{L}]/gu, "").length < 4 || v.split(/\s+/).length < 2; };
+const fakeNat = (s) => !String(s ?? "").trim() || /معالج/.test(String(s));
+function rsvIssues(r) {
+  const out = [];
+  if (fakeNat(r.nationality)) out.push(t("الجنسية غير صحيحة"));
+  if (badName(r.name_en)) out.push(t("الاسم الإنجليزي ناقص"));
+  if (badName(r.name_ar)) out.push(t("الاسم العربي ناقص"));
+  if (idNatClash(r.id_number, r.nationality)) out.push(t("رقم الهوية لا يطابق الجنسية"));
+  return out;
+}
 function blockedSponsor(employer) {
   const norm = (s) => String(s ?? "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const tight = (s) => norm(s).replace(/^(شركه|مؤسسه)\s+/, "").replace(/\s+/g, "");
@@ -3759,7 +3787,7 @@ function renderReserveFilters() {
   fV.innerHTML = opt("", t("كل الحالات"), val) + opt("note", t("عليه ملاحظة"), val) + opt("valid", t("صالح"), val) + opt("expired", t("منتهي الصلاحية"), val) + opt("dup", t("مكرر — للمراجعة"), val);
   const pass = (r, skipReg, skipCity) => (skipReg || !fR.value || r.region === fR.value) && (skipCity || !fC.value || r.district === fC.value)
     && (!fS.value || (r.started_with || "").trim() === fS.value)
-    && (!fV.value || (fV.value === "note" ? (!!r.dup_review || left(r) <= 0 || r.bank_holder_differs === true) : fV.value === "valid" ? left(r) > 0 : fV.value === "expired" ? left(r) <= 0 : !!r.dup_review));
+    && (!fV.value || (fV.value === "note" ? (!!r.dup_review || left(r) <= 0 || r.bank_holder_differs === true || rsvIssues(r).length > 0) : fV.value === "valid" ? left(r) > 0 : fV.value === "expired" ? left(r) <= 0 : !!r.dup_review));
   // The circles count the other filters (city, supervisor, status) but not the region, so every region stays visible.
   const base = reserves.filter(r => pass(r, true));
   const exp = (xs) => xs.filter(r => left(r) <= 0).length;
@@ -3796,7 +3824,7 @@ function renderReserves() {
     <div class="rec emp">
       <div class="av" aria-hidden="true">${escapeHtml((nm(r) || "?").trim().charAt(0))}</div>
       <div>
-        <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span> ${r.dup_review ? `<span class="pill dup" title="${escapeHtml(t("نفس الشخص مسجّل مرتين في الاحتياطي — راجع وأبقِ الصحيح"))}">${t("مكرر — للمراجعة")}</span>` : ""} ${left(r) > 0 ? `<span class="pill">${t("صالح {n} يوم", { n: left(r) })}</span>` : `<span class="pill off">${t("⛔ انتهت صلاحيته — أدخله من جديد")}</span>`}</div>
+        <div class="name">${escapeHtml(nm(r))} <span class="pill gold">${t("احتياطي")}</span> ${r.dup_review ? `<span class="pill dup" title="${escapeHtml(t("نفس الشخص مسجّل مرتين في الاحتياطي — راجع وأبقِ الصحيح"))}">${t("مكرر — للمراجعة")}</span>` : ""} ${rsvIssues(r).length ? `<span class="pill dup" title="${escapeHtml(rsvIssues(r).join(" · "))}">⚠️ ${t("عليه ملاحظة")}</span>` : ""} ${left(r) > 0 ? `<span class="pill">${t("صالح {n} يوم", { n: left(r) })}</span>` : `<span class="pill off">${t("⛔ انتهت صلاحيته — أدخله من جديد")}</span>`}</div>
         <div class="meta">
           <span>🆔 ${escapeHtml(r.id_number || "—")}</span>
           ${r.nationality ? `<span>${escapeHtml(natShow(r.nationality))}</span>` : ""}
@@ -3805,13 +3833,47 @@ function renderReserves() {
           ${placeName(r.region, r.district) ? `<span>📍 ${escapeHtml(placeName(r.region, r.district))}</span>` : ""}
           ${r.started_with ? `<span>👤 ${t("المشرف:")} ${escapeHtml(r.started_with)}</span>` : ""}
           <span>🗓 ${t("أُضيف:")} ${escapeHtml((r.created_at || "").slice(0, 10))}</span>
+          ${rsvIssues(r).length ? `<span style="color:var(--danger);font-weight:700">⚠️ ${escapeHtml(rsvIssues(r).join(" · "))}</span>` : ""}
         </div>
       </div>
-      <div class="actions">${isAdmin() ? `<button class="btn sm" type="button" data-view="${escapeHtml(r.id)}">👁 ${t("معاينة")}</button>` : ""}${left(r) > 0 ? `<button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button>` : ""}<button class="btn sm danger" type="button" data-rcancel="${escapeHtml(r.id)}">✕ ${t("إلغاء")}</button></div>
+      <div class="actions">${isAdmin() ? `<button class="btn sm" type="button" data-view="${escapeHtml(r.id)}">👁 ${t("معاينة")}</button><button class="btn sm" type="button" data-redit="${escapeHtml(r.id)}">✏️ ${t("تعديل")}</button>` : ""}${left(r) > 0 ? `<button class="btn sm primary" type="button" data-hire="${escapeHtml(r.id)}">✅ ${t("تعيين")}</button>` : ""}<button class="btn sm danger" type="button" data-rcancel="${escapeHtml(r.id)}">✕ ${t("إلغاء")}</button></div>
     </div>`).join("");
   box.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => hireReserveUI(b.dataset.hire));
   box.querySelectorAll("[data-rcancel]").forEach(b => b.onclick = () => cancelReserveUI(b.dataset.rcancel));
+  box.querySelectorAll("[data-redit]").forEach(b => b.onclick = () => editReserveUI(b.dataset.redit));
 }
+// Owner 2026-12-28: correct a reserve after checking its photos. Owner only, never other users (the server checks again).
+let erId = null;
+function editReserveUI(id) {
+  const r = reserves.find(x => x.id === id); if (!r || !isAdmin()) return;
+  erId = id;
+  $("#erNote").textContent = rsvIssues(r).length ? "⚠️ " + rsvIssues(r).join(" · ") : "";
+  $("#erNameAr").value = r.name_ar || ""; $("#erNameEn").value = badName(r.name_en) ? "" : r.name_en || "";
+  $("#erNat").value = fakeNat(r.nationality) ? "" : r.nationality || ""; $("#erId").value = r.id_number || "";
+  $("#erNatList").innerHTML = Object.keys(NAT_EN).filter(k => !/معالج/.test(k)).map(k => `<option value="${escapeHtml(k)}">`).join("");
+  $("#dlgEditReserve").showModal();
+}
+$("#erView").onclick = () => { if (erId) openDocs(erId); };
+$("#erOk").onclick = async () => {
+  if (!isAdmin()) return;
+  const f = { name_ar: $("#erNameAr").value.trim(), name_en: $("#erNameEn").value.trim().toUpperCase(), nationality: $("#erNat").value.trim(), id_number: $("#erId").value.trim() };
+  const bad = [];
+  if (badName(f.name_ar)) bad.push(t("الاسم العربي ناقص"));
+  if (badName(f.name_en)) bad.push(t("الاسم الإنجليزي ناقص"));
+  if (fakeNat(f.nationality)) bad.push(t("الجنسية غير صحيحة"));
+  if (!/^[12]\d{9}$/.test(f.id_number)) bad.push(t("رقم الهوية 10 أرقام ويبدأ بـ 1 أو 2"));
+  else if (idNatClash(f.id_number, f.nationality)) bad.push(t("رقم الهوية لا يطابق الجنسية"));
+  if (bad.length) return toast(bad.join(" · "));
+  $("#erOk").disabled = true;
+  try {
+    await callFunction("save", { action: "edit_reserve", id: erId, fields: f });
+    $("#dlgEditReserve").close();
+    toast(t("✓ تم تعديل بيانات {name}", { name: f.name_ar }));
+    loadReserves();
+  } catch (e) {
+    showReject(e.code ? rejectReasons({ ok: false, code: e.code, message: e.message, data: e.data }) : [e.message]);
+  } finally { $("#erOk").disabled = false; }
+};
 // Owner 2026-12-28: every user can cancel a reserve they see, with a reason. It leaves the list at once.
 let crId = null;
 function cancelReserveUI(id) {
@@ -4022,6 +4084,9 @@ const MISSING = {
   bank_name: "اسم البنك غير موجود",
   bank_holder: "اسم صاحب الحساب البنكي غير موجود",
   bad_id_number: "⛔ رقم الهوية / الإقامة غير صحيح (لازم 10 أرقام تبدأ بـ 1 أو 2) — راجع الرقم من الهوية",
+  bad_nationality: "⛔ الجنسية غير صحيحة — اكتب جنسية الشخص الصحيحة كما في الإقامة",
+  bad_name_en: "⛔ الاسم الإنجليزي ناقص أو غير صحيح — صوّر الهوية من جديد",
+  bad_name_ar: "⛔ الاسم العربي ناقص أو غير صحيح — صوّر الهوية من جديد",
   id_nationality: "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2 — صوّر الهوية من جديد",
   bad_iban: "⛔ رقم الآيبان غير صحيح (يبدأ بـ SA و 24 خانة وأرقام التحقق صحيحة) — راجع كل خانة، ولا تكتب رقم الهوية أو أي رقم آخر مكانه",
   birth_date: "تاريخ الميلاد غير موجود — يُقرأ من صورة الهوية",
@@ -6035,7 +6100,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.57";
+const APP_VERSION = "2.58";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
