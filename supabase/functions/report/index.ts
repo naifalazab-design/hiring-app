@@ -4,7 +4,9 @@
 //    manager(s) get their own region only. Recipients live in report_recipients
 //    (server only, never in this public code).
 //  - Attached: the full, up-to-date RRs Database (same columns as the app, from A1), English; in the last 24 hours the ID Number is green (Hired),
-//    red (Terminated) or yellow (edited, with the edited cells yellow). Formal English e-mail, short subject, no data in the body.
+//    red (Terminated) or yellow (edited, with the edited cells yellow). Short subject, no data in the body.
+//  - Owner 2026-12-28: region e-mails in formal Arabic, CC the management team; the Kingdom e-mail in formal English. A region
+//    with nothing in the system gets a short Arabic e-mail with no file (start date + please upload). One run per region a day.
 // The script proves itself with a key; only the key's hash is stored (report_config). Nothing is sent to hired employees.
 // demo: true = the same e-mail with made-up rows, sent to the BCC list only (to check the look).
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -159,21 +161,44 @@ async function buildFile(recs: Emp[], spv: Record<string, { name: string; phone:
   return { b64: encodeBase64(new Uint8Array(await wb.xlsx.writeBuffer())), nNew, nStop, onDuty };
 }
 
-// The e-mail (owner's rules, 2026-12-21; bilingual since 2026-12-23): formal English then Arabic, short subject, and no data in the body (all of it is in the file).
-function mail(scopeEn: string, day: string) {
-  const AR: Record<string, string> = { "All Regions": "جميع المناطق", "Central Region": "المنطقة الوسطى", "West Region": "المنطقة الغربية", "East Region": "المنطقة الشرقية", "South Region": "المنطقة الجنوبية" };
-  const scopeAr = AR[scopeEn] ?? scopeEn;
-  const subject = `Daily Hiring Report - ${scopeEn} - ${nice(day)} | تقرير التعيين اليومي`;
-  const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px;color:#0b2545;line-height:1.5">
-<p>Dear Team,</p>
-<p>Please find attached the updated RRs Database for ${esc(scopeEn)} as of 4:00 PM, ${nice(day)}.</p>
-<p>Best regards,<br>Ramadan Seasonal HC</p>
-<div dir="rtl" style="text-align:right;margin-top:28px;font-family:Calibri,Arial,sans-serif">
-<p>السلام عليكم ورحمة الله،</p>
-<p>مرفق لكم قاعدة بيانات RRs المحدّثة لـ${esc(scopeAr)} حتى الساعة 4:00 عصراً، بتاريخ ${niceAr(day)}.</p>
-<p>مع التحية،<br>Ramadan Seasonal HC</p></div></div>`;
-  const text = `Dear Team,\n\nPlease find attached the updated RRs Database for ${scopeEn} as of 4:00 PM, ${nice(day)}.\n\nBest regards,\nRamadan Seasonal HC\n\n\nالسلام عليكم ورحمة الله،\n\nمرفق لكم قاعدة بيانات RRs المحدّثة لـ${scopeAr} حتى الساعة 4:00 عصراً، بتاريخ ${niceAr(day)}.\n\nمع التحية،\nRamadan Seasonal HC`;
+// The e-mails (owner 2026-12-28): a region's e-mail is in formal Arabic only; the Kingdom (management) e-mail in formal
+// English only. Formal opening (no religious greeting), short subject, no data in the body (all of it is in the file).
+const SCOPE_AR: Record<string, string> = { "All Regions": "جميع المناطق", "Central Region": "المنطقة الوسطى", "West Region": "المنطقة الغربية", "East Region": "المنطقة الشرقية", "South Region": "المنطقة الجنوبية" };
+// The time the data is taken at, Riyadh time (4:00 PM on the daily run; the real time when sent by hand).
+function asOf() {
+  const d = new Date(Date.now() + 3 * 3600e3), h = d.getUTCHours(), m = String(d.getUTCMinutes()).padStart(2, "0"), h12 = h % 12 || 12;
+  return { en: `${h12}:${m} ${h < 12 ? "AM" : "PM"}`, ar: `${h12}:${m} ${h < 12 ? "صباحاً" : h < 15 ? "ظهراً" : h < 18 ? "عصراً" : "مساءً"}` };
+}
+const BOX = `font-family:Calibri,Arial,sans-serif;font-size:14px;color:#0b2545;line-height:1.6`;
+function arMail(subject: string, lines: string[]) {
+  const html = `<div dir="rtl" style="${BOX};text-align:right">
+<p>السادة الكرام،</p>
+${lines.map((l) => `<p>${esc(l)}</p>`).join("\n")}
+<p>مع خالص التحية،<br>Ramadan Seasonal HC</p></div>`;
+  const text = `السادة الكرام،\n\n${lines.join("\n\n")}\n\nمع خالص التحية،\nRamadan Seasonal HC`;
   return { subject, html, text };
+}
+function mail(scopeEn: string, day: string) {
+  const t = asOf();
+  if (scopeEn === "All Regions") {
+    const line = `Please find attached the updated RRs Database for all regions as of ${t.en}, ${nice(day)}.`;
+    return { subject: `Daily Hiring Report - All Regions - ${nice(day)}`,
+      html: `<div style="${BOX}">\n<p>Dear All,</p>\n<p>${esc(line)}</p>\n<p>Best regards,<br>Ramadan Seasonal HC</p></div>`,
+      text: `Dear All,\n\n${line}\n\nBest regards,\nRamadan Seasonal HC` };
+  }
+  const scopeAr = SCOPE_AR[scopeEn] ?? scopeEn;
+  return arMail(`تقرير التعيين اليومي - ${scopeAr} - ${niceAr(day)}`,
+    [`مرفق لكم قاعدة بيانات RRs المحدّثة لـ${scopeAr} حتى الساعة ${t.ar} بتاريخ ${niceAr(day)}، وتشمل الاحتياطي والتعيين والفصل.`]);
+}
+// Owner 2026-12-28: a region with nothing in the system (no reserve, hire or termination) still gets a daily e-mail,
+// with no attachment: nothing entered yet, the region's start date (first batch in the plan), and a request to upload.
+function emptyMail(scopeEn: string, day: string, start: string | null) {
+  const scopeAr = SCOPE_AR[scopeEn] ?? scopeEn, t = asOf();
+  return arMail(`تقرير التعيين اليومي - ${scopeAr} - ${niceAr(day)}`, [
+    `نفيدكم بأنه حتى الساعة ${t.ar} بتاريخ ${niceAr(day)}، لا يوجد في النظام أي موظف احتياطي أو تعيين أو فصل لـ${scopeAr}.`,
+    ...(start ? [`علماً بأن تاريخ بدء ${scopeAr} هو ${niceAr(start)}.`] : []),
+    "نأمل منكم رفع بيانات موظفيكم على النظام في أقرب وقت.",
+  ]);
 }
 
 function demoRows(region: string): Emp[] {
@@ -246,13 +271,39 @@ Deno.serve(async (req) => {
       for (const [code, , en] of REGIONS) {
         const to = (people ?? []).filter((p) => p.kind === "to" && p.region === code).map((p) => p.email).filter((x) => !team.includes(x));
         // Owner 2026-12-24: the owner gets every e-mail from the project account as a hidden copy (BCC), except the Kingdom e-mail where he is visible.
-        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: none, bcc: bcc.filter((x) => !to.includes(x)) }]);
+        // Owner 2026-12-28: the region e-mails also go in CC to the management team (the "cc" rows: Osama, Mohamad Taleb,
+        // Wafaa, Anwar, Abdulaziz) so they see what each region received; to stop it later, change this line only.
+        const ccToday = cc.filter((x) => !to.includes(x));
+        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: ccToday, bcc: bcc.filter((x) => !to.includes(x) && !ccToday.includes(x)) }]);
       }
       groups.push(["all", "All Regions", all ?? [], { to: team, cc: none, bcc: none }]);
     }
+    // Owner 2026-12-28: e-mails without a file are made only for a sender that says it can send them (nofile: true),
+    // so an older copy of the sender script never gets one. Start date of a region = its first batch in the plan.
+    const nofile = body.nofile === true && !demo && !kingdom;
+    const starts: Record<string, string> = {};
+    if (nofile) {
+      const { data: pl, error: eP } = await db.from("hc_plan").select("region,start_date");
+      if (eP) throw eP;
+      for (const p of pl ?? []) if (p.start_date && (!starts[p.region] || p.start_date < starts[p.region])) starts[p.region] = p.start_date;
+    }
+    // One run per region per day: a run by hand earlier today means the 4 PM run sends nothing for that region.
+    const sentToday = new Set<string>();
+    if (!demo) {
+      const { data: lg, error: eL } = await db.from("report_log").select("region,at").eq("demo", false).gte("at", new Date(Date.now() - 24 * 3600e3).toISOString());
+      if (eL) throw eL;
+      for (const l of lg ?? []) if (saDate(l.at) === day) sentToday.add(l.region);
+    }
     for (const [code, scopeEn, recs, send] of groups) {
+      if (!send.to.length || sentToday.has(code)) continue;   // nobody to send to, or already sent today
       const rsv = code === "all" ? rsvAll : rsvAll.filter((r) => r.region === code);
-      if ((!recs.length && !rsv.length) || !send.to.length) continue;   // no hires and no reserves, or nobody to send to
+      if (!recs.length && !rsv.length) {
+        // Nothing in the system for this region: a short e-mail with no file (only for a sender that can send one).
+        if (!nofile || code === "all") continue;
+        emails.push({ region: code, ...send, ...emptyMail(scopeEn, day, starts[code] ?? null), filename: null, file_b64: null, new: 0, stopped: 0, total: 0 });
+        await db.from("report_log").insert({ region: code, new_count: 0, stop_count: 0, total: 0, recipients: send.to.length + send.cc.length + send.bcc.length, demo });
+        continue;
+      }
       const f = await buildFile(recs, spv, isNew, isStop, edits, by, rsv);
       const m = mail(scopeEn, day);
       emails.push({ region: code, ...send, ...m, filename: `RRs_Database_${scopeEn.replace(/\s+/g, "_")}_${day}.xlsx`, file_b64: f.b64, new: f.nNew, stopped: f.nStop, total: recs.length });
