@@ -273,8 +273,9 @@ Deno.serve(async (req) => {
         // Owner 2026-12-24: the owner gets every e-mail from the project account as a hidden copy (BCC), except the Kingdom e-mail where he is visible.
         // Owner 2026-12-28: the region e-mails also go in CC to the management team (the "cc" rows: Osama, Mohamad Taleb,
         // Wafaa, Anwar, Abdulaziz) so they see what each region received; to stop it later, change this line only.
-        const ccToday = cc.filter((x) => !to.includes(x));
-        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: ccToday, bcc: bcc.filter((x) => !to.includes(x) && !ccToday.includes(x)) }]);
+        // Owner 2026-12-28: the owner is in that CC too, visible (no longer a hidden copy on region e-mails).
+        const ccToday = team.filter((x) => !to.includes(x));
+        groups.push([code, `${en} Region`, (all ?? []).filter((e) => e.region === code), { to, cc: ccToday, bcc: none }]);
       }
       groups.push(["all", "All Regions", all ?? [], { to: team, cc: none, bcc: none }]);
     }
