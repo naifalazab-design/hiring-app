@@ -1229,6 +1229,14 @@
   <!-- ===== Records ===== -->
   <section id="tab-list" hidden>
     <h3 class="section-title" id="listTitle">سجلات هذا الجهاز</h3>
+    <!-- Owner 2026-12-28: the same count-by-region circles and filters as the reserve page, on «at work» and «terminated» -->
+    <div class="rsv-dash" id="recDash"></div>
+    <div class="toolbar rsv-filters">
+      <select id="recFRegion" aria-label="المنطقة"></select>
+      <select id="recFSup" aria-label="المشرف"></select>
+      <select id="recFNote" aria-label="الملاحظات"></select>
+      <button class="btn sm" type="button" id="recFClear">✕ مسح الفلاتر</button>
+    </div>
     <div class="toolbar">
       <input type="text" id="search" placeholder="بحث بالاسم أو رقم الهوية…">
       <select id="cityFilter" style="width:auto;min-width:150px;margin:0" aria-label="المدينة"><option value="">كل المدن</option></select>
@@ -1939,6 +1947,10 @@ const EN = {
   "منتهي الصلاحية": "Expired",
   "منتهي {n}": "{n} expired",
   "بدون مدينة": "No city",
+  "عليه ملاحظة": "Has a note",
+  "بدون ملاحظة": "No note",
+  "لم يُرسل": "Not sent",
+  "ملاحظات {n}": "{n} notes",
   "الكل": "All",
   "صالح {n} يوم": "Valid {n} days",
   "⛔ انتهت صلاحيته — أدخله من جديد": "⛔ Expired — enter again",
@@ -3646,10 +3658,10 @@ function renderReserveFilters() {
   fC.innerHTML = opt("", t("كل المدن"), city) + cities.map(c => opt(c, districtName(c) || c, city)).join("");
   const sups = [...new Set(inReg.map(r => (r.started_with || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
   fS.innerHTML = opt("", t("كل المشرفين"), sup) + sups.map(s => opt(s, s, sup)).join("");
-  fV.innerHTML = opt("", t("كل الحالات"), val) + opt("valid", t("صالح"), val) + opt("expired", t("منتهي الصلاحية"), val) + opt("dup", t("مكرر — للمراجعة"), val);
+  fV.innerHTML = opt("", t("كل الحالات"), val) + opt("note", t("عليه ملاحظة"), val) + opt("valid", t("صالح"), val) + opt("expired", t("منتهي الصلاحية"), val) + opt("dup", t("مكرر — للمراجعة"), val);
   const pass = (r, skipReg, skipCity) => (skipReg || !fR.value || r.region === fR.value) && (skipCity || !fC.value || r.district === fC.value)
     && (!fS.value || (r.started_with || "").trim() === fS.value)
-    && (!fV.value || (fV.value === "valid" ? left(r) > 0 : fV.value === "expired" ? left(r) <= 0 : !!r.dup_review));
+    && (!fV.value || (fV.value === "note" ? (!!r.dup_review || left(r) <= 0 || r.bank_holder_differs === true) : fV.value === "valid" ? left(r) > 0 : fV.value === "expired" ? left(r) <= 0 : !!r.dup_review));
   // The circles count the other filters (city, supervisor, status) but not the region, so every region stays visible.
   const base = reserves.filter(r => pass(r, true));
   const exp = (xs) => xs.filter(r => left(r) <= 0).length;
@@ -4122,6 +4134,46 @@ async function updateCount() {
 // Phase 1 (2026-12-25): the search waits until typing stops (0.3 s) and filters what is already loaded: no request per key.
 { let h; $("#search").addEventListener("input", () => { clearTimeout(h); h = setTimeout(() => renderList({ cached: true }), 300); }); }
 $("#cityFilter").addEventListener("change", renderList);
+// Owner 2026-12-28: «at work» and «terminated» get the reserve page's dashboard: a circle per region (the Kingdom first),
+// a row of city circles for the chosen region, and filters (region, supervisor, notes). The city filter is the list's own.
+const recHasNote = (r) => !r.sent || r.bank_holder_differs === true || r.bank_holder_differs === "yes" || flagText(r).length > 0;
+function recDash(list) {
+  const fR = $("#recFRegion"), fC = $("#cityFilter"), fS = $("#recFSup"), fN = $("#recFNote");
+  const opt = (v, label, sel) => `<option value="${escapeHtml(v)}"${v === sel ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  const reg = fR.value, sup = fS.value, note = fN.value;
+  const regs = isAdmin() || isKingdom() ? REGIONS : REGIONS.filter(([rc]) => list.some(r => r.region === rc));
+  fR.innerHTML = opt("", t("كل المناطق"), reg) + regs.map(([rc]) => opt(rc, regionName(rc), reg)).join("");
+  fR.hidden = regs.length < 2;
+  const sups = [...new Set(list.filter(r => !fR.value || r.region === fR.value).map(r => (r.started_with || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  fS.innerHTML = opt("", t("كل المشرفين"), sup) + sups.map(s => opt(s, s, sup)).join("");
+  fN.innerHTML = opt("", t("كل الحالات"), note) + opt("note", t("عليه ملاحظة"), note) + opt("clean", t("بدون ملاحظة"), note)
+    + opt("holder", t("الحساب باسم شخص آخر"), note) + opt("unsent", t("لم يُرسل"), note);
+  const noteOk = (r) => !fN.value || (fN.value === "note" ? recHasNote(r) : fN.value === "clean" ? !recHasNote(r)
+    : fN.value === "holder" ? r.bank_holder_differs === true || r.bank_holder_differs === "yes" : !r.sent);
+  const pass = (r, skipReg, skipCity) => (skipReg || !fR.value || r.region === fR.value) && (skipCity || !fC.value || r.district === fC.value)
+    && (!fS.value || (r.started_with || "").trim() === fS.value) && noteOk(r);
+  const base = list.filter(r => pass(r, true));
+  const nNote = (xs) => xs.filter(recHasNote).length;
+  const circle = (rc, label, xs) => `<button type="button" class="rsv-c${rc ? "" : " all"}${(fR.value || "") === rc ? " on" : ""}" data-rc="${rc}" title="${escapeHtml(label)}: ${xs.length}">
+      <b>${xs.length}</b><span>${escapeHtml(label)}</span>${nNote(xs) ? `<small>${t("ملاحظات {n}", { n: nNote(xs) })}</small>` : ""}</button>`;
+  const cReg = fR.value || (regs.length === 1 ? regs[0][0] : "");
+  const inC = list.filter(r => r.region === cReg && pass(r, true, true));
+  const cityRow = cReg ? [...new Set(inC.map(r => r.district || ""))].sort((x, y) => (districtName(x) || x).localeCompare(districtName(y) || y, "ar"))
+    .map(c => `<button type="button" class="rsv-c city${c && fC.value === c ? " on" : ""}" data-city="${escapeHtml(c)}"><b>${inC.filter(r => (r.district || "") === c).length}</b><span>${escapeHtml(districtName(c) || c || t("بدون مدينة"))}</span></button>`).join("") : "";
+  const box = $("#recDash");
+  box.innerHTML = `<div class="rsv-row">${circle("", regs.length > 1 ? t("المملكة") : regs.length ? regionName(regs[0][0]) : t("الكل"), base)
+    + (regs.length > 1 ? regs.map(([rc]) => circle(rc, regionName(rc), base.filter(r => r.region === rc))).join("") : "")}</div>`
+    + (cityRow ? `<div class="rsv-row rsv-cities">${cityRow}</div>` : "");
+  box.querySelectorAll("[data-rc]").forEach(b => b.onclick = () => {
+    fR.value = b.dataset.rc && fR.value !== b.dataset.rc ? b.dataset.rc : ""; fC.value = ""; renderList({ cached: true }); });
+  box.querySelectorAll("[data-city]").forEach(b => b.onclick = () => {
+    const c = b.dataset.city, on = c && fC.value === c;
+    if (!fR.value) fR.value = cReg;
+    fC.value = on || !c ? "" : c; renderList({ cached: true }); });
+  return pass;
+}
+["#recFRegion", "#recFSup", "#recFNote"].forEach(s => $(s).addEventListener("change", () => { if (s === "#recFRegion") $("#cityFilter").value = ""; renderList({ cached: true }); }));
+$("#recFClear").onclick = () => { ["#recFRegion", "#recFSup", "#recFNote", "#cityFilter"].forEach(s => $(s).value = ""); $("#search").value = ""; renderList({ cached: true }); };
 // Owner's rule (2026-12-21): filter the records by city. The list holds only the cities that have hires (with their count).
 function fillCityFilter(recs) {
   const sel = $("#cityFilter"), cur = sel.value, n = {};
@@ -4171,9 +4223,10 @@ async function renderMine(opt) {
   const locById = new Map(local.map(r => [r.id, r]));
   const mineAll = [...(mineCache || local.filter(r => r.sent)).map(r => ({ ...(locById.get(r.id) || {}), ...r })), ...local.filter(r => !r.sent && !ids.has(r.id)).map(r => ({ ...r, pending: true }))];
   setCounts(mineAll);
+  const pass = recDash(mineAll.filter(inMode));
   const recs = mineAll.filter(inMode)
     .filter(r => !q || normName([r.name_ar, r.name_en].join(" ")).includes(q))
-    .filter(r => !cityQ || r.district === cityQ)
+    .filter(r => pass(r))
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   listHeading(recs.length);
   const note = staleNote(!!mineErr);   // the server could not be reached: what is shown is this phone's copy
@@ -4218,9 +4271,10 @@ async function renderList(opt) {
   const q = $("#search").value.trim().toLowerCase();
   const cityQ = fillCityFilter(all);
   const nm = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
+  const pass = recDash(all.filter(inMode));   // region / city / supervisor / notes, with the circles on top
   const recs = all.filter(inMode).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
     .filter(r => !q || [r.name_ar, r.name_en, r.id_number, r.phone, r.started_with].join(" ").toLowerCase().includes(q))
-    .filter(r => !cityQ || r.district === cityQ);
+    .filter(r => pass(r));
   listHeading(recs.length);
   const box = $("#records");
   const note = staleNote(!!listRecords.offline);
@@ -5850,7 +5904,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.53";
+const APP_VERSION = "2.54";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
