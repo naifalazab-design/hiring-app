@@ -234,7 +234,12 @@
   .tgt .bar-track { display: inline-block; width: 90px; vertical-align: middle; }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .toolbar input { flex: 1; min-width: 180px; margin: 0; background: #fff; }
-  .rsv-dash { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 4px 0 12px; }
+  .rsv-dash { margin: 4px 0 12px; }
+  .rsv-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .rsv-cities { margin-top: 10px; gap: 8px; }
+  .rsv-c.city { width: 80px; height: 80px; border-width: 2px; }
+  .rsv-c.city b { font-size: 20px; }
+  .rsv-c.city span { font-size: 11px; }
   .rsv-c { width: 104px; height: 104px; border-radius: 50%; border: 3px solid #e6c619; background: var(--card); display: flex; flex-direction: column;
     align-items: center; justify-content: center; cursor: pointer; font: inherit; color: inherit; box-shadow: 0 10px 20px -14px rgba(20,32,58,.45); padding: 0; }
   .rsv-c b { font-size: 28px; line-height: 1.1; }
@@ -1933,6 +1938,7 @@ const EN = {
   "صالح": "Valid",
   "منتهي الصلاحية": "Expired",
   "منتهي {n}": "{n} expired",
+  "بدون مدينة": "No city",
   "الكل": "All",
   "صالح {n} يوم": "Valid {n} days",
   "⛔ انتهت صلاحيته — أدخله من جديد": "⛔ Expired — enter again",
@@ -3632,7 +3638,8 @@ function renderReserveFilters() {
   const fR = $("#rsvFRegion"), fC = $("#rsvFCity"), fS = $("#rsvFSup"), fV = $("#rsvFValid");
   const opt = (v, label, sel) => `<option value="${escapeHtml(v)}"${v === sel ? " selected" : ""}>${escapeHtml(label)}</option>`;
   const reg = fR.value, city = fC.value, sup = fS.value, val = fV.value;
-  const regs = REGIONS.filter(([rc]) => reserves.some(r => r.region === rc));
+  // Kingdom users and admins always see the Kingdom and all four regions (0 included); others see the regions they have.
+  const regs = isAdmin() || isKingdom() ? REGIONS : REGIONS.filter(([rc]) => reserves.some(r => r.region === rc));
   fR.innerHTML = opt("", t("كل المناطق"), reg) + regs.map(([rc]) => opt(rc, regionName(rc), reg)).join("");
   const inReg = reserves.filter(r => !fR.value || r.region === fR.value);
   const cities = [...new Set(inReg.map(r => r.district).filter(Boolean))].sort((a, b) => (districtName(a) || a).localeCompare(districtName(b) || b, "ar"));
@@ -3640,7 +3647,7 @@ function renderReserveFilters() {
   const sups = [...new Set(inReg.map(r => (r.started_with || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
   fS.innerHTML = opt("", t("كل المشرفين"), sup) + sups.map(s => opt(s, s, sup)).join("");
   fV.innerHTML = opt("", t("كل الحالات"), val) + opt("valid", t("صالح"), val) + opt("expired", t("منتهي الصلاحية"), val) + opt("dup", t("مكرر — للمراجعة"), val);
-  const pass = (r, skipReg) => (skipReg || !fR.value || r.region === fR.value) && (!fC.value || r.district === fC.value)
+  const pass = (r, skipReg, skipCity) => (skipReg || !fR.value || r.region === fR.value) && (skipCity || !fC.value || r.district === fC.value)
     && (!fS.value || (r.started_with || "").trim() === fS.value)
     && (!fV.value || (fV.value === "valid" ? left(r) > 0 : fV.value === "expired" ? left(r) <= 0 : !!r.dup_review));
   // The circles count the other filters (city, supervisor, status) but not the region, so every region stays visible.
@@ -3648,8 +3655,18 @@ function renderReserveFilters() {
   const exp = (xs) => xs.filter(r => left(r) <= 0).length;
   const circle = (rc, label, xs) => `<button type="button" class="rsv-c${rc ? "" : " all"}${(fR.value || "") === rc ? " on" : ""}" data-rc="${rc}" title="${escapeHtml(label)}: ${xs.length}">
       <b>${xs.length}</b><span>${escapeHtml(label)}</span>${exp(xs) ? `<small>${t("منتهي {n}", { n: exp(xs) })}</small>` : ""}</button>`;
-  $("#reserveDash").innerHTML = circle("", regs.length > 1 ? t("المملكة") : t("الكل"), base)
-    + (regs.length > 1 ? regs.map(([rc]) => circle(rc, regionName(rc), base.filter(r => r.region === rc))).join("") : "");
+  // A second row with the cities of the chosen region (or of the user's only region); click a city to filter.
+  const cReg = fR.value || (regs.length === 1 ? regs[0][0] : "");
+  const inC = reserves.filter(r => r.region === cReg && pass(r, true, true));   // every city stays visible while one is chosen
+  const cityRow = cReg ? [...new Set(inC.map(r => r.district || ""))].sort((x, y) => (districtName(x) || x).localeCompare(districtName(y) || y, "ar"))
+    .map(c => `<button type="button" class="rsv-c city${c && fC.value === c ? " on" : ""}" data-city="${escapeHtml(c)}"><b>${inC.filter(r => (r.district || "") === c).length}</b><span>${escapeHtml(districtName(c) || c || t("بدون مدينة"))}</span></button>`).join("") : "";
+  $("#reserveDash").innerHTML = `<div class="rsv-row">${circle("", regs.length > 1 ? t("المملكة") : regs.length ? regionName(regs[0][0]) : t("الكل"), base)
+    + (regs.length > 1 ? regs.map(([rc]) => circle(rc, regionName(rc), base.filter(r => r.region === rc))).join("") : "")}</div>`
+    + (cityRow ? `<div class="rsv-row rsv-cities">${cityRow}</div>` : "");
+  $("#reserveDash").querySelectorAll("[data-city]").forEach(b => b.onclick = () => {
+    const c = b.dataset.city, on = c && fC.value === c;
+    if (!fR.value) { fR.value = cReg; renderReserveFilters(); }
+    fC.value = on || !c ? "" : c; renderReserves(); });
   $("#reserveDash").querySelectorAll("[data-rc]").forEach(b => b.onclick = () => {
     fR.value = b.dataset.rc && fR.value !== b.dataset.rc ? b.dataset.rc : ""; fC.value = ""; renderReserves(); });
   return pass;
@@ -5833,7 +5850,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.52";
+const APP_VERSION = "2.53";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
