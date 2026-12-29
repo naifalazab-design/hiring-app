@@ -977,10 +977,12 @@ Deno.serve(async (req) => {
     // way (the old hire already ended as "replaced") is still accepted for copies of the app not yet updated.
     let replaceStop: { date: string; reason: string } | null = null;
     if (!cur && UUID.test(record.replaces_id ?? "")) {
-      const { data: old, error: e4 } = await db.from("employees").select("id,region,device_id,stop_type,stop_date,start_date,replaced_by,route_no,id_number,iban,phone").eq("id", record.replaces_id).maybeSingle();
+      const { data: old, error: e4 } = await db.from("employees").select("id,region,district,device_id,stop_type,stop_date,start_date,replaced_by,route_no,id_number,iban,phone").eq("id", record.replaces_id).maybeSingle();
       if (e4) throw e4;
       if (!old || old.replaced_by) return json({ ok: false, error: "replace_invalid" });
       if (who.device && old.device_id !== who.device.id) return json({ ok: false, error: "not_your_hire" });
+      // Owner 2026-12-29: the replacement is in the same region and city as the employee it replaces.
+      if (old.region !== row.region || (old.district ?? null) !== (row.district ?? null)) return json({ ok: false, error: "replace_place" });
       if (old.stop_type !== "replaced") {
         if (old.stop_date) return json({ ok: false, error: "replace_invalid" });   // ended by a normal stop: not replaceable
         const date = DATE.test(record.replace_date ?? "") ? String(record.replace_date) : "";
