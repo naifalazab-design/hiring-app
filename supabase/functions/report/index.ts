@@ -5,8 +5,8 @@
 //    (server only, never in this public code).
 //  - Attached: the full, up-to-date RRs Database (same columns as the app, from A1), English; in the last 24 hours the ID Number is green (Hired),
 //    red (Terminated) or yellow (edited, with the edited cells yellow). Short subject, no data in the body.
-//  - Owner 2026-12-28: region e-mails in formal Arabic, CC the management team; the Kingdom e-mail in formal English. A region
-//    with nothing in the system gets a short Arabic e-mail with no file (start date + please upload). One run per region a day.
+//  - Owner 2026-12-28: region e-mails in formal Arabic, CC the management team; the Kingdom e-mail in formal English. One run per region a day.
+//  - Owner 2026-12-29: a region with nothing in the system (no reserve, hire or termination) gets no e-mail at all.
 // The script proves itself with a key; only the key's hash is stored (report_config). Nothing is sent to hired employees.
 // demo: true = the same e-mail with made-up rows, sent to the BCC list only (to check the look).
 import { createClient } from "npm:@supabase/supabase-js@2.119.1";
@@ -194,17 +194,6 @@ function mail(scopeEn: string, day: string) {
   return arMail(`تقرير التعيين اليومي - ${scopeAr} - ${niceAr(day)}`,
     [`مرفق لكم قاعدة بيانات RRs المحدّثة لـ${scopeAr} حتى الساعة ${t.ar} بتاريخ ${niceAr(day)}، وتشمل الاحتياطي والتعيين والفصل.`]);
 }
-// Owner 2026-12-28: a region with nothing in the system (no reserve, hire or termination) still gets a daily e-mail,
-// with no attachment: nothing entered yet, the region's start date (first batch in the plan), and a request to upload.
-function emptyMail(scopeEn: string, day: string, start: string | null) {
-  const scopeAr = SCOPE_AR[scopeEn] ?? scopeEn, t = asOf();
-  return arMail(`تقرير التعيين اليومي - ${scopeAr} - ${niceAr(day)}`, [
-    `نفيدكم بأنه حتى الساعة ${t.ar} بتاريخ ${niceAr(day)}، لا يوجد في النظام أي موظف احتياطي أو تعيين أو فصل لـ${scopeAr}.`,
-    ...(start ? [`علماً بأن تاريخ بدء ${scopeAr} هو ${niceAr(start)}.`] : []),
-    "نأمل منكم رفع بيانات موظفيكم على النظام في أقرب وقت.",
-  ]);
-}
-
 function demoRows(region: string): Emp[] {
   const today = saDate(Date.now()), now = new Date().toISOString(), old = new Date(Date.now() - 5 * 864e5).toISOString();
   const base = { region, district: region === "central" ? "riyadh" : region === "west" ? "jeddah" : region === "east" ? "dammam" : "asir", nationality: "DEMO", phone: "0500000000",
@@ -283,15 +272,6 @@ Deno.serve(async (req) => {
       }
       groups.push(["all", "All Regions", all ?? [], { to: team, cc: none, bcc: none }]);
     }
-    // Owner 2026-12-28: e-mails without a file are made only for a sender that says it can send them (nofile: true),
-    // so an older copy of the sender script never gets one. Start date of a region = its first batch in the plan.
-    const nofile = body.nofile === true && !demo && !kingdom;
-    const starts: Record<string, string> = {};
-    if (nofile) {
-      const { data: pl, error: eP } = await db.from("hc_plan").select("region,start_date");
-      if (eP) throw eP;
-      for (const p of pl ?? []) if (p.start_date && (!starts[p.region] || p.start_date < starts[p.region])) starts[p.region] = p.start_date;
-    }
     // One run per region per day: a run by hand earlier today means the 4 PM run sends nothing for that region.
     const sentToday = new Set<string>();
     if (!demo) {
@@ -302,13 +282,7 @@ Deno.serve(async (req) => {
     for (const [code, scopeEn, recs, send] of groups) {
       if (!send.to.length || sentToday.has(code)) continue;   // nobody to send to, or already sent today
       const rsv = code === "all" ? rsvAll : rsvAll.filter((r) => r.region === code);
-      if (!recs.length && !rsv.length) {
-        // Nothing in the system for this region: a short e-mail with no file (only for a sender that can send one).
-        if (!nofile || code === "all") continue;
-        emails.push({ region: code, ...send, ...emptyMail(scopeEn, day, starts[code] ?? null), filename: null, file_b64: null, new: 0, stopped: 0, total: 0 });
-        await db.from("report_log").insert({ region: code, new_count: 0, stop_count: 0, total: 0, recipients: send.to.length + send.cc.length + send.bcc.length, demo });
-        continue;
-      }
+      if (!recs.length && !rsv.length) continue;   // owner 2026-12-29: nothing in the system for this region = no e-mail
       const f = await buildFile(recs, spv, isNew, isStop, edits, by, rsv);
       const m = mail(scopeEn, day);
       emails.push({ region: code, ...send, ...m, filename: `RRs_Database_${scopeEn.replace(/\s+/g, "_")}_${day}.xlsx`, file_b64: f.b64, new: f.nNew, stopped: f.nStop, total: recs.length });
