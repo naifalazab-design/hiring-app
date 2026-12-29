@@ -4815,10 +4815,11 @@ async function offerCard(r, title, note) {
 const nmOf = (r) => lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en;
 // Owner's rule: only the user who entered a hire may stop or replace it (the server's "own" flag; the owner may do any).
 const mayStop = (r) => !!r && (isAdmin() || r.own !== false);
-// Owner's rule (2026-12-22): a hire may be replaced from its start date up to 5 days after it, by anyone; then the option is locked.
+// Owner's rule (2026-12-22): a hire may be replaced up to 5 days after its start date; then the option is locked.
+// Owner 2026-12-29: the button shows right after the hire is saved, even before the start date.
 const REPLACE_DAYS = 5;
 const canReplace = (r) => !!r && !r.stop_date && !r.pending && !r._local && !!r.start_date && mayStop(r)
-  && todayISO() >= r.start_date && r.start_date >= plusDays(-REPLACE_DAYS);
+  && r.start_date >= plusDays(-REPLACE_DAYS);
 function askReplace(r) {
   return new Promise(res => {
     const dlg = $("#dlgReplace"), inp = $("#repDate"), today = todayISO();
@@ -6152,7 +6153,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.61";
+const APP_VERSION = "2.62";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
