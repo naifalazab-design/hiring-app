@@ -205,10 +205,11 @@ async function targetFull(region: string, district: string | null, start?: strin
   const first = rows.map((p) => p.start_date as string).sort()[0];
   // Owner 2026-12-23 ("افتحو"): a start before the first wave is allowed and counted on the first wave's day.
   if (S < first) S = first;
+  // Owner 2026-12-29: someone stopped ON day S no longer counts on S (stop_date > S), like targetFor and the database lock.
   const limit = rows.filter((p) => (p.start_date as string) <= S && (!p.end_date || (p.end_date as string) >= S))
     .reduce((s, p) => s + (p.required ?? 0), 0);
   let q = db.from("employees").select("id", { count: "exact", head: true }).eq("region", region)
-    .lte("start_date", S).or(`stop_date.is.null,stop_date.gte.${S}`);
+    .lte("start_date", S).or(`stop_date.is.null,stop_date.gt.${S}`);
   if (city) q = q.eq("district", city);
   const { count: n, error: e } = await q;
   if (e) throw e;
