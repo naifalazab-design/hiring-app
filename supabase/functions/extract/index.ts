@@ -68,13 +68,13 @@ const SPECS: Record<string, { fields: string[]; prompt: string }> = {
 
 // Owner's cost rules (2026-12-22):
 //  - the same photo is never read twice: its earlier reading is returned free;
-//  - a phone may read at most 40 photos a day, and the whole system 1,500 (the owner is not limited);
+//  - a phone may read at most 150 photos a day, and the whole system 1,500 (the owner is not limited);
 //  - two stages: the fast, low-cost reader (Haiku) first; when it is not sure, or a check fails (the ID number's
 //    check digit, the IBAN's check digits, missing fields, another kind of document), the strong reader (Opus)
 //    reads the photo again and its answer is the one used. The owner can force the strong reader in the settings
 //    (app_settings.config.reader = "strong").
 const FAST = "claude-haiku-5-5", STRONG = "claude-opus-5-5";
-const PER_PHONE = 40, PER_SYSTEM = 1500;
+const PER_PHONE = 150, PER_SYSTEM = 1500;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const digitsOf = (s: unknown) => String(s ?? "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
 // Saudi ID / Iqama: 10 digits starting 1 or 2, with a Luhn check digit.

@@ -2051,7 +2051,7 @@ const EN = {
   "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك": "Route numbers are used up (27RAM0001 to 27RAM5000) — contact the owner",
   "⛔ انتهت صلاحية هذا الاحتياطي (30 يوماً) — أدخله من جديد بصور جديدة": "⛔ This reserve has expired (30 days) — enter again with new photos",
   "⛔ وصلت الحد: 5 احتياطي لكل مستخدم بعد بداية المشروع — عيّن من احتياطيك الحالي أولاً": "⛔ Limit reached: 5 reserves per user after the project start — hire from your current reserve first",
-  "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (40 صورة) — حاول بكرة أو أبلغ المدير": "⛔ This phone reached today's photo-reading limit (40 photos) — try tomorrow or tell the manager",
+  "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (150 صورة) — حاول بكرة أو أبلغ المدير": "⛔ This phone reached today's photo-reading limit (150 photos) — try tomorrow or tell the manager",
   "⛔ وصل النظام لحد قراءة الصور اليومي — أبلغ المدير": "⛔ The system reached today's photo-reading limit — tell the manager",
   "⛔ وصلت المدينة للعدد المسموح في الميزانية لهذا التاريخ — يجب أن تفصل أحد في المنطقة حتى تقدر تعيّن شخص آخر": "⛔ The city reached its budget for this date — someone in the region must be terminated before another hire",
   "⛔ تاريخ المباشرة قبل بداية ميزانية هذه المدينة — اختر تاريخ مباشرة من بداية المشروع في المدينة أو بعده": "⛔ The start date is before this city's budget starts — choose a date on or after the city's project start",
@@ -3418,7 +3418,7 @@ const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
   reserve_expired: "⛔ انتهت صلاحية هذا الاحتياطي (30 يوماً) — أدخله من جديد بصور جديدة",
   reserve_full: "⛔ وصلت الحد: 5 احتياطي لكل مستخدم بعد بداية المشروع — عيّن من احتياطيك الحالي أولاً",
-  daily_limit: "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (40 صورة) — حاول بكرة أو أبلغ المدير",
+  daily_limit: "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (150 صورة) — حاول بكرة أو أبلغ المدير",
   system_limit: "⛔ وصل النظام لحد قراءة الصور اليومي — أبلغ المدير",
   target_full: "⛔ وصلت المدينة للعدد المسموح في الميزانية لهذا التاريخ — يجب أن تفصل أحد في المنطقة حتى تقدر تعيّن شخص آخر",
   budget_date: "⛔ تاريخ المباشرة قبل بداية ميزانية هذه المدينة — اختر تاريخ مباشرة من بداية المشروع في المدينة أو بعده",
@@ -4818,7 +4818,9 @@ const mayStop = (r) => !!r && (isAdmin() || r.own !== false);
 // Owner's rule (2026-12-22): a hire may be replaced up to 5 days after its start date; then the option is locked.
 // Owner 2026-12-29: the button shows right after the hire is saved, even before the start date.
 const REPLACE_DAYS = 5;
-const canReplace = (r) => !!r && !r.stop_date && !r.pending && !r._local && !!r.start_date && mayStop(r)
+// Owner 2026-12-30: management allowed to stop employees may replace any hire it sees (the server checks the same).
+const mayReplace = (r) => mayStop(r) || (!!r && getRole() === "manager" && can("stop") && can("all_region"));
+const canReplace = (r) => !!r && !r.stop_date && !r.pending && !r._local && !!r.start_date && mayReplace(r)
   && r.start_date >= plusDays(-REPLACE_DAYS);
 function askReplace(r) {
   return new Promise(res => {
@@ -6153,7 +6155,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.62";
+const APP_VERSION = "2.63";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
