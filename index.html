@@ -3573,11 +3573,26 @@ function blockedSponsor(employer) {
 const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
 // The three buttons under each photo box: camera (opens the camera at once), gallery, or a PDF file.
 const PICK = { camera: ["image/*", true], gallery: ["image/*", false], pdf: ["application/pdf,.pdf", false] };
+// Owner 2026-12-30 (iPhone gallery photos not loading): the picker is a real input kept in the page, not a detached one
+// that iOS Safari may drop before the chosen photo arrives. One picker at a time; it is removed after use.
+let pickerEl = null;
 document.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
   const main = document.querySelector(`.drop input[data-kind="${b.dataset.pick}"]`); if (main.disabled) return;
-  const [accept, cam] = PICK[b.dataset.src], tmp = document.createElement("input");
+  const [accept, cam] = PICK[b.dataset.src];
+  if (pickerEl) pickerEl.remove();
+  const tmp = pickerEl = document.createElement("input");
   tmp.type = "file"; tmp.accept = accept; if (cam) tmp.setAttribute("capture", "environment");
-  tmp.onchange = () => { if (tmp.files[0]) handlePhoto(b.dataset.pick, tmp.files[0], main); };
+  tmp.setAttribute("aria-hidden", "true"); tmp.tabIndex = -1;
+  tmp.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";
+  document.body.appendChild(tmp);
+  let done = false;
+  const take = () => {
+    if (done || !tmp.files || !tmp.files[0]) return;
+    done = true; const f = tmp.files[0];
+    handlePhoto(b.dataset.pick, f, main);
+    setTimeout(() => { tmp.remove(); if (pickerEl === tmp) pickerEl = null; }, 1000);
+  };
+  tmp.addEventListener("change", take); tmp.addEventListener("input", take);
   tmp.click();
 });
 document.querySelectorAll('.drop input[type=file]').forEach(inp => {
@@ -6155,7 +6170,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.63";
+const APP_VERSION = "2.64";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
