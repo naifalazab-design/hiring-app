@@ -4485,8 +4485,10 @@ async function renderMine(opt) {
         <div class="meta">${r.route_no ? `<span>🛣 ${t("خط السير:")} <b dir="ltr">${escapeHtml(r.route_no)}</b></span> ` : ""}${r.emp_code != null ? `<span>🆔 ${t("الرقم الوظيفي:")} <b dir="ltr">${empNo(r.emp_code)}</b></span> ` : ""}<span>${t("عيّنت {name} بتاريخ {d}", { name: escapeHtml(nm(r)), d: escapeHtml(r.start_date || "—") })}${r.stop_date
           ? t(r.stop_type === "replaced" ? "، وتم استبداله بتاريخ {d}." : "، وتم إيقافه بتاريخ {d}.", { d: escapeHtml(r.stop_date) }) : t("، وما زال على رأس العمل حتى الآن.")}</span></div>
       </div>
-      <div class="actions">${isAdmin() && !r._local ? `<button class="btn sm" type="button" data-view="${r.id}">👁 ${t("معاينة")}</button>` : ""}${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("المعلومات")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}</div>
+      <div class="actions">${isAdmin() && !r._local ? `<button class="btn sm" type="button" data-view="${r.id}">👁 ${t("معاينة")}</button>` : ""}${can("pdf") ? `<button class="btn sm" data-mcard="${r.id}">${t("المعلومات")}</button>` : ""}${r.stop_date || r.pending || !mayStop(r) ? "" : `<button class="btn sm danger" data-mstop="${r.id}">${t("⛔ إيقاف الموظف")}</button>`}${canReplace(r) ? `<button class="btn sm gold" data-mrep="${r.id}">${t("🔄 استبدال")}</button>` : ""}${!r.pending && mayFix(r) ? `<button class="btn sm" data-mfix="${r.id}">${t("✏️ تعديل")}</button>` : ""}</div>
     </div>`).join("");
+  // Owner 2026-12-30: the supervisor's own list gets the Edit button too (supervisor and start date only).
+  box.querySelectorAll("[data-mfix]").forEach(b => b.onclick = () => once("fix:" + b.dataset.mfix, () => fixHire(recs.find(x => x.id === b.dataset.mfix)), b));
   box.querySelectorAll("[data-mcard]").forEach(b => b.onclick = () => {
     const r = recs.find(x => x.id === b.dataset.mcard); if (!r) return;
     r.stop_date ? offerStopNotice(r) : offerCard(r, t("معلومات الموظف الموسمي"), t("صورة المعلومات — احفظها في الاستديو."));
@@ -6175,7 +6177,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.65";
+const APP_VERSION = "2.66";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
