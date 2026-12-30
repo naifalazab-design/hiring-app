@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const body = await req.json();
-    let actor = "owner", region: string | null = null, owner = false;
+    let actor = "owner", region: string | null = null, owner = false, mine: string | null = null;
     if (typeof body.passcode === "string" && body.passcode) {
       // Owner passcode, with the same limit on wrong tries per address (8 per 15 minutes).
       const ip = ipOf(req);
@@ -49,17 +49,22 @@ Deno.serve(async (req) => {
       if (error) throw error;
       if (dev?.status !== "approved" || (dev.expires_at && Date.parse(dev.expires_at) < Date.now())) return json({ ok: false, error: "unauthorized" });
       if (!dev.region) return json({ ok: false, error: "no_region" });
-      if (dev.role !== "manager") return json({ ok: false, error: "no_permission" });
+      // Owner 2026-12-30: a normal user may correct only the start date, and only on a hire its own phone entered.
+      if (dev.role !== "manager") {
+        if (["phone", "stop_date", "stop_reason", "uniform_returned"].some((k) => k in body) || !("start_date" in body)) return json({ ok: false, error: "no_permission" });
+        mine = dev.id;
+      }
       region = dev.kingdom ? null : dev.region;
       actor = `${dev.name} [${String(dev.id).slice(0, 8)}]`;
       await db.from("devices").update({ last_seen: new Date().toISOString() }).eq("id", dev.id);
     }
 
     if (!UUID.test(body.id ?? "")) return json({ ok: false, error: "bad_request" });
-    const { data: cur, error: e0 } = await db.from("employees").select("id,region,id_number,name_ar,name_en,phone,start_date,stop_date,stopped_at,stop_type").eq("id", body.id).maybeSingle();
+    const { data: cur, error: e0 } = await db.from("employees").select("id,region,id_number,name_ar,name_en,phone,start_date,stop_date,stopped_at,stop_type,device_id").eq("id", body.id).maybeSingle();
     if (e0) throw e0;
     if (!cur) return json({ ok: false, error: "not_found" });
     if (region && cur.region !== region) return json({ ok: false, error: "no_permission" });
+    if (mine && cur.device_id !== mine) return json({ ok: false, error: "no_permission" });
     // Owner's rule (2026-12-22): a stopped hire (terminated or replaced) is locked for everyone; bring the person back
     // with a new hire using the same ID (from the day after the stop date). The database enforces this too.
     if (cur.stop_date) return json({ ok: false, error: "stopped_locked" });

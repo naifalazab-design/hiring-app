@@ -1497,9 +1497,9 @@
     <p id="fixWho" style="margin:0 0 4px;font-weight:700"></p>
     <p class="small" style="margin:0 0 12px">لتصحيح إدخال خاطئ: يظهر التعديل باللون الأصفر في ملف RRs والإيميل اليومي مع اسم حسابك.</p>
     <label>المشرف (باشر مع)<select id="fixSpv" class="region-sel"></select></label>
-    <label>رقم جوال الموظف<input type="tel" id="fixPhone" class="ltr" inputmode="tel" maxlength="16" placeholder="05XXXXXXXX"></label>
+    <label id="fixPhoneRow">رقم جوال الموظف<input type="tel" id="fixPhone" class="ltr" inputmode="tel" maxlength="16" placeholder="05XXXXXXXX"></label>
     <label>تاريخ المباشرة<input type="date" id="fixStart" min="2026-12-01" max="2027-03-31"></label>
-    <label>تاريخ الإيقاف (الفصل)<input type="date" id="fixStop" min="2026-12-01" max="2027-03-31"></label>
+    <label id="fixStopRow">تاريخ الإيقاف (الفصل)<input type="date" id="fixStop" min="2026-12-01" max="2027-03-31"></label>
     <p class="small" id="fixNote" style="margin:8px 0 0"></p>
     <div class="actions" style="margin-top:16px">
       <button class="btn primary" value="save">حفظ التعديل</button>
@@ -4875,7 +4875,9 @@ async function replaceHire(r) {
 // Opens the stop dialog; resolves with the chosen date, or null if closed.
 // Owner's rule (2026-12-21): while a hire is at work, the owner or management may change its supervisor ("started with")
 // to another person on the list of the hire's region. The server checks the same and keeps the change in the log.
-const mayChangeSpv = (r) => !r._local && r.sent !== false && !r.stop_date && (isAdmin() || getRole() === "manager");
+// Owner 2026-12-30: a normal user may also change the supervisor and the start date of a hire it entered itself.
+const mgrEdit = () => isAdmin() || getRole() === "manager";
+const mayChangeSpv = (r) => !r._local && r.sent !== false && !r.stop_date && (mgrEdit() || r.own !== false);
 async function changeSpv(r) {
   if (!r) return;
   try { roster = (await callFunction("device", { action: "roster" })).staff || roster; } catch (e) { console.warn(e); }
@@ -4900,7 +4902,7 @@ async function changeSpv(r) {
 // Owner's rule (2026-12-22): management (and the owner) may correct a wrong entry: the mobile, the start date and the stop date.
 // Changes are coloured yellow in the RRs file and the daily e-mail, with the account's name in the "Edited By" column.
 // A stopped hire (terminated or replaced) is locked for everyone (owner's rule 2026-12-22): no Edit button.
-const mayFix = (r) => !r._local && r.sent !== false && !r.stop_date && (isAdmin() || getRole() === "manager");
+const mayFix = (r) => !r._local && r.sent !== false && !r.stop_date && (mgrEdit() || r.own !== false);
 async function fixHire(r) {
   if (!r) return;
   const dlg = $("#dlgFix"), ph = $("#fixPhone"), st = $("#fixStart"), sp = $("#fixStop"), sv = $("#fixSpv");
@@ -4916,13 +4918,16 @@ async function fixHire(r) {
   sv.innerHTML = (list.some(s => s.id === r.staff_id) ? "" : `<option value="${escapeHtml(r.staff_id || "")}" selected>${escapeHtml(r.started_with || "—")}</option>`)
     + (here.length ? `<optgroup label="${escapeHtml(districtName(r.district))}">${here.map(opt).join("")}</optgroup>` + (rest.length ? `<optgroup label="${escapeHtml(t("مدن أخرى في المنطقة"))}">${rest.map(opt).join("")}</optgroup>` : "") : list.map(opt).join(""));
   sv.disabled = !spvOk;
+  // Owner 2026-12-30: a normal user sees only the supervisor and the start date (mobile and stop stay with management).
+  const full = mgrEdit();
+  $("#fixPhoneRow").hidden = !full; $("#fixStopRow").hidden = !full; $("#fixNote").hidden = !full;
   dlg.returnValue = ""; dlg.showModal();
   await new Promise(res => { dlg.onclose = res; });
   if (dlg.returnValue !== "save") return;
   const body = { id: r.id };
-  if (ph.value.trim() !== (r.phone || "")) body.phone = ph.value.trim();
+  if (full && ph.value.trim() !== (r.phone || "")) body.phone = ph.value.trim();
   if (st.value !== (r.start_date || "")) body.start_date = st.value;
-  if (sp.value !== (r.stop_date || "")) body.stop_date = sp.value;
+  if (full && sp.value !== (r.stop_date || "")) body.stop_date = sp.value;
   const newSpv = spvOk && sv.value && sv.value !== r.staff_id ? sv.value : null;
   if (Object.keys(body).length === 1 && !newSpv) return toast(t("لا يوجد تغيير"));
   if (body.stop_date === "" ) return toast(t("🔒 هذا الموظف موقوف مسبقاً — تغيير أو إلغاء الإيقاف للمالك فقط"));
@@ -6170,7 +6175,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.64";
+const APP_VERSION = "2.65";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".

@@ -484,11 +484,12 @@ Deno.serve(async (req) => {
     if (action === "change_spv") {
       // Owner's rule (2026-12-21): while a hire is still at work, the owner or management may change its supervisor
       // ("started with") to another person on the list of the hire's own region. Every change is kept in the change log.
-      if (!owner && myRole !== "manager") return json({ ok: false, error: "no_permission" });
+      // Owner 2026-12-30: a normal user may change the supervisor of a hire it entered itself (its own phone).
       if (!UUID.test(body.id ?? "") || !UUID.test(body.staff_id ?? "")) return json({ ok: false, error: "bad_request" });
       const { data: e, error } = await db.from("employees").select("id,region,stop_date,staff_id,device_id").eq("id", body.id).maybeSingle();
       if (error) throw error;
       if (!e) return json({ ok: false, error: "not_found" });
+      if (!owner && myRole !== "manager" && (!myDevice || e.device_id !== myDevice)) return json({ ok: false, error: "no_permission" });
       if ((region && e.region !== region) || (ownDevice && e.device_id !== ownDevice)) return json({ ok: false, error: "no_permission" });
       if (e.stop_date && e.stop_date <= saDay()) return json({ ok: false, error: "stop_locked" });
       const { data: s, error: e1 } = await db.from("staff").select("id,name,region,removed_at").eq("id", body.staff_id).maybeSingle();
