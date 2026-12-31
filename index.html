@@ -2051,7 +2051,7 @@ const EN = {
   "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك": "Route numbers are used up (27RAM0001 to 27RAM5000) — contact the owner",
   "⛔ انتهت صلاحية هذا الاحتياطي (30 يوماً) — أدخله من جديد بصور جديدة": "⛔ This reserve has expired (30 days) — enter again with new photos",
   "⛔ وصلت الحد: 5 احتياطي لكل مستخدم بعد بداية المشروع — عيّن من احتياطيك الحالي أولاً": "⛔ Limit reached: 5 reserves per user after the project start — hire from your current reserve first",
-  "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (150 صورة) — حاول بكرة أو أبلغ المدير": "⛔ This phone reached today's photo-reading limit (150 photos) — try tomorrow or tell the manager",
+  "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (40 صورة) — حاول بكرة أو أبلغ المدير": "⛔ This phone reached today's photo-reading limit (40 photos) — try tomorrow or tell the manager",
   "⛔ وصل النظام لحد قراءة الصور اليومي — أبلغ المدير": "⛔ The system reached today's photo-reading limit — tell the manager",
   "⛔ وصلت المدينة للعدد المسموح في الميزانية لهذا التاريخ — يجب أن تفصل أحد في المنطقة حتى تقدر تعيّن شخص آخر": "⛔ The city reached its budget for this date — someone in the region must be terminated before another hire",
   "⛔ تاريخ المباشرة قبل بداية ميزانية هذه المدينة — اختر تاريخ مباشرة من بداية المشروع في المدينة أو بعده": "⛔ The start date is before this city's budget starts — choose a date on or after the city's project start",
@@ -3235,6 +3235,18 @@ function showTab(name, opts = {}) {
 // Phase 1 (2026-12-25): the message's kind follows its first sign (✓ done, ⚠ warning, ⛔/✗ refused, ⏳ working);
 // warnings and refusals stay longer so they can be read.
 // Phase 2 (2026-12-25): one confirm window for the whole app. Resolves true only on "Confirm"; Esc or "Back" = false.
+// A warning with one button; it stays until the user presses it.
+function warnBox(title, msg) {
+  let d = document.getElementById("dlgWarn");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "dlgWarn"; d.className = "ask";
+    d.innerHTML = '<form method="dialog"><h3 id="warnTitle" style="color:#b91c1c"></h3><p id="warnMsg"></p><div class="actions"><button class="btn danger solid" value="ok" id="warnOk"></button></div></form>';
+    document.body.append(d);
+  }
+  d.querySelector("#warnTitle").textContent = title; d.querySelector("#warnMsg").textContent = msg;
+  d.querySelector("#warnOk").textContent = t("فهمت");
+  if (!d.open) d.showModal();
+}
 function ask(msg) {
   return new Promise((res) => {
     let d = document.getElementById("dlgAsk");
@@ -3390,6 +3402,10 @@ const FIELDS = {
   holder: ["holder_name","holder_id_number"],   // read from the account owner's Iqama / ID
 };
 Object.assign(EN, {
+  "فهمت": "I understand",
+  "⛔ صورة غير واضحة للمرة {n}": "⛔ Unclear photo, attempt {n}",
+  "أنت قاعد تدخل هوية غير واضحة. يجب إدخال صورة واضحة أو سيتم إغلاق حسابك.": "You are entering an unclear ID. You must enter a clear photo or your account will be closed.",
+  "أنت قاعد تدخل حساب بنك غير واضح. يجب إدخال صورة واضحة أو سيتم إغلاق حسابك.": "You are entering an unclear bank account. You must enter a clear photo or your account will be closed.",
   "⚠ لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مرة أخرى": "⚠ No internet connection — check the network and try again",
   "⚠ الخادم لا يستجيب الآن — حاول بعد قليل": "⚠ The server is not responding — try again shortly",
   "⚠ حدث خطأ في الخادم، لم يُحفظ شيء — حاول مرة أخرى": "⚠ Server error, nothing was saved — try again",
@@ -3418,7 +3434,7 @@ const SERVER_ERRORS = {
   route_full: "انتهت أرقام خط السير (27RAM0001 إلى 27RAM5000) — كلّم المالك",
   reserve_expired: "⛔ انتهت صلاحية هذا الاحتياطي (30 يوماً) — أدخله من جديد بصور جديدة",
   reserve_full: "⛔ وصلت الحد: 5 احتياطي لكل مستخدم بعد بداية المشروع — عيّن من احتياطيك الحالي أولاً",
-  daily_limit: "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (150 صورة) — حاول بكرة أو أبلغ المدير",
+  daily_limit: "⛔ وصلت حد قراءة الصور اليومي لهذا الجوال (40 صورة) — حاول بكرة أو أبلغ المدير",
   system_limit: "⛔ وصل النظام لحد قراءة الصور اليومي — أبلغ المدير",
   target_full: "⛔ وصلت المدينة للعدد المسموح في الميزانية لهذا التاريخ — يجب أن تفصل أحد في المنطقة حتى تقدر تعيّن شخص آخر",
   budget_date: "⛔ تاريخ المباشرة قبل بداية ميزانية هذه المدينة — اختر تاريخ مباشرة من بداية المشروع في المدينة أو بعده",
@@ -3499,6 +3515,8 @@ async function once(key, fn, el) {
 }
 // Photos being read right now (kind -> scan number). Saving waits until every reading has finished.
 const scanning = {};
+// Unclear photos in a row, per photo box (kind -> count). Starts again with a clear photo or a new form.
+const unclear = {};
 let scanSeq = 0;
 async function extract(kind, dataUrl) {
   return (await callFunction("extract", { kind, image: dataUrl })).data;
@@ -3639,6 +3657,8 @@ async function handlePhoto(kind, file, inp) {
         const what = lost.length ? t("ما قدرنا نقرأ: {x}.", { x: lost.map(f => t(LBL[f])).join("، ") }) : t("الصورة مو واضحة.");
         setStatus(kind, "err", `<b style="color:#b91c1c">⛔ ${what}</b><br><span style="color:#b91c1c">${t("صوّر الوثيقة من جديد بصورة أوضح (إضاءة جيدة، بدون انعكاس، كل الوثيقة داخل الصورة). البيانات تُقرأ من الصورة فقط ولا تُكتب يدوياً.")}</span>`);
         toast(t("⛔ الصورة مو واضحة — ارفع صورة أوضح"));
+        // Owner's rule (2026-12-31): from the second unclear photo of the same document, a warning window the user must close.
+        if ((unclear[kind] = (unclear[kind] || 0) + 1) >= 2) warnBox(t("⛔ صورة غير واضحة للمرة {n}", { n: unclear[kind] }), t(kind === "bank" ? "أنت قاعد تدخل حساب بنك غير واضح. يجب إدخال صورة واضحة أو سيتم إغلاق حسابك." : "أنت قاعد تدخل هوية غير واضحة. يجب إدخال صورة واضحة أو سيتم إغلاق حسابك."));
         return;
       }
       // Owner's rule (2026-12-27): a blocked sponsor on the Iqama is refused at the scan, not only at save (the server still checks at save).
@@ -3675,7 +3695,7 @@ async function handlePhoto(kind, file, inp) {
       // Owner 2026-12-23: an expired ID / Iqama is no longer refused, only noted.
       const expiredNote = kind === "id" && data.id_expiry && data.id_expiry < todaySA() ? t("الهوية / الإقامة منتهية ({d}) — مسموح بالتعيين.", { d: data.id_expiry }) : "";
       if (kind === "holder") { holderNames = { ar: data.name_ar || "", en: data.name_en || "" }; data.holder_name = data.name_ar || data.name_en || ""; data.holder_id_number = String(data.id_number || "").replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/\D/g, ""); }
-      let filled = 0;
+      let filled = 0; unclear[kind] = 0;
       for (const f of FIELDS[kind]) {
         const el = form.elements[f]; if (!el) continue;
         const v = el.type === "date" ? normalizeDate(data[f]) : (data[f] || "");
@@ -3765,6 +3785,7 @@ let formReqId = null;
 // Owner 2026-12-29: a replacement is in the same region and city as the employee it replaces.
 var replacePlace = null;   // var: read by fillDistricts, which may run before this line
 function resetForm() {
+  for (const k in unclear) delete unclear[k];
   replacePlace = null; $("#regionSel").disabled = !anyRegion() && !!getSetting("region");
   holderNames = { ar: "", en: "" };
   lockForStopOnly(false);
@@ -6177,7 +6198,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.66";
+const APP_VERSION = "2.67";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
