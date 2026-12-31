@@ -1156,7 +1156,7 @@
             <span class="small" id="modeHint"></span>
           </div>
           <label class="full">رقم جوال الموظف *<input type="tel" name="phone" class="ltr" inputmode="tel" autocomplete="off" placeholder="05XXXXXXXX" maxlength="16"></label>
-          <label id="startRow">تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required></label>
+          <label id="startRow">تاريخ المباشرة *<input type="date" name="start_date" min="2026-12-01" max="2027-03-31" required><span id="payNote" style="display:block;margin-top:8px;padding:9px 12px;border:1px solid #ecdcb8;background:#fbf7ee;color:#7a5a1e;font-weight:700;border-radius:10px;line-height:1.7;font-size:13.5px">تنبيه: في حال انسحب الموظف أو انفصل قبل إكمال 3 أيام عمل، لن يُحتسب له أي يوم ولن يُصرف له أي مبلغ. وبعد إكمالها (من اليوم الرابع) يُحتسب راتبه من أول يوم.</span></label>
           <!-- Owner 2026-12-28: asked (required) whenever someone goes on duty -->
           <label id="uniformRow">هل استلم الموظف الزي الرسمي؟ *<select name="uniform_received"><option value="">— اختر —</option><option value="yes">نعم</option><option value="no">لا</option></select></label>
           <label>المنطقة *<select id="regionSel"></select></label>
@@ -1483,6 +1483,7 @@
     <p id="pdfWho" style="margin:0 0 6px;font-weight:700" dir="auto"></p>
     <p class="small" id="pdfNote" style="margin:0 0 10px">معلومات الموظف الموسمي (صورة) — احفظها في الاستديو.</p>
     <p id="pdfWarn" hidden style="margin:0 0 10px;padding:10px 12px;border:1px solid #f1b5b5;background:#fdecec;color:#d92d20;font-weight:800;border-radius:10px;line-height:1.6">⚠️ ممنوع مشاركة هذه الصورة مع الموظف أو إرسالها له أو لأي طرف آخر.</p>
+    <p id="pdfPay" data-ar="تنبيه: في حال انسحب الموظف أو انفصل قبل إكمال 3 أيام عمل، لن يُحتسب له أي يوم ولن يُصرف له أي مبلغ. وبعد إكمالها (من اليوم الرابع) يُحتسب راتبه من أول يوم." hidden style="margin:0 0 10px;padding:9px 12px;border:1px solid #ecdcb8;background:#fbf7ee;color:#7a5a1e;font-weight:700;border-radius:10px;line-height:1.7;font-size:13.5px">تنبيه: في حال انسحب الموظف أو انفصل قبل إكمال 3 أيام عمل، لن يُحتسب له أي يوم ولن يُصرف له أي مبلغ. وبعد إكمالها (من اليوم الرابع) يُحتسب راتبه من أول يوم.</p>
     <img id="pdfImg" hidden alt="" style="display:block;width:100%;max-height:45vh;object-fit:contain;border:1px solid var(--line);border-radius:10px;margin:0 0 6px">
     <p class="small" id="pdfHint" hidden style="margin:0 0 12px;color:var(--muted)">على الآيفون: اضغط مطوّلاً على الصورة ← «حفظ في الصور».</p>
     <div class="actions">
@@ -1628,6 +1629,7 @@ const EN = {
   "رقم الهوية لا يطابق الجنسية": "ID number does not fit the nationality", "رقم الإقامة 10 أرقام ويبدأ بـ 2": "The Iqama number is 10 digits starting with 2", "⛔ رقم الإقامة لازم يبدأ بـ 2 — المشروع للمقيمين فقط.": "⛔ The Iqama number must start with 2 — residents only.", "إذا هي إقامة فالرقم انقرأ غلط: صوّر الإقامة من جديد بصورة أوضح.": "If it is an Iqama the number was misread: take a clearer photo.", "⛔ رقم الإقامة لازم يبدأ بـ 2": "⛔ The Iqama number must start with 2", "✓ تم تعديل بيانات {name}": "✓ {name} updated", "⛔ رقم الهوية لا يطابق الجنسية: الرقم اللي يبدأ بـ 1 للسعوديين فقط، والإقامة تبدأ بـ 2.": "⛔ The ID number does not fit the nationality: numbers starting with 1 are for Saudis only; an Iqama starts with 2.", "غالباً الرقم انقرأ غلط — صوّر الهوية / الإقامة من جديد بصورة أوضح.": "The number was probably misread — take a clearer photo of the ID / Iqama.", "⛔ رقم الهوية لا يطابق الجنسية — صوّر من جديد": "⛔ ID number does not fit the nationality — take the photo again", "معلومات الموظف الموسمي": "Seasonal employee info", "حفظ / مشاركة الصورة": "Save / share image", "حفظ / مشاركة PDF": "Save / share PDF",
   "تعذر تجهيز معلومات الموظف الموسمي": "Couldn't prepare the seasonal employee info",
   "✓ تم الحفظ — معلومات الموظف الموسمي": "✓ Saved — seasonal employee info",
+  "تنبيه: في حال انسحب الموظف أو انفصل قبل إكمال 3 أيام عمل، لن يُحتسب له أي يوم ولن يُصرف له أي مبلغ. وبعد إكمالها (من اليوم الرابع) يُحتسب راتبه من أول يوم.": "Note: if the employee withdraws or is stopped before completing 3 working days, no day is counted and no amount is paid. After that (from the 4th day), the salary counts from the first day.",
   "⛔ تم الإيقاف — احفظ معلومات الموظف": "⛔ Stopped — save the employee info",
   "معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها في الاستديو.": "The seasonal employee info (image) with the Iqama no., mobile and start date — save it to your photos.",
   "معلومات الموظف الموسمي بعد الإيقاف (صورة) فيها مدة العمل وعدد الأيام — احفظها في الاستديو.": "The seasonal employee info after the stop (image) with the service period and days — save it to your photos.",
@@ -4524,7 +4526,7 @@ async function renderMine(opt) {
     if (!res.ok) await putRecord({ ...slim(r), stop_date: date, stop_reason: reason, uniform_returned: askStopDate.uniform, sent: false });   // offline: send later
     toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
     renderList();
-    if (res.ok) offerStopNotice({ ...r, stop_date: date });
+    if (res.ok) offerStopNotice({ ...r, stop_date: date, stopped_at: new Date().toISOString() });
   }, b));
 }
 
@@ -4589,14 +4591,14 @@ async function renderList(opt) {
       if (!res.ok && res.code && res.code !== "server_error") return showReject(rejectReasons(res));
       if (!res.ok) await putRecord({ ...r, _local: undefined, stop_date: date, stop_reason: reason, uniform_returned: askStopDate.uniform, sent: false });
       toast(t(res.ok ? "✓ تم إيقاف {name}" : "⚠ حُفظ {name} على الجهاز ولم يُرسل — أعد الإرسال من السجلات", { name: nm(r) }));
-      if (res.ok) offerStopNotice({ ...r, stop_date: date });
+      if (res.ok) offerStopNotice({ ...r, stop_date: date, stop_reason: reason, stopped_at: new Date().toISOString() });
     } else {
       try { await callFunction("save", { action: "stop", id: r.id, stop_date: date, reason, uniform_returned: askStopDate.uniform }); }
       catch (e) { return toast(e.message); }
       const loc = (await allRecords()).find(x => x.id === r.id);
       if (loc) await putRecord({ ...loc, stop_date: date });
       toast(t("✓ تم إيقاف {name}", { name: nm(r) }));
-      offerStopNotice({ ...r, stop_date: date });
+      offerStopNotice({ ...r, stop_date: date, stop_reason: reason, stopped_at: new Date().toISOString() });
     }
     dashCache.at = 0; renderList(); renderDash();
   }, b));
@@ -4664,11 +4666,21 @@ function summaryPdf(r) {
 const STOP_FIELDS = [
   ["name_ar", "الاسم (عربي)", "Name (Arabic)"], ["name_en", "الاسم (إنجليزي)", "Name (English)"], ["id_number", "رقم الإقامة / الهوية", "ID / Iqama No."],
   ["place", "المنطقة / المدينة", "Region / City"], ["supervisor", "المشرف المسؤول", "Responsible Supervisor"], ["started_with", "باشر مع", "Started With"],
-  ["start_date", "تاريخ المباشرة", "Start Date"], ["stop_date", "تاريخ الإيقاف (آخر يوم عمل)", "Stop Date (last working day)"], ["days", "مدة العمل", "Days Worked"],
+  ["start_date", "تاريخ المباشرة", "Start Date"], ["stop_date", "تاريخ الإيقاف (آخر يوم عمل)", "Stop Date (last working day)"], ["days", "الأيام المحسوبة", "Paid Days"],
   ["stopped_by", "أوقفه", "Stopped By"],
 ];
+// Owner 2026-12-31: salary days. Terminated on day 1, 2 or 3 (or before starting) = 0; from the 4th day on, every day counts from the first one.
+const PAY_AFTER = 3;
+function paidDays(r) {
+  if (!r.start_date) return null;
+  const n = Math.max(0, isoDays(r.start_date, r.stop_date || todayISO()) + 1);
+  if (!r.stop_date) return n;
+  const by = r.stopped_at ? riyadhDay(r.stopped_at) : "";
+  if ((by && by < r.start_date) || /لم يباشر/.test(r.stop_reason || "")) return 0;
+  return n > PAY_AFTER ? n : 0;
+}
 function stopPdf(r) {
-  const days = r.start_date && r.stop_date ? isoDays(r.start_date, r.stop_date) + 1 : null;
+  const days = paidDays(r);
   const d = { ...r, supervisor: supName(r), place: placeName(r.region || DISTRICTS.find(x => x[0] === r.district)?.[1], r.district) || "—", days: days != null ? `${days} يوم / days` : "—",
     stopped_by: isAdmin() ? "المالك" : getSetting("supervisor") || "—" };
   return bilingualPdf("إشعار إيقاف موظف", "Employee Stop Notice", STOP_FIELDS, d,
@@ -4676,7 +4688,8 @@ function stopPdf(r) {
     pdfName(r, "Stop"), "#c0262d");
 }
 // Shows a ready PDF in the dialog; the button shares it (WhatsApp, Files…) or downloads it.
-function offerFile(file, who, title, note) {
+function offerFile(file, who, title, note, pay = false) {
+  $("#pdfPay").hidden = !pay;   // owner 2026-12-31: the 3-day salary rule, shown to whoever hires
   $("#pdfTitle").textContent = title;
   $("#pdfNote").textContent = note;
   $("#pdfWho").textContent = who;
@@ -4705,9 +4718,9 @@ function offerFile(file, who, title, note) {
 const whoLine = (r) => (lang === "en" ? r.name_en || r.name_ar : r.name_ar || r.name_en) + (r.id_number ? " — " + r.id_number : "");
 // Right after saving a new hire: the seasonal employee info image for the person who entered it (never sent to the employee).
 function offerPdf(r) {
-  if (!can("pdf")) return;
+  if (!can("pdf")) return toast(t($("#pdfPay").dataset.ar));   // no image for this role: the salary rule still shows
   return offerCard(r, t("✓ تم الحفظ — معلومات الموظف الموسمي"),
-    t("معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها في الاستديو."));
+    t("معلومات الموظف الموسمي (صورة) فيها رقم الإقامة ورقم الجوال وتاريخ المباشرة — احفظها في الاستديو."), true);
 }
 // Right after a stop: the info image with the service period, saved on the phone only (never shared with the employee).
 function offerStopNotice(r) {
@@ -4725,7 +4738,7 @@ async function cardImage(r) {
   const stopped = !!r.stop_date;
   const region = r.region || DISTRICTS.find(x => x[0] === r.district)?.[1];
   const place = placeName(region, r.district) || "—";
-  const days = r.start_date ? isoDays(r.start_date, r.stop_date || todayISO()) + 1 : null;
+  const days = paidDays(r), unpaid = stopped && days === 0;
   const no = String(r.id || "").replace(/-/g, "").slice(0, 8).toUpperCase() || "—";
   // Owner, 2026-12-21: no channel; show the direct supervisor ("started with"), who entered the hire, the bank account and the employee no.
   const hiredBy = r.supervisor || getSetting("supervisor") || "";
@@ -4778,7 +4791,7 @@ async function cardImage(r) {
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
             ${field("من (المباشرة)", "From", r.start_date, true)}
             ${field("إلى (الإيقاف)", "To", r.stop_date, true)}
-            ${field("عدد الأيام", "Days Worked", days != null ? String(days) : "—", true)}
+            ${field("الأيام المحسوبة", "Paid Days", days != null ? String(days) : "—", true)}
           </div>
         </div>` : ""}
         <div style="margin-top:14px;background:#fbf7ee;border:1px solid #ecdcb8;border-radius:16px;padding:14px 16px">
@@ -4791,7 +4804,11 @@ async function cardImage(r) {
         </div>
       </div>
     </div>
-    ${stopped ? `<div style="margin:0 44px 18px;border:1px solid #c5d3ea;background:#f3f6fc;border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.75;color:#1b2540">
+    ${unpaid ? `<div style="margin:0 44px 18px;border:1px solid #efc7c9;background:#fdf5f5;border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.75;color:#5b2a2d">
+      <div style="font-weight:700;color:#b0383e;margin-bottom:2px">لا توجد أيام محسوبة</div>
+      <div>انتهى تعيين الموظف الموسمي المذكور قبل إكمال أربعة أيام عمل، وحسب نظام الموسم لا تُحسب له أيام: الأيام المحسوبة 0. هذا المستند بيانات داخلية، ولا يُعد عقد عمل ولا شهادة خبرة.</div>
+      <div dir="ltr" style="text-align:left;margin-top:6px;font-family:'Segoe UI',Arial,sans-serif;font-size:12.5px;line-height:1.55">The seasonal employee named above was stopped before completing four working days. Under the season's rule no days are counted: paid days 0. Internal record only, not a contract or an experience certificate.</div>
+    </div>` : stopped ? `<div style="margin:0 44px 18px;border:1px solid #c5d3ea;background:#f3f6fc;border-radius:14px;padding:12px 16px;font-size:13.5px;line-height:1.75;color:#1b2540">
       <div style="font-weight:700;color:#22305a;margin-bottom:2px">إثبات مدة العمل</div>
       <div>يُثبت هذا المستند أن الموظف الموسمي المذكور عمل لدى الشركة من تاريخ المباشرة <span dir="ltr" style="white-space:nowrap;unicode-bidi:isolate">${escapeHtml(r.start_date || "—")}</span> حتى تاريخ الإيقاف <span dir="ltr" style="white-space:nowrap;unicode-bidi:isolate">${escapeHtml(r.stop_date || "—")}</span>، بإجمالي ${days ?? "—"} يوماً، وفق ما سُجّل في نظام التعيين. وتُعد هذه المدة المرجع بين الطرفين لاحتساب مستحقات الموظف عنها، وتُحوَّل إلى الحساب البنكي المذكور أعلاه. لا يُعد هذا المستند عقد عمل ولا شهادة خبرة، ولا يُرتّب أي حق أو التزام خارج هذه المدة.</div>
       <div dir="ltr" style="text-align:left;margin-top:6px;color:#4b5571;font-family:'Segoe UI',Arial,sans-serif;font-size:12.5px;line-height:1.55">Service record: the seasonal employee named above worked for the company from ${escapeHtml(r.start_date || "—")} to ${escapeHtml(r.stop_date || "—")}, ${days ?? "—"} days in total, as recorded in the hiring system. This period is the reference for both parties in calculating the employee's dues for it, paid to the bank account above. This is not a contract or an experience certificate, and creates no right or obligation beyond this period.</div>
@@ -4842,10 +4859,10 @@ async function openDocs(id) {
     $("#docsBody").textContent = e.code === "not_found" ? t("لم يُعثر على هذا الموظف في النظام") : e.message;
   }
 }
-async function offerCard(r, title, note) {
+async function offerCard(r, title, note, pay) {
   let file;
   try { file = await cardImage(r); } catch (e) { console.warn(e); return toast(t("تعذر تجهيز معلومات الموظف الموسمي")); }
-  offerFile(file, whoLine(r), title, note);
+  offerFile(file, whoLine(r), title, note, pay);
 }
 /* ---------------- replace a new hire ---------------- */
 // Within the owner's grace period (default 5 days from the start date) a new hire can be replaced instead of stopped:
@@ -6201,7 +6218,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.68";
+const APP_VERSION = "2.69";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
