@@ -2517,7 +2517,7 @@ const NAT_EN = { "اليمن": "Yemen", "يمني": "Yemen", "اثيوبيا": "
   "ارتيريا": "Eritrea", "اريتريا": "Eritrea", "ارتيري": "Eritrea", "النيجر": "Niger", "الهند": "India", "هندي": "India", "الفلبين": "Philippines", "فلبيني": "Philippines", "سوريا": "Syria", "سوري": "Syria",
   "الاردن": "Jordan", "اردني": "Jordan", "فلسطين": "Palestine", "فلسطيني": "Palestinian", "فلسطيني بوثيقه مصريه": "Palestinian (Egyptian document)", "السعوديه": "Saudi Arabia", "سعودي": "Saudi",
   "الصومال": "Somalia", "صومالي": "Somalia", "نيبال": "Nepal", "نيبالي": "Nepal", "سريلانكا": "Sri Lanka", "اندونيسيا": "Indonesia", "افغانستان": "Afghanistan", "المغرب": "Morocco", "تونس": "Tunisia",
-  "الجزائر": "Algeria", "لبنان": "Lebanon", "العراق": "Iraq", "مالي": "Mali", "غانا": "Ghana", "كينيا": "Kenya", "اوغندا": "Uganda", "بورما": "Myanmar", "ميانمار": "Myanmar", "معالجه": "Under processing",
+  "الجزائر": "Algeria", "لبنان": "Lebanon", "العراق": "Iraq", "مالي": "Mali", "غانا": "Ghana", "كينيا": "Kenya", "اوغندا": "Uganda", "بورما": "Myanmar", "ميانمار": "Myanmar", "معالجه": "Special Status", "هويه معالجه": "Special Status", "مقيم/لا يحمل وثيقه": "Special Status", "لا يحمل وثيقه": "Special Status", "بدون": "Special Status", "بدون جنسيه": "Special Status", "غير محدده": "Special Status",
   "الكاميرون": "Cameroon", "السنغال": "Senegal", "غينيا": "Guinea", "موريتانيا": "Mauritania", "جيبوتي": "Djibouti", "جزر القمر": "Comoros", "تركيا": "Turkey", "ايران": "Iran", "الصين": "China" };
 const BANK_EN = { "مصرف الراجحي": "Al Rajhi Bank", "الراجحي": "Al Rajhi Bank", "مصرف الانماء": "Alinma Bank", "الانماء": "Alinma Bank", "البنك الاهلي السعودي": "Saudi National Bank (SNB)", "البنك الاهلي": "Saudi National Bank (SNB)",
   "بنك stc": "STC Bank", "stc بنك": "STC Bank", "بنك الرياض": "Riyad Bank", "البنك العربي الوطني": "Arab National Bank", "البنك السعودي الاول (ساب)": "Saudi Awwal Bank (SAB)", "البنك السعودي الاول": "Saudi Awwal Bank (SAB)", "ساب": "Saudi Awwal Bank (SAB)",
@@ -5827,7 +5827,7 @@ async function pdfEmployees(list) {
 const XL_LEAD = [["id_number", "IDNumber", 14, "text"], ["emp_code", "Code", 12, "empno"], ["route_no", "RouteNo", 12, "text"]];
 const XL = [
   ["name_en", "Employee Name (English)", 30], ["name_ar", "Employee Name (Arabic)", 30], ["id_number", "ID / Iqama No.", 16, "text"], ["phone", "Mobile", 14, "text"],
-  ["nationality", "Nationality", 14], ["start_date", "DateofJoin", 13, "date"],
+  ["nationality", "Nationality", 14, "nat"], ["start_date", "DateofJoin", 13, "date"],
   ["bank_holder", "Account Holder", 30], ["bank_name", "Bank", 22], ["account_number", "Account No.", 20, "text"], ["iban", "IBAN", 30, "text"],
   ["stop_date", "DateofResi", 13, "date"], ["region", "Region", 12, "region"], ["district", "City", 14, "district"],
   ["uniform_received", "Uniform Received", 16, "uni"], ["uniform_returned", "Uniform Returned", 16, "uni"],   // owner 2026-12-28
@@ -5850,6 +5850,7 @@ function xlValue(r, [k, , , type]) {
   if (type === "code") return v != null && v !== "" ? Number(v) : "";
   if (type === "yesno") return v === true || v === "yes" ? "Yes" : "No";
   if (type === "uni") return uniYN(v);
+  if (type === "nat") return rrsEn(v, RRS_NATION);
   if (type === "region") return regionName(v, true);
   if (type === "district") return districtName(v, true);
   if (type === "geo") return r.geo_lat != null ? `${(+r.geo_lat).toFixed(6)},${(+r.geo_lng).toFixed(6)}` : "";
@@ -5995,7 +5996,7 @@ async function exportMovements(from, to) {
   const people = [...new Map(moves.map(m => [m.r.id, m.r])).values()];
   const ws2 = wb.addWorksheet("التفاصيل Details", { views: [{ state: "frozen", ySplit: 1, xSplit: 2, showGridLines: false }] });
   const dc = [["Route No.", 13, r => r.route_no], ["Name (Arabic)", 28, r => r.name_ar], ["Name (English)", 28, r => r.name_en], ["Code", 12, r => empNo(r.emp_code)],
-    ["ID / Iqama No.", 14, r => r.id_number], ["Nationality", 14, r => r.nationality], ["Mobile", 13, r => r.phone], ["Birth Date", 12, r => D0(r.birth_date)],
+    ["ID / Iqama No.", 14, r => r.id_number], ["Nationality", 14, r => rrsEn(r.nationality, RRS_NATION)], ["Mobile", 13, r => r.phone], ["Birth Date", 12, r => D0(r.birth_date)],
     ["DOJ", 12, r => D0(r.start_date)], ["DOT", 12, r => D0(r.stop_date)], ["Status", 11, r => duty(r)], ["Uniform Received", 15, r => uniYN(r.uniform_received)], ["Uniform Returned", 15, r => uniYN(r.uniform_returned)], ["Job Title", 13, r => r.job_title],
     ["Baladiya Card", 12, r => r.baladiya_card], ["Baladiya Status", 13, r => r.baladiya_status], ["Account Holder", 26, r => r.bank_holder], ["Bank", 20, r => r.bank_name],
     ["Account No.", 18, r => r.account_number], ["IBAN", 28, r => r.iban], ["Region", 10, r => regionName(r.region, true)], ["City", 14, r => districtName(r.district, true)],
@@ -6013,8 +6014,10 @@ async function exportMovements(from, to) {
 // no title line (headers on row 1, starting at column A), English headers and data (nationality and bank name in English), SPV Name / Mobile =
 // the person the employee started with, dates without any strikethrough, mobiles kept as text (leading 0),
 // green row = Hired in the last 24 hours, red row = Terminated in the last 24 hours.
+// Owner 2026-12-31: an ID without a country (هوية معالجة, مقيم/لا يحمل وثيقة) shows as "Special Status" in every file; Palestine is looked for before Egypt.
 const RRS_NATION = [
-  [/سعود/, "Saudi Arabia"], [/مصر/, "Egypt"], [/سوري/, "Syria"], [/لبنان/, "Lebanon"], [/فلسطين/, "Palestine"], [/أردن|اردن/, "Jordan"], [/يمن/, "Yemen"],
+  [/معالج|لا يحمل|بدون|بلا جنسية|غير محدد/, "Special Status"], [/فلسطين/, "Palestine"],
+  [/سعود/, "Saudi Arabia"], [/مصر/, "Egypt"], [/سوري/, "Syria"], [/لبنان/, "Lebanon"], [/أردن|اردن/, "Jordan"], [/يمن/, "Yemen"],
   [/سودان/, "Sudan"], [/عراق/, "Iraq"], [/مغرب/, "Morocco"], [/تونس/, "Tunisia"], [/جزائر/, "Algeria"], [/ليبي/, "Libya"], [/كويت/, "Kuwait"], [/بحرين/, "Bahrain"],
   [/قطر/, "Qatar"], [/إمارات|امارات/, "United Arab Emirates"], [/عمان|عُمان/, "Oman"], [/موريتاني/, "Mauritania"], [/صومال/, "Somalia"], [/جيبوتي/, "Djibouti"],
   [/جزر القمر/, "Comoros"], [/باكستان/, "Pakistan"], [/هند/, "India"], [/بنغلاد|بنجلاد/, "Bangladesh"], [/فلبين/, "Philippines"], [/إندونيسي|اندونيسي/, "Indonesia"],
@@ -6198,7 +6201,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 /* ---------------- version strip + one-tap update ---------------- */
 // The site's version.json says the latest version. When it differs from this page's, the strip turns gold.
 // Tapping refreshes the app only: the sign-in (this phone's key) is kept on the phone, so nobody has to sign in again.
-const APP_VERSION = "2.67";
+const APP_VERSION = "2.68";
 let latestVersion = APP_VERSION;
 // "1.10" is newer than "1.9": compared number by number. Only a NEWER version on the site counts as an update,
 // so a delayed (older) copy of version.json never asks an up-to-date user to "update".
